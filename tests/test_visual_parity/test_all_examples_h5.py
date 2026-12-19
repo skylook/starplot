@@ -7,7 +7,9 @@ from __future__ import annotations
 import json
 import os
 import types
+from itertools import product
 
+import numpy as np
 import pytest
 
 import tools.visual_parity.browser_policies as bp
@@ -260,6 +262,103 @@ def test_selector_ambiguity_keeps_identical_metadata_rows():
     # Node 0 is occlusion-excluded (node 1 paints over it), node 1 survives:
     # identical metadata means either resolution returns the same payload.
     assert {t["source_route"] for t in sel} == {str((1, 1)), str((1, 2))}
+
+
+@pytest.mark.parametrize("seed,isolation", product(range(5), (0.0, 4.0, 24.0)))
+def test_spatial_disc_and_metadata_index_matches_brute_force(seed, isolation):
+    rng = np.random.default_rng(seed)
+    anchors = rng.integers(-40, 40, size=(230, 2)).astype(float)
+    # A vertical band, adjacent tiles, coincident discs, and a very large
+    # earlier-painted disc all exercise different spatial-index paths.
+    anchors[:50, 0] = 0.5
+    anchors[50:55] = [(0, 0), (0, 0), (3, 0), (3, 0), (6, 0)]
+    sizes = rng.choice([0.1, 1.0, 4.0, 40.0, 140.0], len(anchors))
+    nodes = [
+        _meta_node((i,), tuple(anchor), dict(_STAR_MD, ra=float(i % 7)),
+                   size=float(size), preorder=preorder)
+        for i, (anchor, size, preorder) in enumerate(zip(
+            anchors, sizes, rng.permutation(len(anchors)), strict=True
+        ))
+    ]
+    # Include non-metadata painted occluders and incomplete metadata targets.
+    nodes[8].metadata = None
+    nodes[9].metadata = {"object_id": "dso:missing"}
+    candidates = nodes[10::2]
+    candidate_anchors = [bp._anchor(n) for n in candidates]
+    radii = [bp._radius(n) for n in candidates]
+    pool = [(node, bp._anchor(node), bp._radius(node)) for node in nodes]
+    anchored = [n for n in nodes if n.metadata]
+    expected_occluded = {
+        i for i, (node, anchor, radius) in enumerate(zip(
+            candidates, candidate_anchors, radii, strict=True
+        ))
+        if any(other.preorder > node.preorder
+               and np.hypot(other_anchor[0] - anchor[0], other_anchor[1] - anchor[1])
+               < radius + other_radius + isolation
+               for other, other_anchor, other_radius in pool)
+    }
+    expected_ambiguous = {
+        i for i, (node, anchor) in enumerate(zip(
+            candidates, candidate_anchors, strict=True
+        ))
+        if any(other.metadata != node.metadata
+               and np.hypot(other_anchor[0] - anchor[0], other_anchor[1] - anchor[1]) < 3
+               for other in anchored if (other_anchor := bp._anchor(other)))
+    }
+    assert bp._occluded_by_later(candidates, candidate_anchors, radii, pool, isolation) == expected_occluded
+    assert bp._ambiguous_hit(candidates, candidate_anchors, [bp._anchor(n) for n in anchored],
+                             [n.metadata for n in anchored], 3.0) == expected_ambiguous
+
+
+def test_spatial_disc_and_metadata_index_strict_thresholds():
+    nodes = [
+        _meta_node((0,), (0.0, 0.0), dict(_STAR_MD, ra=0.0), size=2, preorder=0),
+        _meta_node((1,), (3.0, 0.0), dict(_STAR_MD, ra=1.0), size=2, preorder=1),
+    ]
+    pool = [(node, bp._anchor(node), bp._radius(node)) for node in nodes]
+    anchors = [bp._anchor(n) for n in nodes]
+    assert bp._occluded_by_later(nodes, anchors, [1, 1], pool, 1.0) == set()
+    assert bp._ambiguous_hit(nodes, anchors, anchors, [n.metadata for n in nodes], 3.0) == set()
+    # Move just inside the radius. The hovered targets now differ, and only
+    # the earlier-painted disc is occluded.
+    nodes[1].source_call["anchor"] = (float(np.nextafter(3.0, 0)), 0.0)
+    anchors = [bp._anchor(n) for n in nodes]
+    pool[1] = nodes[1], anchors[1], 1.0
+    assert bp._occluded_by_later(nodes, anchors, [1, 1], pool, 1.0) == {0}
+    assert bp._ambiguous_hit(nodes, anchors, anchors, [n.metadata for n in nodes], 3.0) == {0, 1}
+
+
+def test_spatial_index_checks_nonrepresentative_rows_near_cell_boundary():
+    # The cell's latest painter is too far away, while another later row
+    # touches the candidate. A representative-only approximation misses it.
+    node = _meta_node((0,), (0.0, 0.0), dict(_STAR_MD), size=2, preorder=0)
+    nearer = _meta_node((1,), (4.1, 0.0), None, size=0.2, preorder=1)
+    farther = _meta_node((2,), (5.9, 0.0), None, size=0.2, preorder=2)
+    pool = [(n, bp._anchor(n), bp._radius(n)) for n in [node, nearer, farther]]
+    assert bp._occluded_by_later([node], [(0.0, 0.0)], [1.0], pool, 4.0) == {0}
+
+    # Both cell representatives fail the distance test. The third row is an
+    # actual differently identified neighbor inside the ambiguity radius.
+    metadata = [dict(_STAR_MD, ra=value) for value in (0.0, 0.0, 1.0, 2.0)]
+    anchors = [(0.0, 0.0), (2.9, 2.9), (2.95, 2.95), (1.51, 1.51)]
+    assert bp._ambiguous_hit([node], anchors[:1], anchors, metadata, 3.0) == {0}
+
+
+def test_spatial_index_crowded_homogeneous_cell_and_different_neighbor():
+    count = 12_000
+    nodes = [
+        _meta_node((i,), (1200.0, 1200.0), dict(_STAR_MD), size=1, preorder=i)
+        for i in range(count)
+    ]
+    anchors = [bp._anchor(n) for n in nodes]
+    assert bp._occluded_by_later(nodes, anchors, [0.5] * count,
+                                 [(n, a, 0.5) for n, a in zip(nodes, anchors, strict=True)],
+                                 24.0) == set(range(count - 1))
+    assert bp._ambiguous_hit(nodes, anchors, anchors, [n.metadata for n in nodes], 3.0) == set()
+    neighbor = _meta_node((count,), (1202.8, 1200.0), dict(_STAR_MD, ra=1.0))
+    nodes.append(neighbor)
+    anchors.append(bp._anchor(neighbor))
+    assert bp._ambiguous_hit(nodes, anchors, anchors, [n.metadata for n in nodes], 3.0) == set(range(count + 1))
 
 
 def test_selector_zero_candidates_records_stats():

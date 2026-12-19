@@ -13,6 +13,7 @@ import math
 from collections.abc import Mapping
 
 import numpy as np
+from shapely import STRtree, box
 
 
 def _anchor(node):
@@ -33,6 +34,54 @@ def _radius(node):
     return float(size) / 2 if isinstance(size, (int, float)) and size > 0 else 0.0
 
 
+class _SpatialCells:
+    """Index occupied cells, with one bounding box for all discs in each cell."""
+
+    def __init__(self, points, radii, width, priority):
+        cell = np.floor(points / width)
+        self.width = width
+        self.order = np.lexsort((priority, cell[:, 1], cell[:, 0]))
+        sorted_cells = cell[self.order]
+        boundaries = np.flatnonzero(
+            np.any(sorted_cells[1:] != sorted_cells[:-1], axis=1)
+        )
+        self.starts = np.r_[0, boundaries + 1]
+        self.ends = np.r_[self.starts[1:], len(points)]
+        self.latest = self.order[self.ends - 1]
+        self.max_radius = float(radii.max())
+        centers = points[self.order]
+        extents = radii[self.order, None]
+        mins = np.nextafter(
+            np.minimum.reduceat(centers - extents, self.starts, axis=0), -np.inf
+        )
+        maxs = np.nextafter(
+            np.maximum.reduceat(centers + extents, self.starts, axis=0), np.inf
+        )
+        self.tree = STRtree(box(mins[:, 0], mins[:, 1], maxs[:, 0], maxs[:, 1]))
+
+    def rows(self, cell):
+        return self.order[self.starts[cell] : self.ends[cell]]
+
+    def pairs(self, points, reach):
+        # At most this many cell origins can intersect a candidate's search
+        # rectangle, even when an exceptionally large pool disc extends its
+        # own cell's bounds. Keep the returned pair arrays bounded without
+        # coupling memory consumption to catalog size or sky density.
+        max_reach = float(reach.max()) + self.max_radius
+        span = math.ceil(2 * max_reach / self.width) + 3
+        max_cells = min(span * span, len(self.starts))
+        batch = max(1, min(4096, (1 << 20) // max_cells))
+        for start in range(0, len(points), batch):
+            stop = min(start + batch, len(points))
+            centers = points[start:stop]
+            radii = reach[start:stop, None]
+            lo = np.nextafter(centers - radii, -np.inf)
+            hi = np.nextafter(centers + radii, np.inf)
+            queries = box(lo[:, 0], lo[:, 1], hi[:, 0], hi[:, 1])
+            candidate, cell = self.tree.query(queries)
+            yield candidate + start, cell
+
+
 def _occluded_by_later(candidates, anchors, radii, pool, isolation):
     """Return candidate indices whose disc a later-painted pool disc overlaps.
 
@@ -45,34 +94,41 @@ def _occluded_by_later(candidates, anchors, radii, pool, isolation):
     Non-anchored painters (paths, polylines, text) cannot be disc-approximated;
     any residual occlusion by them surfaces as an explicit cell error.
     """
-    excluded: set[int] = set()
     if not candidates or not pool:
-        return excluded
+        return set()
     pts = np.asarray(anchors, dtype=np.float64)
     rad = np.asarray(radii, dtype=np.float64)
     p_pts = np.asarray([p[1] for p in pool], dtype=np.float64)
     p_rad = np.asarray([p[2] for p in pool], dtype=np.float64)
     p_pre = np.asarray([p[0].preorder or 0 for p in pool], dtype=np.float64)
-    p_order = np.argsort(p_pts[:, 0], kind="stable")
-    p_sx = p_pts[p_order, 0]
     c_pre = np.asarray([n.preorder or 0 for n in candidates], dtype=np.float64)
-    p_max = float(p_rad.max())
-    for i in range(len(candidates)):
-        reach = rad[i] + p_max + isolation
-        lo = int(np.searchsorted(p_sx, pts[i, 0] - reach, side="left"))
-        hi = int(np.searchsorted(p_sx, pts[i, 0] + reach, side="right"))
-        later = p_order[lo:hi]
-        later = later[(p_pre[later] > c_pre[i])]
-        if not later.size:
-            continue
-        # ``preorder`` is a unique document index, so the candidate's own pool
-        # row can never pass the later-painted filter; no self-check needed.
-        dist = np.hypot(
-            p_pts[later, 0] - pts[i, 0], p_pts[later, 1] - pts[i, 1]
+    cells = _SpatialCells(p_pts, p_rad, max(1.0, isolation / 2), p_pre)
+    excluded = np.zeros(len(candidates), dtype=bool)
+    reach = rad + isolation
+    for candidate, cell in cells.pairs(pts, reach):
+        latest = cells.latest[cell]
+        later = p_pre[latest] > c_pre[candidate]
+        candidate, cell, latest = candidate[later], cell[later], latest[later]
+        # The last-painted disc in a nearby cell is often enough to establish
+        # occlusion. Check all such witnesses in one vectorized pass.
+        delta = p_pts[latest] - pts[candidate]
+        hit = (
+            np.hypot(delta[:, 0], delta[:, 1])
+            < rad[candidate] + p_rad[latest] + isolation
         )
-        if np.any(dist < rad[i] + p_rad[later] + isolation):
-            excluded.add(i)
-    return excluded
+        excluded[candidate[hit]] = True
+        remaining = ~excluded[candidate] & (cells.ends[cell] - cells.starts[cell] > 1)
+        for i, group in zip(candidate[remaining], cell[remaining], strict=True):
+            if excluded[i]:
+                continue
+            rows = cells.rows(group)
+            later = rows[p_pre[rows] > c_pre[i]]
+            delta = p_pts[later] - pts[i]
+            if np.any(
+                np.hypot(delta[:, 0], delta[:, 1]) < rad[i] + p_rad[later] + isolation
+            ):
+                excluded[i] = True
+    return set(np.flatnonzero(excluded))
 
 
 def _ambiguous_hit(candidates, anchors, meta_anchors, meta_payloads, ambiguity):
@@ -86,34 +142,60 @@ def _ambiguous_hit(candidates, anchors, meta_anchors, meta_payloads, ambiguity):
     metadata differs sits within ``ambiguity`` px of its anchor. Identical
     metadata rows are interchangeable — resolving either is exact.
     """
-    if ambiguity is None or not candidates:
+    if ambiguity is None or ambiguity <= 0 or not candidates:
         return set()
     pts = np.asarray(meta_anchors, dtype=np.float64)
-    order = np.argsort(pts[:, 0], kind="stable")
-    sorted_pts = pts[order]
-    sorted_meta = [meta_payloads[int(i)] for i in order]
+    candidate_pts = np.asarray(anchors, dtype=np.float64)
     cand_meta = [n.metadata for n in candidates]
-    ambiguous = set()
-    for i, anchor in enumerate(anchors):
-        lo = np.searchsorted(
-            sorted_pts[:, 0], anchor[0] - ambiguity, side="left"
-        )
-        hi = np.searchsorted(
-            sorted_pts[:, 0], anchor[0] + ambiguity, side="right"
-        )
-        near = np.where(
-            np.hypot(
-                sorted_pts[lo:hi, 0] - anchor[0],
-                sorted_pts[lo:hi, 1] - anchor[1],
-            )
-            < ambiguity
-        )[0]
-        for k in near:
-            other = sorted_meta[lo + int(k)]
-            if other is not cand_meta[i] and other != cand_meta[i]:
-                ambiguous.add(i)
+
+    def different(i, j):
+        return cand_meta[i] is not meta_payloads[j] and cand_meta[i] != meta_payloads[j]
+
+    cells = _SpatialCells(
+        pts, np.zeros(len(pts)), ambiguity / 2, np.arange(len(pts))
+    )
+    ambiguous = np.zeros(len(candidates), dtype=bool)
+    first = cells.order[cells.starts]
+    # Keep one additional witness per heterogeneous cell. In a homogeneous
+    # cell no matching-metadata row can establish ambiguity, however crowded.
+    second = np.full(len(first), -1, dtype=np.int64)
+    for cell in np.flatnonzero(cells.ends - cells.starts > 1):
+        first_meta = meta_payloads[first[cell]]
+        for row in cells.rows(cell)[1:]:
+            other = meta_payloads[row]
+            if other is not first_meta and other != first_meta:
+                second[cell] = row
                 break
-    return ambiguous
+
+    def witnesses(candidate, rows):
+        delta = pts[rows] - candidate_pts[candidate]
+        near = np.hypot(delta[:, 0], delta[:, 1]) < ambiguity
+        return np.fromiter(
+            (
+                different(i, j) if close else False
+                for i, j, close in zip(candidate, rows, near, strict=True)
+            ),
+            dtype=bool,
+            count=len(candidate),
+        )
+
+    reach = np.full(len(candidates), ambiguity)
+    for candidate, cell in cells.pairs(candidate_pts, reach):
+        ambiguous[candidate[witnesses(candidate, first[cell])]] = True
+        has_second = (second[cell] >= 0) & ~ambiguous[candidate]
+        second_candidates = candidate[has_second]
+        second_rows = second[cell[has_second]]
+        ambiguous[second_candidates[witnesses(second_candidates, second_rows)]] = True
+        remaining = ~ambiguous[candidate] & (cells.ends[cell] - cells.starts[cell] > 1)
+        for i, group in zip(candidate[remaining], cell[remaining], strict=True):
+            if ambiguous[i] or (second[group] < 0 and not different(i, first[group])):
+                continue
+            rows = cells.rows(group)
+            delta = pts[rows] - candidate_pts[i]
+            near = rows[np.hypot(delta[:, 0], delta[:, 1]) < ambiguity]
+            if any(different(i, j) for j in near):
+                ambiguous[i] = True
+    return set(np.flatnonzero(ambiguous))
 
 
 def _outside_axes_clip(capture, candidates, anchors):
