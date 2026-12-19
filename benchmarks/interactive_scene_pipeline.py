@@ -3937,19 +3937,26 @@ def _source_identity_match(expected: dict | None, event: dict | None) -> bool | 
         or event.get("sourceRow") != expected["sourceRow"]
     ):
         return False
+    coordinates = expected.get("transport_xy", expected)
     for coordinate in ("x", "y"):
         value = event.get(coordinate)
         if type(value) not in (int, float) or not math.isclose(
-            value, expected[coordinate], rel_tol=0, abs_tol=1e-7
+            value, coordinates[coordinate], rel_tol=0, abs_tol=1e-7
         ):
             return False
     actual = event.get("customdata")
     wanted = expected["customdata"]
     if not isinstance(actual, list) or len(actual) != len(wanted):
         return False
-    return all(
-        (type(a) is bool) == (type(b) is bool)
-        and (
+
+    def metadata_value(a, b):
+        # Skytools transports the missing-value flags as a struct. Python
+        # dictionary equality alone aliases integers with JSON booleans.
+        if isinstance(b, dict):
+            return isinstance(a, dict) and a.keys() == b.keys() and all(
+                metadata_value(a[key], b[key]) for key in b
+            )
+        return (type(a) is bool) == (type(b) is bool) and (
             a == b
             or (
                 isinstance(a, (int, float))
@@ -3957,8 +3964,8 @@ def _source_identity_match(expected: dict | None, event: dict | None) -> bool | 
                 and math.isclose(a, b, rel_tol=1e-7, abs_tol=1e-7)
             )
         )
-        for a, b in zip(actual, wanted)
-    )
+
+    return all(metadata_value(a, b) for a, b in zip(actual, wanted))
 
 
 def _source_oracle_pick(
@@ -3989,11 +3996,25 @@ def _source_oracle_pick(
         if not np.any(valid):
             continue
         index = int(np.argmin(np.where(valid, distance, np.inf)))
+        transport = {
+            axis: float(values[index])
+            for axis, values in layer.get("transport_xy", {}).items()
+        }
+        # Verify source geometry in CSS pixels at the current zoom as well as
+        # the exact expected transported coordinates in the emitted event.
+        if any(
+            abs(value - float(layer[axis][index])) * abs(geometry[axis][1]) > 0.05
+            for axis, value in transport.items()
+        ):
+            raise ValueError(
+                "transport quantization exceeds the source geometry budget"
+            )
         return {
             "layerId": layer["layer_id"],
             "sourceRow": index,
             "x": float(layer["x"][index]),
             "y": float(layer["y"][index]),
+            **({"transport_xy": transport} if transport else {}),
             "customdata": [
                 layer["metadata"][field][index].item() for field in layer["fields"]
             ],

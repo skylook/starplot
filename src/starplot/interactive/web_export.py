@@ -79,6 +79,11 @@ _RUNTIME_SCRIPTS = (
     "starplot-selection.js",
     "plotly-scene-adapter.js",
 )
+# Static small-layer pack V1 is mirrored by StaticSceneSource. Bound extra
+# retained memory and leave large (especially catalog) layers independent.
+_SMALL_LAYER_BYTES = 4096
+_SMALL_PACK_BYTES = 4 * 1024 * 1024
+_SMALL_PACK_MIN_LAYERS = 32
 _FONT_ASSETS = Path(__file__).parents[1] / "styles" / "fonts-library" / "inter"
 _ARROW_CDN = "https://cdn.jsdelivr.net/npm/apache-arrow@21.1.0/Arrow.es2015.min.js"
 _CUSTOM_PLOTLY_FILENAME = "plotly-starplot-3.3.1-starplot-color-v2.min.js"
@@ -563,6 +568,7 @@ def _html_shell(
     bundle: Path | None,
     asset_prefix: str = "",
     scene: ScenePackage,
+    small_layer_pack: str | None = None,
 ) -> str:
     nonce = secrets.token_urlsafe(16)
     csp = _csp_header(
@@ -595,7 +601,9 @@ def _html_shell(
 
     if lib_assets.directory and bundle is not None:
         runtime_tags = "".join(
-            external_src(f"assets/{name}", _sri_hash((bundle / "assets" / name).read_bytes()))
+            external_src(
+                f"assets/{name}", _sri_hash((bundle / "assets" / name).read_bytes())
+            )
             for name in _RUNTIME_SCRIPTS
         )
     else:
@@ -638,9 +646,14 @@ const source=new StarplotScene.InlineSceneSource({manifest,manifestJson,layers})
         manifest_option = (
             f",manifestUrl:{_json_script(base_url)}" if mode is DataMode.REMOTE else ""
         )
+        pack_option = (
+            f",smallLayerPackV1:{_json_script(small_layer_pack)}"
+            if small_layer_pack is not None
+            else ""
+        )
         bootstrap = (
             f"const source=new StarplotScene.{source_type}({{baseUrl:{_json_script(base_url)}"
-            f"{manifest_option},allowedDataOrigins:{_json_script(allowed_data_origins)}}});"
+            f"{manifest_option}{pack_option},allowedDataOrigins:{_json_script(allowed_data_origins)}}});"
         )
 
     main_script = (
@@ -670,6 +683,8 @@ def export_scene_html(
     library_mode: LibraryMode | str | None = None,
     data_url: str | None = None,
     allowed_data_origins: tuple[str, ...] = (),
+    *,
+    pack_small_layers: bool = False,
 ) -> ExportResult:
     """Export one compiled Scene without changing its Arrow representation.
 
@@ -686,6 +701,11 @@ def export_scene_html(
     ``library_mode='directory'`` requires ``data_mode='external'``. Remote
     exports require an absolute HTTP(S) ``data_url``; extra layer origins must
     be listed in ``allowed_data_origins``.
+
+    With ``pack_small_layers=True``, external HTML fetches up to 4 MiB of
+    small streams in one sidecar. The manifest and stream bytes are unchanged,
+    but packed layer URIs have no loose files; use the default if publishing
+    the manifest and its layers for a separate consumer.
 
     Returns an :class:`ExportResult` containing the output paths, canonical
     transport bytes, and Scene hash. Raises :class:`ValueError` for invalid
@@ -717,6 +737,8 @@ def export_scene_html(
     )
     if libraries is LibraryMode.DIRECTORY and mode is not DataMode.EXTERNAL:
         raise ValueError("library_mode='directory' requires data_mode='external'")
+    if pack_small_layers and mode is not DataMode.EXTERNAL:
+        raise ValueError("pack_small_layers requires data_mode='external'")
     if mode is DataMode.REMOTE and not data_url:
         raise ValueError("data_url is required for remote export")
     remote_url = _data_url(data_url) if mode is DataMode.REMOTE else None
@@ -752,6 +774,22 @@ def export_scene_html(
     # writing an export.  This is deliberately validation, not reserialization.
     parse_scene_manifest(manifest_bytes)
     manifest_value = json.loads(manifest_bytes)
+    packed_ids = set()
+    pack_name = None
+    pack_bytes = b""
+    if pack_small_layers:
+        entries = [
+            (layer.id, layer_bytes[layer.id])
+            for layer in manifest.layers
+            if 0 < layer.byte_length <= _SMALL_LAYER_BYTES
+        ]
+        if (
+            len(entries) >= _SMALL_PACK_MIN_LAYERS
+            and sum(len(data) for _, data in entries) <= _SMALL_PACK_BYTES
+        ):
+            packed_ids = {layer_id for layer_id, _ in entries}
+            pack_bytes = b"".join(data for _, data in entries)
+            pack_name = f"layers-{hashlib.sha256(pack_bytes).hexdigest()}.bin"
     if mode is DataMode.EXTERNAL:
         bundle.parent.mkdir(parents=True, exist_ok=True)
         temporary = Path(tempfile.mkdtemp(prefix=f".{bundle.name}.", dir=bundle.parent))
@@ -763,8 +801,13 @@ def export_scene_html(
                     "utf-8"
                 ),
             )
+            if pack_name is not None:
+                _atomic_write(temporary / pack_name, pack_bytes)
             for layer in manifest.layers:
-                _atomic_write(temporary / layer.data_source.uri, layer_bytes[layer.id])
+                if layer.id not in packed_ids:
+                    _atomic_write(
+                        temporary / layer.data_source.uri, layer_bytes[layer.id]
+                    )
             html = _html_shell(
                 mode=mode,
                 libraries=libraries,
@@ -778,6 +821,7 @@ def export_scene_html(
                 if libraries is LibraryMode.DIRECTORY
                 else "",
                 scene=scene,
+                small_layer_pack=pack_name,
             )
             backup = bundle.with_name(f".{bundle.name}.previous")
             if backup.exists():

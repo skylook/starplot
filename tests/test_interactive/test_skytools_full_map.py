@@ -314,7 +314,10 @@ def test_export_calls_normal_compiler_and_exporter_without_mutation(
     def export_spy(scene, output, **kwargs):
         assert scene.native_display["version"] == 3
         assert kwargs == dict(
-            data_mode="external", library_mode="directory", data_url=None
+            data_mode="external",
+            library_mode="directory",
+            data_url=None,
+            pack_small_layers=False,
         )
         calls.append("ordinary-export")
         return SimpleNamespace(
@@ -506,6 +509,53 @@ def test_browser_oracle_independently_preserves_nullable_struct_and_coords(
     ]
     assert expected["customdata"][1] is None
     assert expected["customdata"][-1] == snapshot["stars"][0]["missing"]
+
+
+def test_browser_oracle_checks_round_trip_not_a_widened_tolerance(adapter, inputs):
+    snapshot, frame = inputs
+    snapshot["stars"][0]["ra"] = 123.456789
+    snapshot["stars"][0]["dec"] = 12.345678
+    pipeline = adapter._browser_pipeline()
+    (source,) = adapter._browser_oracle(snapshot, frame, "source-layer")
+    encodings = {
+        axis: {
+            "kind": "relative-f32",
+            "origin": float(min(source[axis])),
+            "scale": float(np.ptp(source[axis])),
+        }
+        for axis in ("x", "y")
+    }
+    (oracle,) = adapter._browser_oracle(snapshot, frame, "source-layer", encodings)
+    x, y = source["x"][0], source["y"][0]
+    geometry = {"offset": [0, 0], "x": [0, 1], "y": [0, 1]}
+    expected = pipeline._source_oracle_pick([oracle], geometry, [x, y])
+    assert expected["sourceRow"] == 0
+    assert expected["x"] == x and expected["y"] == y
+    event = {**expected, **expected["transport_xy"]}
+    assert max(abs(event[axis] - expected[axis]) for axis in ("x", "y")) > 1e-7
+    assert pipeline._source_identity_match(expected, event) is True
+    assert pipeline._source_identity_match(expected, {**event, "sourceRow": 1}) is False
+    assert (
+        pipeline._source_identity_match(expected, {**event, "x": event["x"] + 1e-6})
+        is False
+    )
+    wrong_metadata = [
+        *event["customdata"][:-1],
+        {key: int(value) for key, value in event["customdata"][-1].items()},
+    ]
+    assert (
+        pipeline._source_identity_match(
+            expected, {**event, "customdata": wrong_metadata}
+        )
+        is False
+    )
+    with pytest.raises(ValueError, match="coordinate encoding"):
+        adapter._browser_oracle(
+            snapshot,
+            frame,
+            "source-layer",
+            {**encodings, "x": {**encodings["x"], "scale": 1e15}},
+        )
 
 
 def test_real_browser_local_delivery_and_source_identity(

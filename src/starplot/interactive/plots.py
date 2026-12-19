@@ -55,6 +55,7 @@ class _InteractiveMixin:
         library_mode: LibraryMode | str | None = None,
         data_url: str | None = None,
         allowed_data_origins: tuple[str, ...] = (),
+        pack_small_layers: bool = False,
     ) -> ExportResult:
         """Export as an interactive Plotly HTML file.
 
@@ -69,6 +70,8 @@ class _InteractiveMixin:
                 ``inline`` use locally bundled libraries and work offline.
             data_url: Required manifest URL for ``"remote"`` mode.
             allowed_data_origins: Explicit remote layer-origin allow-list.
+            pack_small_layers: Combine small Arrow streams for static external
+                HTML delivery. Leave disabled for standalone manifest consumers.
 
         Returns:
             The written HTML path, optional bundle path, canonical manifest
@@ -88,6 +91,7 @@ class _InteractiveMixin:
             library_mode=library_mode,
             data_url=data_url,
             allowed_data_origins=tuple(allowed_data_origins),
+            pack_small_layers=pack_small_layers,
         )
 
     def to_plotly(self):

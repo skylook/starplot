@@ -22,6 +22,7 @@ import sys
 import time
 from collections.abc import Mapping
 from copy import deepcopy
+from dataclasses import asdict
 from pathlib import Path
 
 WHEN = "2026-10-14T12:00:00+00:00"
@@ -486,6 +487,7 @@ def export_full_map(
     data_mode: str,
     library_mode: str,
     data_url: str | None = None,
+    pack_small_layers: bool = False,
 ) -> dict:
     """Normal compiler/exporter only; no SVG serialization or private Walker."""
     import_started = time.perf_counter()
@@ -506,7 +508,12 @@ def export_full_map(
     compiled = time.perf_counter()
     peaks["compile"] = _peak_rss()
     result = export_scene_html(
-        scene, output, data_mode=data_mode, library_mode=library_mode, data_url=data_url
+        scene,
+        output,
+        data_mode=data_mode,
+        library_mode=library_mode,
+        data_url=data_url,
+        pack_small_layers=pack_small_layers,
     )
     finished = time.perf_counter()
     peaks["normal_export"] = _peak_rss()
@@ -522,6 +529,7 @@ def export_full_map(
             "data_mode": data_mode,
             "library_mode": library_mode,
             "data_url": data_url,
+            "pack_small_layers": pack_small_layers,
             "remote_layer_publication": "NOT_PERFORMED_CALLER_SERVICE_REQUIRED"
             if data_mode == "remote"
             else "NOT_APPLICABLE",
@@ -544,6 +552,10 @@ def export_full_map(
         "stage_peak_rss_bytes": peaks,
         "browser_acceptance": "NOT_MEASURED",
         "source_star_layer_id": star_layer.id,
+        "source_star_coordinate_encoding": {
+            axis: asdict(encoding)
+            for axis, encoding in star_layer.coordinate_encoding.items()
+        },
         "native_display": _plain(scene.native_display),
         "source_ids": [r["object_id"] for r in snapshot["stars"]],
     }
@@ -562,21 +574,43 @@ class _SourceMetadataColumn:
         return np.asarray(self.rows[index][self.field], dtype=object)
 
 
-def _browser_oracle(snapshot, frame, layer_id):
+def _browser_oracle(snapshot, frame, layer_id, encoding=None):
     """Derive expected coordinates, diameters and metadata from source calls."""
     import numpy as np
 
     ax, ay, aw, ah = frame["frame"]["axes_svg_pt"]
     height = frame["frame"]["svg_viewbox"][3]
     stars = snapshot["stars"]
+    points = {
+        "x": np.array([ax + aw * row["ra"] / 360 for row in stars]),
+        "y": np.array([height - (ay + ah * (90 - row["dec"]) / 180) for row in stars]),
+    }
+    transport = {}
+    if encoding is not None:
+        for axis, values in points.items():
+            item = encoding[axis]
+            if item["kind"] == "absolute-f64":
+                transport[axis] = values
+                continue
+            origin, scale = item["origin"], item["scale"]
+            # The wire descriptor can identify the quantization, not supply
+            # expected positions. Bind its normalization to all source rows.
+            if (
+                item["kind"] != "relative-f32"
+                or not math.isclose(origin, values.min(), abs_tol=1e-9, rel_tol=0)
+                or not math.isclose(scale, np.ptp(values) or 1, abs_tol=1e-9, rel_tol=0)
+            ):
+                raise ValueError(
+                    f"{axis} coordinate encoding disagrees with source extent"
+                )
+            relative = ((values - origin) / scale).astype(np.float32)
+            transport[axis] = relative.astype(np.float64) * scale + origin
     return [
         {
             "layer_id": layer_id,
             "fields": list(STAR_FIELDS),
-            "x": np.array([ax + aw * row["ra"] / 360 for row in stars]),
-            "y": np.array(
-                [height - (ay + ah * (90 - row["dec"]) / 180) for row in stars]
-            ),
+            **points,
+            "transport_xy": transport,
             "size": np.array(
                 [math.sqrt(call["style"]["s"]) for call in snapshot["scatter"]]
             ),
@@ -633,20 +667,7 @@ def _verified_navigation(sample):
     probes = sample["oracle_verifications"][-4:]
     if len(probes) != 4 or any(p.get("verified") is not True for p in probes):
         return False
-    for probe in probes:
-        # Python considers zero/one equal to False/True. The original source
-        # missing-value map requires actual JSON booleans in every field.
-        wanted = probe["expected"]["customdata"][-1]
-        found = probe["actual"]["customdata"][-1]
-        if (
-            not isinstance(found, dict)
-            or set(found) != set(wanted)
-            or any(
-                type(found[key]) is not bool or found[key] is not wanted[key]
-                for key in wanted
-            )
-        ):
-            return False
+    # The common oracle already checks the missing-map struct for all gestures.
     first, click, pan, zoom = [p["geometry"] for p in probes]
     return (
         first == click
@@ -684,7 +705,12 @@ def measure_full_map_browser(snapshot, frame, result, repeats, *, timeout_ms=120
         else {}
     )
     pipeline = _browser_pipeline()
-    oracle = _browser_oracle(snapshot, frame, result["source_star_layer_id"])
+    oracle = _browser_oracle(
+        snapshot,
+        frame,
+        result["source_star_layer_id"],
+        result["source_star_coordinate_encoding"],
+    )
     server = create_server(path.parent, host="127.0.0.1", port=0, **server_kwargs)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
@@ -840,6 +866,7 @@ def measure_full_map_browser(snapshot, frame, result, repeats, *, timeout_ms=120
                 "scatter": snapshot["scatter"],
                 "frame": frame["frame"],
                 "fields": STAR_FIELDS,
+                "coordinate_encoding": result["source_star_coordinate_encoding"],
             }
         ),
         "raw_cold": cold,
@@ -933,6 +960,7 @@ def main():
     ):
         parser.add_argument("--" + flag, required=True)
     parser.add_argument("--data-url")
+    parser.add_argument("--pack-small-layers", action="store_true")
     parser.add_argument(
         "--browser-repeats",
         type=int,
@@ -941,6 +969,8 @@ def main():
     )
     args = parser.parse_args()
     _validate_modes(args.data_mode, args.library_mode, args.data_url)
+    if args.pack_small_layers and args.data_mode != "external":
+        raise ValueError("--pack-small-layers requires external data")
     if args.browser_repeats < 0:
         raise ValueError("browser repetitions cannot be negative")
     if args.browser_repeats and (args.data_mode, args.library_mode) not in (
@@ -1021,6 +1051,7 @@ def main():
         data_mode=args.data_mode,
         library_mode=args.library_mode,
         data_url=args.data_url,
+        pack_small_layers=args.pack_small_layers,
     )
     descriptor = result.pop("native_display")
     (output / "native-display.json").write_text(json.dumps(descriptor, indent=2))

@@ -40,6 +40,60 @@ test("all SceneSources expose one contract and yield validated Arrow RecordBatch
   assert.ok(fetchCalls.some((url) => url.endsWith("api/scenes/test-scene/manifest")));
 });
 
+test("static layer pack shares one read and still validates each stream", async () => {
+  const fixture = await sceneFixture();
+  const other = structuredClone(fixture.layer);
+  other.id = "other";
+  const bytes = Arrow.tableToIPC(tableWithSceneMetadata({
+    x: new Float64Array([7, 8]), y: new Float64Array([3, 4]),
+    size: new Float32Array([2, 3]), color_index: new Uint8Array([0, 1]),
+    opacity: new Float32Array([1, 0.5]),
+  }, { id: other.id, kind: other.kind, coordinateEncoding: other.coordinate_encoding }), "stream");
+  other.content_hash = await sha256(bytes);
+  other.byte_length = bytes.byteLength;
+  other.data_source.uri = "layers/other.arrow";
+  fixture.manifest.layers.push(other);
+  const manifestJson = await bindManifestHash(fixture.manifest);
+  const pack = Buffer.concat([fixture.bytes, bytes]);
+  const packName = "layers-" + "a".repeat(64) + ".bin";
+  const calls = [];
+  const runtime = await loadRuntime(["starplot-scene-loader.js"]);
+  async function collect(source, layer) {
+    const x = [];
+    for await (const batch of source.loadLayer(layer)) x.push(...batch.getChild("x").toArray());
+    return x;
+  }
+  function sourceFor(body) {
+    return new runtime.StaticSceneSource({
+      baseUrl: "https://example.test/chart.scene/", smallLayerPackV1: packName,
+      fetch: async (url) => {
+        const file = new URL(url).pathname.split("/").at(-1);
+        calls.push(file);
+        if (file === "manifest.json") return response(manifestJson);
+        assert.equal(file, packName);
+        return response(body);
+      },
+    });
+  }
+  const source = sourceFor(pack);
+  const { layers } = await source.loadManifest();
+  assert.deepEqual(await Promise.all([collect(source, layers[1]), collect(source, layers[0])]), [[7, 8], [1, 2]]);
+  assert.deepEqual(calls, ["manifest.json", packName]);
+  const corrupt = Buffer.from(pack);
+  corrupt[fixture.bytes.byteLength + 8] ^= 1;
+  const bad = sourceFor(corrupt);
+  await bad.loadManifest();
+  assert.deepEqual(await collect(bad, layers[0]), [1, 2]);
+  await assert.rejects(collect(bad, layers[1]), /SHA-256/);
+  const short = sourceFor(pack.subarray(0, -1));
+  await short.loadManifest();
+  await assert.rejects(collect(short, layers[0]), /pack length mismatch/);
+  assert.throws(() => new runtime.StaticSceneSource({
+    baseUrl: "https://example.test/chart.scene/", smallLayerPackV1: packName.replace(".", "/"),
+    fetch: async () => { throw new Error("must not fetch"); },
+  }), /invalid static small-layer pack name/);
+});
+
 test("loader preserves categorical hover strings with narrow dictionary indices", async () => {
   const runtime = await loadRuntime(["starplot-scene-loader.js"]);
   for (const indexType of [new Arrow.Int8(), new Arrow.Int16()]) {

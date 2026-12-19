@@ -168,6 +168,44 @@ def test_external_default_writes_hashed_arrow_bundle(tmp_path):
     assert (result.bundle_path / "palettes.json").is_file()
 
 
+def test_external_pack_keeps_scene_contract_and_only_writes_one_copy():
+    scene = _scene()
+    layer = scene.layers[0]
+    large = replace(
+        layer,
+        id="large",
+        data=ColumnarData.from_mapping({
+            name: np.repeat(layer.data[name], 1024) for name in layer.data.columns
+        }),
+    )
+    scene = replace(
+        scene,
+        layers=(*[replace(layer, id=f"stars-{i}") for i in range(32)], large),
+    )
+    ordinary = export_scene_html(scene, "ordinary.html")
+    packed = export_scene_html(scene, "packed.html", pack_small_layers=True)
+    assert packed.manifest_bytes == ordinary.manifest_bytes
+    assert packed.scene_hash == ordinary.scene_hash
+    manifest = json.loads(packed.manifest_bytes)
+    (pack,) = packed.bundle_path.glob("layers-*.bin")
+    assert pack.read_bytes() == b"".join(
+        packed.layer_bytes[x["id"]] for x in manifest["layers"] if x["id"] != "large"
+    )
+    (loose,) = packed.bundle_path.glob("*.arrow")
+    assert loose.read_bytes() == packed.layer_bytes["large"]
+    assert f'smallLayerPackV1:"{pack.name}"' in packed.html_path.read_text()
+
+
+def test_pack_is_external_only_and_small_scenes_keep_loose_files():
+    result = export_scene_html(_scene(), "few.html", pack_small_layers=True)
+    assert len(list(result.bundle_path.glob("*.arrow"))) == 1
+    assert not list(result.bundle_path.glob("layers-*.bin"))
+    with pytest.raises(ValueError, match="external"):
+        export_scene_html(
+            _scene(), "inline.html", data_mode="inline", pack_small_layers=True
+        )
+
+
 def test_inline_embeds_exact_arrow_payload(tmp_path):
     result = export_scene_html(_scene(), "chart.html", data_mode="inline", library_mode="cdn")
     html = result.html_path.read_text(encoding="utf-8")

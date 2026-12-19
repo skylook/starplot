@@ -1294,8 +1294,71 @@
   }
 
   class StaticSceneSource extends FetchSceneSource {
+    constructor(options) {
+      super(options);
+      const pack = options.smallLayerPackV1;
+      if (pack !== undefined && (typeof pack !== "string" || !/^layers-[0-9a-f]{64}[.]bin$/.test(pack))) {
+        throw new Error("invalid static small-layer pack name");
+      }
+      this._smallLayerPack = pack;
+    }
+
     async loadManifest(signal) {
       return this._manifest || this._fetchManifest(new URL("manifest.json", this.baseUrl).href, signal);
+    }
+
+    async _readLayer(layer, request, signal) {
+      if (!this._smallLayerPack) return super._readLayer(layer, request, signal);
+      const manifest = await this.loadManifest(signal);
+      assertNotAborted(signal);
+      if (!this._packSlices) {
+        // V1 mirrors the exporter: files up to 4096 bytes are concatenated
+        // in canonical manifest order, not paint or loading priority order.
+        const slices = new Map();
+        let end = 0;
+        for (const member of manifest.layers) {
+          if (member.byte_length < 1 || member.byte_length > 4096) continue;
+          const start = end;
+          end += member.byte_length;
+          slices.set(member.id, [start, end]);
+        }
+        if (!slices.size || end > 4 * 1024 * 1024) throw new Error("invalid static small-layer pack size");
+        this._packSlices = slices;
+        this._packLength = end;
+      }
+      const slice = this._packSlices.get(layer.id);
+      if (!slice) return super._readLayer(layer, request, signal);
+      if (hasViewportParameters(request)) throw new Error("static small-layer packs do not support viewport queries");
+      if (!this._packedBytes) {
+        // A cancelled render cannot poison another render's read. Workers
+        // of the same render share one fetch; a later failure can be retried.
+        if (!this._packPending || this._packPending.signal !== signal) {
+          const url = new URL(this._smallLayerPack, this.manifestUrl).href;
+          this._packPending = { signal, promise: this._fetchSmallLayerPack(url, signal) };
+        }
+        const pending = this._packPending;
+        try {
+          this._packedBytes = await pending.promise;
+        } finally {
+          if (this._packPending === pending) this._packPending = null;
+        }
+      }
+      assertNotAborted(signal);
+      // BaseSceneSource still validates each canonical stream's exact bytes,
+      // integrity, schema and rows; a failed slice has no loose-file fallback.
+      return this._packedBytes.subarray(...slice);
+    }
+
+    async _fetchSmallLayerPack(url, signal) {
+      const origin = new URL(this.manifestUrl).origin;
+      const response = await fetchWithRetry(this.fetch, url, signal);
+      assertNotAborted(signal);
+      validateFinalHttpUrl(response, url, [origin], "small-layer pack");
+      const declared = declaredContentLength(response);
+      if (declared !== null && declared !== this._packLength) throw new Error("static small-layer pack length mismatch");
+      const bytes = await readLimitedBytes(response, this._packLength, "Static small-layer pack");
+      if (bytes.byteLength !== this._packLength) throw new Error("static small-layer pack length mismatch");
+      return bytes;
     }
   }
 

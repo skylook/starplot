@@ -1,5 +1,6 @@
 import argparse
 import os
+import re
 import stat
 import sys
 import webbrowser
@@ -136,7 +137,9 @@ class _BundleHandler(SimpleHTTPRequestHandler):
         filename = Path(urlsplit(getattr(self, "path", "") or "/").path).name
         if filename == "manifest.json":
             self.send_header("Cache-Control", "no-cache")
-        elif filename.endswith(".arrow") and filename.startswith("layer-"):
+        elif (
+            filename.endswith(".arrow") and filename.startswith("layer-")
+        ) or re.fullmatch(r"layers-[0-9a-f]{64}[.]bin", filename):
             self.send_header("Cache-Control", "public, max-age=31536000, immutable")
         super().end_headers()
 

@@ -100,6 +100,21 @@ External-mode exports fetch their Arrow layers over HTTP, so they must be served
 starplot serve chart.scene --port 8000
 ```
 
+For scenes with many small layers, you can opt into a compact static bundle:
+
+```python
+p.export_html("chart.html", data_mode="external", library_mode="directory",
+              pack_small_layers=True)
+```
+
+The generated HTML uses one sidecar for layers of up to 4 KiB when there are
+at least 32 qualifying layers and they total at most 4 MiB. Larger layers
+remain independent files. The loader still validates each original Arrow
+stream. Serve the HTML and bundle together: packed layer URIs do not have
+individual files, so leave the option off for consumers that read the manifest
+and publish its layer files separately. Inline, remote, and API delivery
+retain their existing formats.
+
 Passing a `*.scene` bundle opens its matching sibling HTML page and serves **only that page and files inside that bundle**; other files in the parent directory and directory listings return 404. Restricted bundle serving currently requires POSIX no-follow directory opens; on platforms without them, it raises `NotImplementedError`. Passing a directory explicitly serves the whole directory, so use a dedicated directory before binding to a network interface. Path traversal and symlink escapes are rejected in restricted bundle mode. The server emits `application/vnd.apache.arrow.stream` for layers and sets cache headers appropriately: `manifest.json` is never cached, while content-hashed `layer-*.arrow` payloads are immutable. Pass `--no-open` to skip opening a browser, or `--host`/`--port` to change the bind.
 
 ## `to_plotly()` vs `export_html()`

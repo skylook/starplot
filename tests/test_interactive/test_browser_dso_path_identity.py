@@ -1227,7 +1227,8 @@ def test_actual_catalog_true_size_path_index_cost_and_identity(
               where_labels=False, legend_labels=None)
     output = tmp_path / f"catalog-{catalog_id}.html"
     scene = plot.compile_scene()
-    exported = export_scene_html(scene, output)
+    # Catalog hit-testing must not depend on the availability of a public CDN.
+    exported = export_scene_html(scene, output, library_mode="directory")
     server = create_server(tmp_path, host="127.0.0.1", port=0)
     worker = threading.Thread(target=server.serve_forever, daemon=True)
     worker.start()
