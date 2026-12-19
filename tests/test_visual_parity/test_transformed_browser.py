@@ -772,6 +772,8 @@ def test_fixture_eight_states_dpr1_and_dpr2_judge_complete(h3_browser_matrix):
     assert status["goal_b_complete"] is False
     # Verify H2 provenance confirms zero catalog parquet reads and zero downloads.
     base = h3_browser_matrix["base"]
+    saved = json.loads((base / "browser" / "browser-evidence.json").read_text())
+    assert saved["records"] == json.loads(json.dumps(records))
     for sidecar in (
         base / "native" / "source-input-data.json",
         base / "candidate" / "candidate-input-data.json",

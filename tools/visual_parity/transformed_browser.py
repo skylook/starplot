@@ -1964,13 +1964,7 @@ def run_matrix(
             "dprs": list(dprs),
             "offline_gate": bool(offline_gate),
         },
-        "records": {
-            "inventory_sha256": inventory_sha256,
-            "scope_kind": "local",
-            "cells": [
-                {**cell, "key": list(cell["key"])} for cell in cells
-            ],
-        },
+        "records": records,
     }
     (out_dir / "browser-evidence.json").write_text(json.dumps(payload, indent=2))
     return {
