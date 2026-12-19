@@ -34,6 +34,9 @@ from tools.visual_parity.transformed_svg_reference import (
     build_reference,
     resolve_source_fonts,
 )
+from tools.visual_parity.transformed_svg_reference import (
+    point as transform_point,
+)
 
 STATES_ORDER: tuple[str, ...] = (
     "initial",
@@ -628,11 +631,13 @@ _INSTALL_LISTENERS_JS = r"""() => {
   window.__h3Physical = [];
   window.__h3Plotly = [];
   window.__h3HoverClick = [];
+  window.__h3Selection = [];
   for (const type of ['pointerdown','pointermove','pointerup','mousedown','mousemove','mouseup','wheel','dblclick','click']) {
     window.addEventListener(type, (e) => {
       window.__h3Physical.push({
         type,
         is_trusted: !!e.isTrusted,
+        shiftKey: e.shiftKey, altKey: e.altKey,
         timestamp: performance.now(),
         clientX: Number(e.clientX || 0),
         clientY: Number(e.clientY || 0),
@@ -707,6 +712,22 @@ _INSTALL_LISTENERS_JS = r"""() => {
     }
     return { metadata: { object_id: cd[0] }, namesSource };
   };
+  gd.on('plotly_selected', e => {
+    const pts = e?.points;
+    // Only single-target gestures are planned. Never expand an unexpectedly
+    // large selection to a million customdata objects just to diagnose it.
+    const pt = pts?.length === 1 ? pts[0] : null;
+    const extracted = pt && extractMeta(pt);
+    const validFields = pt && Array.isArray(pt.starplotFields)
+      && JSON.stringify(pt.starplotFields) === JSON.stringify(Object.keys(extracted.metadata));
+    window.__h3Selection.push({
+      trusted: e?.event?.isTrusted === true && e.event.type === 'pointerup',
+      shape: !!e?.range === !!e?.lassoPoints ? null : e.range ? 'box' : 'lasso',
+      count: pts?.length, source_row: pt?.starplotSourceRow,
+      xy: pt && [pt.x, pt.y], metadata: validFields ? extracted.metadata : null,
+      metadata_source: extracted?.namesSource,
+    });
+  });
   for (const [evName, kind] of [['plotly_hover','hover'], ['plotly_click','click']]) {
     gd.on(evName, (e) => {
       const pts = (e && e.points) || [];
@@ -888,6 +909,75 @@ def _extract_source_targets(capture: SourceCapture) -> list[dict]:
     return targets
 
 
+def _selection_target(cap, ref, targets, coords, size):
+    """Isolate one reachable marker using only original and transformed SVG data."""
+    wanted = {t["route_tuple"]: t for t in targets}
+    candidates = []
+    centers = np.empty((len(cap.nodes), 2), dtype=float)
+    count = 0
+    for node, route in zip(cap.nodes, ref.routes, strict=True):
+        if node.route != route.route:
+            raise ValueError("reference routes differ from captured source order")
+        if not node.metadata or route.motion != "glyph":
+            continue
+        anchor = node.source_call["anchor"]
+        x, y = transform_point(route.reference_ctm, anchor)
+        centers[count] = (x, y)
+        count += 1
+        target = wanted.get(node.route)
+        if target and coords.get(target["source_route"]) is not None:
+            sx, sy = transform_point(route.source_ctm, anchor)
+            candidates.append((target, [x, y], [sx, cap.height - sy]))
+    # Prefer a batch with an independently known pre-compaction row. A
+    # scalar marker's carrier index can depend on coalescing adjacent calls.
+    candidates.sort(key=lambda row: row[0].get("source_row_ordinal") is None)
+    # Fixed, bounded subset even if the caller supplies an unbounded policy.
+    for target, center, source in candidates[:32]:
+        x, y = center
+        margin = min(x, y, size[0] - x, size[1] - y)
+        if margin < 3:
+            continue
+        distance = np.maximum(abs(centers[:count, 0] - x), abs(centers[:count, 1] - y))
+        for radius in (4, 2):
+            if margin > radius + 1 and np.count_nonzero(distance <= radius + 1) == 1:
+                return target, center, source, radius
+    return None
+
+
+def _probe_selection(page, target, center, source, radius, shape):
+    x, y = map(round, center)
+    r = radius
+    if shape == "box":
+        key, path = "Shift", [(x-r, y-r), (x+r, y+r)]
+    else:
+        key, path = "Alt", [(x-r, y), (x, y-r), (x+r, y), (x, y+r)]
+    page.mouse.move(*path[0])
+    page.evaluate("window.__h3Physical.length = window.__h3Selection.length = 0")
+    page.keyboard.down(key)
+    try:
+        page.mouse.down()
+        for xy in path[1:]:
+            page.mouse.move(*xy, steps=2)
+        page.mouse.up()
+    finally:
+        page.keyboard.up(key)
+        page.keyboard.press("Escape")
+    physical, events = page.evaluate("[window.__h3Physical, window.__h3Selection]")
+    event = events[0] if len(events) == 1 else {}
+    probe = bind_identity_probe_from_source(
+        target=target, expected_css=center, observed_metadata=event.get("metadata"),
+        metadata_source=event.get("metadata_source"), physical_events=physical,
+        kind="selection", trusted=event.get("trusted") is True,
+    )
+    probe["observed_event"].update({k: event.get(k) for k in ("shape", "count", "xy", "source_row")})
+    probe["selected_expected_rows"] = [probe["expected_metadata"]]
+    probe["selected_observed_rows"] = [probe["observed_metadata"]] if event.get("count") == 1 else []
+    probe["source_xy"] = source
+    if event.get("shape") != shape:
+        probe["match"] = "mismatch"
+    return probe
+
+
 def _launch_browser(pw):
     try:
         return pw.chromium.launch(headless=True)
@@ -972,6 +1062,7 @@ def run_matrix(
                     validate_resize_target((cap.width, cap.height), opposite_resize_target)
                     fonts = resolve_source_fonts(cap)
                     source_targets = _extract_source_targets(cap)
+                    selectable = sum(1 for n in cap.nodes if n.metadata and n.source_call)
                     selector_stats = None
                     if identity_selector is not None:
                         source_targets = list(
@@ -1511,6 +1602,14 @@ def run_matrix(
                                             trusted=gesture_trusted,
                                         )
                                     )
+                            if selectable:
+                                chosen = _selection_target(cap, ref_art, source_targets, target_coords, fig_clip[2:])
+                                if chosen is None:
+                                    probe_errors.append("no isolated reachable source marker for selection")
+                                else:
+                                    for shape in ("box", "lasso"):
+                                        identities.append(_probe_selection(cand_page, *chosen, shape))
+                                    last_click = cand_page.evaluate("performance.now()")
                             # Leave the plot area after identity probes so no hover tooltip carries into the next state.
                             cand_page.mouse.move(0, 0)
                             cand_page.wait_for_timeout(30)
@@ -1716,8 +1815,9 @@ def run_matrix(
                                     "evidence": copy.deepcopy(cap_ev),
                                 },
                                 "selection": {
-                                    "status": "not_applicable",
-                                    "reason": "product dragmode is pan with no modebar/selection UI",
+                                    "status": "supported" if selectable else "not_applicable",
+                                    "reason": "" if selectable else "no source markers with metadata",
+                                    "source_markers": selectable,
                                     "evidence": copy.deepcopy(cap_ev),
                                 },
                                 "figure_resize_api": {
@@ -1827,6 +1927,7 @@ def run_matrix(
 
     records = {
         "inventory_sha256": inventory_sha256,
+        "selection_contract": "source-marker-gestures-v1",
         "scope_kind": "local",
         "cells": cells,
     }

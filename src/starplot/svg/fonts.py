@@ -67,6 +67,9 @@ def get_font_paths() -> list[Path]:
             Path.home() / ".local" / "share" / "fonts",
         ]
 
+    # Use shipped faces when the requested weight is absent locally. The
+    # index keeps the last match, preserving user and system overrides.
+    paths.insert(0, Path(__file__).parents[1] / "styles" / "fonts-library")
     paths.append(FONTS_PATH)
 
     return [p for p in paths if p.exists()]

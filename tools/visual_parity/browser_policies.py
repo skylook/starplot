@@ -116,6 +116,25 @@ def _ambiguous_hit(candidates, anchors, meta_anchors, meta_payloads, ambiguity):
     return ambiguous
 
 
+def _outside_axes_clip(capture, candidates, anchors):
+    """Test marker centers in the axes-local coordinates of native Canvas."""
+    from shapely import Polygon, contains_xy, prepare
+
+    clips = [n for n in capture.nodes if n.kind == "clipPath" and n.source_id == "axes-clip-path"]
+    if len(clips) != 1 or "transform" in clips[0].attrs:
+        return set()
+    children = [n for n in capture.nodes if n.route[:-1] == clips[0].route]
+    if len(children) != 1 or children[0].kind != "polygon" or "transform" in children[0].attrs:
+        return set()
+    polygon = Polygon(children[0].properties["points"])
+    prepare(polygon)
+    inside = contains_xy(polygon, *np.asarray(anchors).T)
+    return {
+        i for i in np.flatnonzero(~inside)
+        if any(url == "url(#axes-clip-path)" for _, url in candidates[i].effective_clips)
+    }
+
+
 def bounded_stratified_selector(
     capture,
     targets,
@@ -211,10 +230,12 @@ def bounded_stratified_selector(
         candidates, anchors, meta_anchors, meta_payloads, ambiguity
     )
 
+    outside_clip = _outside_axes_clip(capture, candidates, anchors)
     isolated = [
         i
         for i, node in enumerate(candidates)
         if i not in overlapped
+        and i not in outside_clip
         and i not in ambiguous
         and ix0 <= anchors[i][0] <= ix1
         and iy0 <= anchors[i][1] <= iy1

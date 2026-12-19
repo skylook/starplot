@@ -472,6 +472,41 @@ def _selection_drag(events):
     return False
 
 
+def _marker_selection_valid(probe):
+    event = probe["observed_event"]
+    shape = event.get("shape")
+    row = event.get("source_row")
+    expected_row = probe["source_row_ordinal"]
+    xy = event.get("xy")
+    source_xy = probe.get("source_xy")
+    if not (
+        shape in ("box", "lasso")
+        and type(row) is int and row >= 0 and (expected_row is None or expected_row == row)
+        and type(event.get("count")) is int and event["count"] == 1
+        and _vector(xy, 2) and _vector(source_xy, 2) and math.dist(xy, source_xy) <= 0.01
+        and probe.get("metadata_source") in ("grid-trace", "manifest-hover-fields", "hovertemplate")
+        and _json_equal(probe.get("selected_expected_rows"), [probe["expected_metadata"]])
+        and _json_equal(probe.get("selected_observed_rows"), [probe["observed_metadata"]])
+    ):
+        return False
+    events = [e for e in probe["physical_events"] if e["type"].startswith("pointer")]
+    if (len(events) < 3 or events[0]["type"] != "pointerdown" or events[-1]["type"] != "pointerup"
+            or any(e["type"] != "pointermove" for e in events[1:-1])
+            or any(e.get("shiftKey") is not (shape == "box") or e.get("altKey") is not (shape == "lasso")
+                   for e in events)):
+        return False
+    x, y = probe["expected_css"]
+    points = [(e["clientX"], e["clientY"]) for e in events]
+    if shape == "box":
+        (x0, y0), (x1, y1) = points[0], points[-1]
+        return min(x0, x1) < x < max(x0, x1) and min(y0, y1) < y < max(y0, y1)
+    # Ray crossing also rejects a line or lasso missing the intended marker.
+    return sum(
+        (ay > y) != (by > y) and x < ax + (bx-ax)*(y-ay)/(by-ay)
+        for (ax, ay), (bx, by) in zip(points, points[1:] + points[:1])
+    ) % 2 == 1
+
+
 def _cell_key_valid(key):
     return (
         isinstance(key, tuple)
@@ -487,7 +522,7 @@ def _cell_key_valid(key):
     )
 
 
-def _transformed_cell_errors(cell):
+def _transformed_cell_errors(cell, *, marker_selection=False):
     """Validate only receipt structure/bindings; never claim file authenticity."""
     errors = []
     key = cell["key"]
@@ -798,6 +833,12 @@ def _transformed_cell_errors(cell):
     target_metadata = {}
     selection = False
     selection_claim = capability.get("selection")
+    gestures = {}
+    if marker_selection:
+        count = selection_claim.get("source_markers") if isinstance(selection_claim, dict) else None
+        if (type(count) is not int or count < 0 or selection_claim.get("status") != (
+                "supported" if count else "not_applicable")):
+            errors.append("marker selection capability missing or inconsistent")
     selection_supported = (
         isinstance(selection_claim, dict)
         and selection_claim.get("status") == "supported"
@@ -820,7 +861,7 @@ def _transformed_cell_errors(cell):
             or not ordinal_ok
             or not isinstance(expected, dict)
             or not _content(expected)
-            or not (identity_metadata_matches(probe) if kind in ("hover", "click")
+            or not (identity_metadata_matches(probe) if marker_selection or kind in ("hover", "click")
                     else _json_equal(expected, probe.get("observed_metadata")))
             or probe.get("match") != "exact"
             or not _vector(xy, 2)
@@ -845,6 +886,14 @@ def _transformed_cell_errors(cell):
         if kind == "selection":
             if not _selection_drag(physical):
                 errors.append("selection trusted spatial drag missing")
+            if marker_selection:
+                shape = observed_event.get("shape")
+                if not selection_supported or not _marker_selection_valid(probe) or shape in gestures:
+                    errors.append("selection gesture or source row mismatch")
+                    continue
+                gestures[shape] = probe
+                selection = True
+                continue
             expected_rows = probe.get("selected_expected_rows")
             selection = (
                 isinstance(expected_rows, list)
@@ -877,6 +926,17 @@ def _transformed_cell_errors(cell):
         errors.append("hover/click pair missing for source target")
     if selection_supported and not selection:
         errors.append("supported selection evidence missing")
+    if marker_selection and selection_supported:
+        if set(gestures) != {"box", "lasso"}:
+            errors.append("both marker selection gestures required")
+        else:
+            box, lasso = gestures["box"], gestures["lasso"]
+            keys = ("source_route", "source_metadata_ordinal", "source_row_ordinal")
+            target = tuple(box[k] for k in keys)
+            if (not _json_equal(target_metadata.get(target), [box["expected_metadata"], box.get("source_optional_fields")])
+                    or any(not _json_equal(box[k], lasso[k]) for k in (*keys, "source_xy", "expected_metadata", "expected_css"))
+                    or box["observed_event"]["source_row"] != lasso["observed_event"]["source_row"]):
+                errors.append("selection source target differs across gestures")
     if "error" not in cell or cell["error"] is not None:
         errors.append("reference blocked or cell error")
     return errors
@@ -996,6 +1056,11 @@ def transformed_evidence_status(
         cells = records["cells"]
     if not source_optional_fields_verified(cells, source_snapshot_bytes):
         failed.append("source optional metadata is not bound to the captured batch")
+    contract = records.get("selection_contract") if isinstance(records, dict) else None
+    marker_selection = contract == "source-marker-gestures-v1"
+    if contract is not None and not marker_selection:
+        failed.append("unknown selection contract")
+    marker_counts = {}
     by_key = {}
     bindings = {}
     targets = {}
@@ -1010,7 +1075,15 @@ def transformed_evidence_status(
         by_key[key] = cell
         if key not in required_cells:
             failed.append(f"{key}: unmatched output/state")
-        failed.extend(f"{key}: {reason}" for reason in _transformed_cell_errors(cell))
+        capability = cell.get("capability")
+        selection = capability.get("selection") if isinstance(capability, dict) else None
+        if isinstance(selection, dict) and "source_markers" in selection:
+            if not marker_selection:
+                failed.append(f"{key}: marker selection contract missing")
+            count = selection["source_markers"]
+            if marker_counts.setdefault(key[:2], count) != count:
+                failed.append(f"{key}: source marker inventory changed")
+        failed.extend(f"{key}: {reason}" for reason in _transformed_cell_errors(cell, marker_selection=marker_selection))
         for field, group in (
             ("source_svg_sha256", key[:2]),
             ("source_snapshot_sha256", key[:2]),

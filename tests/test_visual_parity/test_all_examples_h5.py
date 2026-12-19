@@ -195,6 +195,18 @@ def _sel_targets(nodes):
     return [{"source_route": str(tuple(n.route))} for n in nodes]
 
 
+def test_selector_uses_axes_clip_not_just_rectangular_bounds():
+    nodes = [_meta_node((1,), (500, 500), _STAR_MD), _meta_node((2,), (2000, 1500), _STAR_MD)]
+    for node in nodes:
+        node.effective_clips = (((0,), "url(#axes-clip-path)"),)
+    clip = types.SimpleNamespace(kind="clipPath", source_id="axes-clip-path", route=(0, 0),
+                                 attrs={}, metadata=None, source_call=None)
+    poly = types.SimpleNamespace(kind="polygon", route=(0, 0, 0), attrs={}, metadata=None,
+                                 source_call=None, properties={"points": [(2000, 0), (4000, 1500), (2000, 3000), (0, 1500)]})
+    selected = bp.bounded_stratified_selector_v3(_sel_capture([clip, poly, *nodes]), _sel_targets(nodes))
+    assert selected == _sel_targets(nodes[1:])
+
+
 def test_sparse_star_selector_only_attests_optional_fields_in_same_batch():
     sparse = {k: v for k, v in _STAR_MD.items() if k not in ("name", "bayer")}
     nodes = [

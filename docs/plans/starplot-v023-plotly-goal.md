@@ -20,7 +20,7 @@
 ## 运行与复用
 
 - 使用本地 .venv，仓库命令始终 PYTHONPATH=src。首次准备 0.23.1 数据运行 PYTHONPATH=src .venv/bin/python data/scripts/db.py。隔离安装测试必须去掉源码覆盖。
-- 聚焦运行 PYTHONPATH=src .venv/bin/python -m pytest tests/test_interactive/ tests/test_visual_parity/ -q，最终运行 PYTHONPATH=src .venv/bin/python -m pytest tests/ -q。显式开启浏览器及 Skytools 测试，记录跳过项。执行 node --test web/tests/*.mjs、.venv/bin/ruff check src/ tests/ benchmarks/ tools/、.venv/bin/zensical build --strict。
+- 聚焦运行 PYTHONPATH=src .venv/bin/python -m pytest tests/test_interactive/ tests/test_visual_parity/ -q，最终运行 PYTHONPATH=src .venv/bin/python -m pytest tests/ -q。显式开启浏览器及 Skytools 测试，记录跳过项。执行 node --test web/tests/*.mjs、.venv/bin/ruff check src/ tests/ benchmarks/ tools/、准备官方示例、教程和参考资源后 PYTHONPATH=src .venv/bin/zensical build --strict。
 - 正式产物放在本 worktree 的 .artifacts/v023/ 下，按源码指纹和用例分目录，不覆盖旧失败。索引记录源码、资源、输入、环境和命令。仅文档变化无需重跑渲染，复用时验证内容指纹，公共绘制路径变动须覆盖全部受影响示例。正式基准禁止并发测试。
 - 单例失败先复现并修复，单例通过后再推进。禁止靠循环运行消除人工审核状态。连续两轮没有关闭缺陷、改善指标或完成必要验收时，重审方法并换用有证据支持的方案。只有影响验收的工具缺口才扩展工具。统一维护本文，避免另建重复报告。
 

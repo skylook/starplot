@@ -698,6 +698,56 @@ def test_browser_font_snapshot_rejects_disabled_rule_with_loaded_substitute(tmp_
             browser.close()
 
 
+@pytest.mark.parametrize("dense", [False, True])
+def test_real_selection_listener_and_source_rows(tmp_path, dense):
+    from tests.test_interactive.test_native_selection import _scene, _url
+    from tests.test_interactive.test_paint_order_parity import _open_rendered
+
+    playwright = pytest.importorskip("playwright.sync_api")
+    target = {"source_route": "(1, 0)", "source_row_ordinal": 1,
+              "source_metadata_ordinal": 0,
+              "expected_metadata": {"object_id": "hip:1", "name": "Star 1", "ra": 1.25}}
+    scene = _scene(dense, False, None)
+    with playwright.sync_playwright() as pw:
+        browser = tb._launch_browser(pw)
+        try:
+            with _url(scene, tmp_path / "chart.html", "inline"):
+                page = browser.new_page(viewport={"width": 500, "height": 400})
+                _open_rendered(page, tmp_path / "chart.html")
+                page.evaluate(tb._INSTALL_LISTENERS_JS)
+                for shape in ("box", "lasso"):
+                    probe = tb._probe_selection(page, target, [75, 83], [75, 157], 4, shape)
+                    assert probe["match"] == "exact", probe
+                    assert probe["observed_event"]["trusted"] is True
+                    assert judge._marker_selection_valid(probe), probe
+                    assert page.locator(".starplot-selection").count() == 0
+        finally:
+            browser.close()
+
+
+def test_selection_uses_full_source_inventory_and_independent_matrices():
+    def node(i, x):
+        return SimpleNamespace(
+            route=(i,), metadata={"object_id": str(i)}, row_ordinal=i,
+            source_call={"anchor": (x, 20), "method": "_emit_marker_batch"},
+        )
+
+    nodes = [node(0, 15), node(1, 16), node(2, 45)]
+    cap = SimpleNamespace(nodes=nodes, height=100)
+    ref = SimpleNamespace(routes=[SimpleNamespace(
+        route=n.route, motion="glyph", source_ctm=(1, 0, 0, 1, 5, 8),
+        reference_ctm=(1, 0, 0, 1, 12, 15),
+    ) for n in nodes])
+    targets = [{"route_tuple": (i,), "source_route": str((i,))} for i in (0, 2)]
+    coords = {"(0,)": [27, 35], "(2,)": [57, 35]}
+    # Unprobed source row 1 would also fall within a drag centered on row 0.
+    result = tb._selection_target(cap, ref, targets, coords, (100, 100))
+    assert result == (targets[1], [57, 35], [50, 72], 4)
+    assert tb._selection_target(cap, ref, targets[:1], coords, (100, 100)) is None
+    coords["(2,)"] = None
+    assert tb._selection_target(cap, ref, targets, coords, (100, 100)) is None
+
+
 @_CHROME_GATE
 def test_fixture_eight_states_dpr1_and_dpr2_judge_complete(h3_browser_matrix):
     matrix = h3_browser_matrix["matrix"]
@@ -706,6 +756,12 @@ def test_fixture_eight_states_dpr1_and_dpr2_judge_complete(h3_browser_matrix):
     inventory_sha = matrix["inventory_sha256"]
     # 3 outputs * 2 DPRs * 8 states = 48 cells.
     assert len(required) == 3 * 2 * 8
+    for cell in records["cells"]:
+        selection = [p for p in cell["identity"] if p["observed_event"]["type"] == "selection"]
+        assert [p["observed_event"]["shape"] for p in selection] == ["box", "lasso"]
+        for probe in selection:
+            assert probe["observed_event"]["trusted"] is True
+            assert probe["selected_observed_rows"] == [probe["expected_metadata"]]
     status = judge.transformed_evidence_status(
         records, required, inventory_sha256=inventory_sha
     )

@@ -864,6 +864,52 @@ def test_malformed_scope_is_unverified(records, required, inventory):
     assert not _transformed(records, required, inventory)["scope_complete"]
 
 
+def test_marker_gestures_require_complete_trusted_source_bound_pair(tmp_path):
+    records, required, inventory = _complete_transformed(tmp_path)
+    records["selection_contract"] = "source-marker-gestures-v1"
+    for cell in records["cells"]:
+        cell["capability"]["selection"].update(status="supported", source_markers=2)
+        for shape, path in [
+            ("box", [(9, 11), (12, 14), (15, 17)]),
+            ("lasso", [(9, 14), (12, 11), (15, 14), (12, 17)]),
+        ]:
+            p = copy.deepcopy(cell["identity"][0])
+            p["metadata_source"] = "manifest-hover-fields"
+            p["observed_event"].update(type="selection", shape=shape, count=1, xy=[12, 16], source_row=0)
+            p["source_xy"] = [12, 16]
+            p["selected_expected_rows"] = [copy.deepcopy(p["expected_metadata"])]
+            p["selected_observed_rows"] = copy.deepcopy(p["selected_expected_rows"])
+            p["physical_events"] = [
+                dict(_physical(kind, pt), shiftKey=shape == "box", altKey=shape == "lasso")
+                for kind, pt in zip(["pointerdown", *["pointermove"]*(len(path)-2), "pointerup"], path)
+            ]
+            cell["identity"].append(p)
+    assert _transformed(records, required, inventory)["scope_complete"]
+    for mutate in [
+        lambda p: p["observed_event"].update(source_row=1),
+        lambda p: p["observed_event"].update(shape="box"),
+        lambda p: p["observed_event"].update(xy=[11, 16]),
+        lambda p: p["observed_event"].update(trusted=False),
+        lambda p: p["selected_observed_rows"][0].update(object_id=False),
+        lambda p: p["physical_events"][1].update(altKey=False),
+        lambda p: p.update(expected_css=[6, 7]),
+    ]:
+        altered = copy.deepcopy(records)
+        mutate(altered["cells"][0]["identity"][-1])
+        assert not _transformed(altered, required, inventory)["scope_complete"]
+    altered = copy.deepcopy(records)
+    altered.pop("selection_contract")
+    assert not _transformed(altered, required, inventory)["scope_complete"]
+    altered = copy.deepcopy(records)
+    altered["cells"][0]["capability"]["selection"].update(
+        status="not_applicable", source_markers=0, reason="no markers"
+    )
+    del altered["cells"][0]["identity"][-2:]
+    assert not _transformed(altered, required, inventory)["scope_complete"]
+    records["cells"][0]["identity"].pop()
+    assert not _transformed(records, required, inventory)["scope_complete"]
+
+
 def test_supported_selection_requires_exact_typed_rows_and_trusted_drag(tmp_path):
     records, required, inventory = _complete_transformed(tmp_path)
     for cell in records["cells"]:

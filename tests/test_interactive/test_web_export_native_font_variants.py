@@ -18,6 +18,14 @@ from starplot.svg import elements as e
 from starplot.svg.layout import Composition, RegionPlacement
 
 
+def test_bundled_inter_bold_is_available_to_native_layout_without_system_fonts(monkeypatch):
+    from starplot.svg import fonts
+
+    monkeypatch.setattr(fonts.sys, "platform", "darwin")
+    monkeypatch.setattr(fonts, "FONTS_PATH", _FONT_ASSETS / "absent")
+    assert _FONT_ASSETS / "Inter-Bold.ttf" in fonts.get_font_filenames()
+
+
 def native_scene(family="Inter", weight=400, style="normal", *, inherited=False):
     attrs = {"font-family": family, "font-weight": weight, "font-style": style}
     text = e.Text(x=20, y=30, text="Native face", attrs={} if inherited else attrs)
