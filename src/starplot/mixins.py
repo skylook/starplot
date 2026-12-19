@@ -73,7 +73,9 @@ class ExtentMaskMixin:
 
 
 class CreateMapMixin:
-    def create_map(self, height_degrees: float, width_degrees: float, *args, **kwargs):
+    def create_map(
+        self, height_degrees: float, width_degrees: float, *args, plot_class=None, **kwargs
+    ):
         """
         Creates a map plot with this object at the center
 
@@ -81,6 +83,7 @@ class CreateMapMixin:
             height_degrees: Height of the map (degrees)
             width_degrees: Width of the map (degrees)
             *args: args passed through to [`MapPlot()`][starplot.MapPlot]
+            plot_class: Map class to instantiate. Defaults to `MapPlot`.
             **kwargs: kwargs passed through to [`MapPlot()`][starplot.MapPlot]
 
         Returns:
@@ -103,7 +106,9 @@ class CreateMapMixin:
         if ra_max < ra_min:
             ra_max += 360
 
-        p = MapPlot(
+        if plot_class is None:
+            plot_class = MapPlot
+        return plot_class(
             ra_min=ra_min,
             ra_max=ra_max,
             dec_min=dec_min,
@@ -111,24 +116,29 @@ class CreateMapMixin:
             *args,  # noqa B026
             **kwargs,
         )
-        return p
 
 
 class CreateOpticMixin:
-    def create_optic(self, *args, **kwargs):
+    def create_optic(self, *args, plot_class=None, **kwargs):
         """
         Creates an optic plot with this object at the center
 
         Args:
             *args: args passed through to [`OpticPlot()`][starplot.OpticPlot]
+            plot_class: Optional optic plot class. Defaults to
+                [`OpticPlot`][starplot.OpticPlot]; pass `InteractiveOpticPlot`
+                to create an interactive view.
             **kwargs: kwargs passed through to [`OpticPlot()`][starplot.OpticPlot]
 
         Returns:
-            OpticPlot: new instance of a [`OpticPlot`][starplot.OpticPlot]
+            OpticPlot: new instance of the selected optic plot class
         """
-        from starplot import OpticPlot
+        if plot_class is None:
+            from starplot import OpticPlot
 
-        return OpticPlot(
+            plot_class = OpticPlot
+
+        return plot_class(
             ra=self.ra,
             dec=self.dec,
             *args,  # noqa B026

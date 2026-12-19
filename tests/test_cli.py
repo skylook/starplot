@@ -1,3 +1,7 @@
+import http.server
+import threading
+import urllib.error
+import urllib.request
 import zipfile
 from pathlib import Path
 from unittest.mock import patch
@@ -61,9 +65,20 @@ class TestCLI:
     def test_unrecognized_command_prints_message(self, monkeypatch, capsys):
         monkeypatch.setattr("sys.argv", ["starplot", "frobnicate"])
 
-        cli.main()
+        with pytest.raises(SystemExit) as excinfo:
+            cli.main()
 
-        assert "Unrecognized command: frobnicate" in capsys.readouterr().out
+        assert excinfo.value.code == 2
+        assert "Unrecognized command: frobnicate" in capsys.readouterr().err
+
+    def test_bare_invocation_prints_usage(self, monkeypatch, capsys):
+        monkeypatch.setattr("sys.argv", ["starplot"])
+
+        with pytest.raises(SystemExit) as excinfo:
+            cli.main()
+
+        assert excinfo.value.code == 2
+        assert "usage: starplot" in capsys.readouterr().err
 
     def test_setup_command_dispatches_to_setup(
         self, monkeypatch, temp_data_path, mock_downloads
@@ -113,3 +128,231 @@ class TestCLI:
             cli.setup([])
 
         assert second_run_catalogs_dl.call_count == 0
+
+
+class TestServe:
+    @pytest.fixture
+    def bundle(self, tmp_path):
+        root = tmp_path / "bundle"
+        root.mkdir()
+        (root / "scene.html").write_text("<html>scene</html>")
+        (root / "manifest.json").write_text("{}")
+        (root / "layer-abc.arrow").write_bytes(b"arrow-bytes")
+        yield root
+
+    @pytest.fixture
+    def served_url(self, bundle):
+        server = cli.create_server(bundle, port=0)
+        worker = threading.Thread(target=server.serve_forever, daemon=True)
+        worker.start()
+        host, port = server.server_address[:2]
+        try:
+            yield f"http://{host}:{port}"
+        finally:
+            server.shutdown()
+            server.server_close()
+            worker.join(timeout=5)
+
+    def test_create_server_rejects_missing_directory(self, tmp_path):
+        with pytest.raises(ValueError, match="not a directory"):
+            cli.create_server(tmp_path / "missing")
+
+    def test_serves_bundle_files(self, served_url):
+        with urllib.request.urlopen(f"{served_url}/scene.html") as response:
+            assert response.status == 200
+            assert b"scene" in response.read()
+
+    def test_arrow_mime_type(self, served_url):
+        with urllib.request.urlopen(f"{served_url}/layer-abc.arrow") as response:
+            assert response.headers.get_content_type() == (
+                "application/vnd.apache.arrow.stream"
+            )
+
+    def test_manifest_not_cached(self, served_url):
+        with urllib.request.urlopen(f"{served_url}/manifest.json") as response:
+            assert "no-cache" in response.headers.get("Cache-Control", "")
+
+    def test_layer_arrow_cached_immutable(self, served_url):
+        with urllib.request.urlopen(f"{served_url}/layer-abc.arrow") as response:
+            assert "immutable" in response.headers.get("Cache-Control", "")
+
+    @pytest.mark.parametrize(
+        "path",
+        [
+            "../outside.txt",
+            "..%2foutside.txt",
+            "subdir/../../outside.txt",
+            "%2e%2e%2foutside.txt",
+            "..%5coutside.txt",
+        ],
+    )
+    def test_confined_to_bundle_root(self, served_url, path):
+        with pytest.raises(urllib.error.HTTPError) as error:
+            urllib.request.urlopen(f"{served_url}/{path}")
+        assert error.value.code == 404
+
+    def test_nul_byte_path_does_not_crash(self):
+        # urllib rejects NULs before they reach the socket, so exercise the
+        # handler's translate_path directly.
+        handler = cli._BundleHandler.__new__(cli._BundleHandler)
+        handler._root = Path("/tmp/served-root").resolve()
+
+        with patch.object(
+            http.server.SimpleHTTPRequestHandler,
+            "translate_path",
+            side_effect=ValueError("embedded null byte"),
+        ):
+            result = handler.translate_path("/%00evil")
+        assert result.endswith(".starplot-forbidden")
+
+    def test_symlink_escape_returns_404(self, tmp_path, served_url):
+        """The confinement branch only triggers after resolve() — dot segments
+        are stripped by translate_path, so a symlink is the real escape vector.
+        """
+        outside = tmp_path / "outside.txt"
+        outside.write_text("secret")
+        bundle = tmp_path / "bundle"
+        (bundle / "escape.txt").symlink_to(outside)
+
+        with pytest.raises(urllib.error.HTTPError) as error:
+            urllib.request.urlopen(f"{served_url}/escape.txt")
+        assert error.value.code == 404
+
+    def test_manifest_serves_exact_bytes(self, served_url, bundle):
+        content = b'{"layers": []}'
+        (bundle / "manifest.json").write_bytes(content)
+        with urllib.request.urlopen(f"{served_url}/manifest.json") as response:
+            assert response.read() == content
+
+    def test_serve_scene_bundle_serves_parent_and_finds_page(
+        self, monkeypatch, tmp_path
+    ):
+        scene_dir = tmp_path / "chart.scene"
+        scene_dir.mkdir()
+        page = tmp_path / "chart.html"
+        page.write_text("<html></html>")
+        captured = {}
+
+        class _Server:
+            server_address = ("127.0.0.1", 9999)
+
+            def serve_forever(self):
+                raise KeyboardInterrupt
+
+            def server_close(self):
+                pass
+
+        def _create_server(directory, host, port, **kwargs):
+            captured["directory"] = Path(directory)
+            captured.update(kwargs)
+            return _Server()
+
+        monkeypatch.setattr(cli, "create_server", _create_server)
+        opened = []
+        monkeypatch.setattr(cli.webbrowser, "open", lambda url: opened.append(url))
+
+        cli.serve(scene_dir, open_browser=True)
+
+        assert captured["directory"] == tmp_path
+        assert captured["allowed_page"] == page
+        assert captured["allowed_bundle"] == scene_dir
+        assert opened == ["http://127.0.0.1:9999/chart.html"]
+
+    def test_scene_bundle_mode_exposes_only_matching_page_and_bundle(self, tmp_path):
+        scene_dir = tmp_path / "chart.scene"
+        scene_dir.mkdir()
+        page = tmp_path / "chart.html"
+        page.write_text("<html>chart</html>")
+        (scene_dir / "manifest.json").write_text("{}")
+        (tmp_path / "private.txt").write_text("do not serve")
+        (tmp_path / "other.html").write_text("other chart")
+        (tmp_path / ".starplot-forbidden").write_text("sentinel must stay private")
+        (scene_dir / "escape.txt").symlink_to(tmp_path / "private.txt")
+        server = cli.create_server(
+            tmp_path, port=0, allowed_page=page, allowed_bundle=scene_dir,
+        )
+        worker = threading.Thread(target=server.serve_forever, daemon=True)
+        worker.start()
+        host, port = server.server_address[:2]
+        try:
+            for path in ("/chart.html", "/chart.scene/manifest.json"):
+                with urllib.request.urlopen(f"http://{host}:{port}{path}") as response:
+                    assert response.status == 200
+            for path in (
+                "/", "/chart.scene/", "/private.txt", "/other.html",
+                "/.starplot-forbidden", "/chart.scene/escape.txt",
+            ):
+                with pytest.raises(urllib.error.HTTPError) as error:
+                    urllib.request.urlopen(f"http://{host}:{port}{path}")
+                assert error.value.code == 404
+            # The page was validated when the server started, but a later
+            # replacement must not turn it into an escape from the served root.
+            page.unlink()
+            page.symlink_to(tmp_path / "private.txt")
+            with pytest.raises(urllib.error.HTTPError) as error:
+                urllib.request.urlopen(f"http://{host}:{port}/chart.html")
+            assert error.value.code == 404
+        finally:
+            server.shutdown()
+            server.server_close()
+            worker.join(timeout=5)
+
+    def test_serve_scene_requires_its_matching_page(self, tmp_path):
+        scene_dir = tmp_path / "chart.scene"
+        scene_dir.mkdir()
+        (tmp_path / "other.html").write_text("unrelated")
+        with pytest.raises(ValueError, match="no matching HTML page"):
+            cli.serve(scene_dir, open_browser=False)
+
+    def test_scene_page_symlink_cannot_authorize_sibling(self, tmp_path):
+        scene_dir = tmp_path / "chart.scene"
+        scene_dir.mkdir()
+        private = tmp_path / "private.html"
+        private.write_text("secret")
+        page = tmp_path / "chart.html"
+        page.symlink_to(private)
+        with pytest.raises(ValueError, match="regular, non-symlink"):
+            cli.create_server(
+                tmp_path, port=0, allowed_page=page, allowed_bundle=scene_dir,
+            )
+        with pytest.raises(ValueError, match="no matching HTML page"):
+            cli.serve(scene_dir, open_browser=False)
+
+    def test_restricted_scene_requires_secure_descriptor_support(
+        self, tmp_path, monkeypatch,
+    ):
+        scene_dir = tmp_path / "chart.scene"
+        scene_dir.mkdir()
+        page = tmp_path / "chart.html"
+        page.write_text("chart")
+        monkeypatch.setattr(cli.os, "supports_dir_fd", set())
+        with pytest.raises(NotImplementedError, match="POSIX no-follow"):
+            cli.create_server(
+                tmp_path, port=0, allowed_page=page, allowed_bundle=scene_dir,
+            )
+
+    def test_scene_symlink_alias_cannot_downgrade_to_directory_mode(self, tmp_path):
+        exports = tmp_path / "exports"
+        exports.mkdir()
+        (exports / "private.txt").write_text("secret")
+        alias = tmp_path / "chart.scene"
+        alias.symlink_to(exports, target_is_directory=True)
+        with pytest.raises(ValueError, match="scene bundle alias"):
+            cli.serve(alias, open_browser=False)
+
+    def test_serve_command_parses_arguments(self, monkeypatch, bundle):
+        monkeypatch.setattr(
+            "sys.argv",
+            ["starplot", "serve", str(bundle), "--port", "8123", "--no-open"],
+        )
+        with patch("starplot.cli.serve") as serve_call:
+            cli.main()
+
+        serve_call.assert_called_once_with(str(bundle), "127.0.0.1", 8123, False)
+
+    def test_serve_opens_browser_by_default(self, monkeypatch, bundle):
+        monkeypatch.setattr("sys.argv", ["starplot", "serve", str(bundle)])
+        with patch("starplot.cli.serve") as serve_call:
+            cli.main()
+
+        assert serve_call.call_args.args[-1] is True

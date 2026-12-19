@@ -60,12 +60,24 @@ def gradient_hash(stops, length=8) -> str:
     return hashlib.sha256(repr(stops).encode()).hexdigest()[:length]
 
 
+def iter_marker_elements(xs, ys, sizes, colors, opacity_values, symbol):
+    """Expand already projected, styled marker columns only when needed."""
+    for x, y, size, color, opacity in zip(xs, ys, sizes, colors, opacity_values):
+        # Paint attrs must be strings: the scene walker reads them verbatim.
+        attrs = {"fill": str(color)}
+        if opacity != 1:
+            attrs["fill-opacity"] = float(opacity)
+        yield symbols.create(x, y, size=size, symbol=symbol, attrs=attrs)
+
+
 class Canvas:
     """
 
     Args:
         bounds: Bounds in data coordinates (left, bottom, right, top)
     """
+
+    record_object_metadata = False
 
     def __init__(
         self,
@@ -480,7 +492,9 @@ class Canvas:
             zorder, Image(x=x, y=y, width=width, height=height, attrs=attrs)
         )
 
-    def marker(self, x, y, style: MarkerStyle) -> None:
+    def marker(self, x, y, style: MarkerStyle, metadata=None) -> None:
+        # `metadata` carries optional per-object identity for interactive
+        # backends; the native renderer ignores it.
         dx, dy = self._to_display(x, y)
 
         attrs = style.css(self.scale)
@@ -502,35 +516,56 @@ class Canvas:
         sizes: list[float] | None = None,
         colors: list[str] | list[GradientStyle] | None = None,
         opacity_values: list[float] | None = None,
+        metadata=None,
     ) -> None:
         dx, dy = self._to_display(xs, ys)
         gid = gid or "markers"
         count = len(xs)
-        sizes = sizes or [style.size] * count
-        colors = colors or [style.fill] * count
-        opacity_values = opacity_values or [style.opacity] * count
-        elements = []
-
-        for x, y, size, color, opacity in list(
-            zip(dx, dy, sizes, colors, opacity_values)
+        # Empty columns behave like None: every coordinate
+        # still draws a marker at the style default.  len() keeps NumPy
+        # arrays working without ambiguous truth-value tests.
+        if sizes is None or len(sizes) == 0:
+            sizes = [style.size] * count
+        if colors is None or len(colors) == 0:
+            colors = [style.fill] * count
+        if opacity_values is None or len(opacity_values) == 0:
+            opacity_values = [style.opacity] * count
+        # Genuine Unicode columns cannot contain GradientStyle objects. Keep
+        # them columnar instead of boxing every scalar just to test its type.
+        # Subclasses and other iterables retain their original iteration path.
+        if not (
+            type(colors) is np.ndarray and colors.ndim == 1 and colors.dtype.kind == "U"
         ):
-            attrs = {}
+            colors = [
+                self._get_or_create_gradient(color)
+                if isinstance(color, GradientStyle)
+                else color
+                for color in colors
+            ]
+        self._emit_marker_batch(
+            dx, dy, sizes, colors, opacity_values, style, gid, metadata=metadata
+        )
 
-            if isinstance(color, GradientStyle):
-                attrs["fill"] = self._get_or_create_gradient(color)
-            else:
-                attrs["fill"] = color
-
-            if opacity != 1:
-                attrs["fill-opacity"] = opacity
-
-            # do not apply scale to size here because it was already applied with size_fn
-            element = symbols.create(x, y, size=size, symbol=style.symbol, attrs=attrs)
-            elements.append(element)
-
+    def _emit_marker_batch(
+        self, xs, ys, sizes, colors, opacity_values, style, gid, metadata=None
+    ):
+        # Sizes already include the caller's size_fn scale; do not scale again.
         self._add_element(
             style.zorder,
-            Group(id=gid, attrs=style.css(self.scale), children=elements),
+            Group(
+                id=gid,
+                attrs=style.css(self.scale),
+                children=list(
+                    iter_marker_elements(
+                        xs,
+                        ys,
+                        sizes,
+                        colors,
+                        opacity_values,
+                        style.symbol,
+                    )
+                ),
+            ),
         )
 
     def _refine_jump(self, a, b):
@@ -784,6 +819,7 @@ class Canvas:
         style: PolygonStyle,
         cs: CoordinateSystem = CoordinateSystem.DATA,
         attrs: dict | None = None,
+        metadata: dict | None = None,
     ) -> None:
         # Antimeridian/seam wraparound only means something for raw ra/dec
         # (DATA) coordinates. For already-projected/pixel-space coordinates
@@ -834,7 +870,10 @@ class Canvas:
             if isinstance(style.fill, GradientStyle):
                 _attrs["fill"] = self._get_or_create_gradient(style.fill)
 
-            self._add_element(style.zorder, Polygon(points=dxy, attrs=_attrs))
+            self._add_element(
+                style.zorder,
+                Polygon(points=dxy, attrs=_attrs, metadata=metadata),
+            )
 
     def text(
         self,

@@ -175,6 +175,7 @@ uv.lock
 
 # mkdocs documentation
 /site
+/.artifacts/
 
 # mypy
 .mypy_cache/

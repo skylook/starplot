@@ -309,6 +309,7 @@ class HorizonPlot(
         min_altitude: float = 3,
         max_altitude: float = 6,
         style: PolygonStyle = None,
+        seed: int | None = None,
     ):
         """
         Plots a polygon for the ground. This should be plotted before any labels to avoid collisions.
@@ -317,6 +318,7 @@ class HorizonPlot(
             min_altitude: Minimum altitude of the ground to generate, in degrees.
             max_altitude: Maximum altitude of the ground to generate, in degrees.
             style: Style of the ground.
+            seed: Optional random seed for reproducible terrain.
 
         """
         coords = generate_ground_polygon(
@@ -325,6 +327,7 @@ class HorizonPlot(
             azimuth_start=self.az[0] - 5,
             azimuth_end=self.az[1] + 5,
             num_octaves=23,
+            seed=seed,
         )
 
         display_coords = [self.canvas._to_display(*p) for p in coords]

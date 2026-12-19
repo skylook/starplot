@@ -1,0 +1,67 @@
+"""Interactive version of examples/map_sagittarius.py
+
+Identical draw/data/style calls; only the plot class import/constructor
+changed (Interactive*Plot) plus export_html() added.
+"""
+
+from starplot import Miller, _
+from starplot.interactive import InteractiveMapPlot
+from starplot.styles import PlotStyle, extensions
+
+style = PlotStyle().extend(
+    # extensions.ANTIQUE,
+    extensions.MAP,
+)
+p = InteractiveMapPlot(
+    projection=Miller(),
+    ra_min=15.6 * 15,
+    ra_max=19.8 * 15,
+    dec_min=-45.2,
+    dec_max=-3,
+    style=style,
+    resolution=4000,
+    # autoscale=True,
+)
+p.constellations()
+p.constellation_borders()
+
+p.stars(
+    where=[_.magnitude <= 3],
+    style__marker__symbol="star_8",
+    style__label__offset_x=8,
+    style__label__offset_y=-8,
+    style__label__stroke_width=2,
+    style__label__stroke="#fefaed",
+)
+p.stars(
+    where=[
+        _.magnitude > 3,
+        _.magnitude < 9,
+    ],
+    bayer_labels=True,
+    flamsteed_labels=True,
+)
+
+p.nebula(
+    where=[
+        (_.magnitude.isnull()) | (_.magnitude < 12),
+    ],
+)
+p.open_clusters(
+    where=[
+        (_.magnitude.isnull()) | (_.magnitude < 12),
+    ],
+    where_true_size=[False],
+)
+p.globular_clusters(
+    where=[
+        (_.magnitude.isnull()) | (_.magnitude < 12),
+    ],
+    where_true_size=[False],
+)
+p.ecliptic()
+p.celestial_equator()
+p.milky_way()
+p.constellation_labels()
+p.export("map_sagittarius.png")
+p.export_html("map_sagittarius.html", data_mode="inline", library_mode="inline")

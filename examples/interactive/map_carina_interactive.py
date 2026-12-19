@@ -1,0 +1,88 @@
+"""Interactive version of examples/map_carina.py
+
+Identical draw/data/style calls; only the plot class import/constructor
+changed (Interactive*Plot) plus export_html() added.
+"""
+
+from starplot import Equidistant, _
+from starplot.interactive import InteractiveMapPlot
+from starplot.styles import PlotStyle, extensions
+
+style = PlotStyle().extend(
+    extensions.BLUE_GOLD,
+    extensions.MAP,
+)
+style.figure.padding = 40
+
+p = InteractiveMapPlot(
+    projection=Equidistant(center_ra=11 * 15),
+    ra_min=10 * 15,
+    ra_max=12 * 15,
+    dec_min=-70,
+    dec_max=-55,
+    style=style,
+    resolution=3000,
+    scale=1.1,
+)
+
+p.gridlines(
+    ra_locations=[d for d in range(8 * 15, 14 * 15, 8)],
+    dec_locations=[d for d in range(-50, -80, -4)],
+    ra_label_fn=lambda ra: f"{ra}\u00b0",
+)
+p.constellations()
+p.constellation_borders()
+
+p.stars(where=[_.magnitude < 9], bayer_labels=True, where_labels=[_.magnitude < 5])
+
+
+def dso_label(d):
+    if d.common_names:
+        return d.common_names[0]
+    if d.ngc:
+        return d.ngc
+    if d.ic:
+        return f"IC{d.ic}"
+    return d.name
+
+
+mag_filters = (_.magnitude < 11) | (_.magnitude.isnull())
+
+p.open_clusters(
+    where=[_.size < 0.2, _.magnitude < 11],
+    label_fn=dso_label,
+    where_true_size=[False],
+)
+
+with p.style.dso_open_cluster as oc:
+    oc.label.font_size = 26
+    oc.label.font_weight = 800
+    p.open_clusters(
+        # plot larger clusters as their true apparent size
+        where=[_.size > 0.2, mag_filters],
+        label_fn=dso_label,
+    )
+
+p.nebula(
+    where=[mag_filters, _.size < 0.2],
+    label_fn=dso_label,
+    where_true_size=[False],
+)
+with p.style.dso_nebula as neb:
+    neb.label.font_size = 26
+    neb.label.font_weight = 800
+    p.nebula(
+        where=[mag_filters, _.size > 0.2],
+        label_fn=dso_label,
+    )
+
+p.constellation_labels()
+
+p.legend(
+    style__location="inside_bottom_right",
+    style__margin_x=20,
+)
+
+p.export("map_carina.png")
+
+p.export_html("map_carina.html", data_mode="inline", library_mode="inline")

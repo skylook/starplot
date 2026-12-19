@@ -6,6 +6,7 @@ repo_url = "https://github.com/steveberardi/starplot"
 nav = [
   { "Overview" = "index.md" },
   { "Installation" = "installation.md" },
+  { "Interactive Plots" = "interactive.md" },
   { "Examples" = "examples.md" },
   { "Tutorial" = [
         "tutorial/index.md",

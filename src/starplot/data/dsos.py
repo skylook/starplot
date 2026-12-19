@@ -2,6 +2,7 @@ from functools import cache
 from pathlib import Path
 
 from ibis import _
+from ibis.util import gen_name
 
 from starplot.data import db
 from starplot.data.catalogs import Catalog, SpatialQueryMethod
@@ -19,7 +20,8 @@ def table(
     catalog: Catalog | Path | str,
     language: str,
 ):
-    table_name = "deep_sky_objects"
+    # A catalog switch must not replace the view held by a cached expression.
+    table_name = gen_name("deep_sky_objects")
 
     if isinstance(catalog, Catalog):
         dsos = catalog._load(connection=con, table_name=table_name)

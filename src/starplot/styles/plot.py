@@ -525,7 +525,7 @@ class PlotStyle(BaseStyle):
     def load_from_file(filename: str) -> "PlotStyle":
         """
         Load a style from a YAML file. The returned style is an extension of the default PlotStyle
-        (see [`PlotStyle.extend`][starplot.styles.PlotStyle.extend]), so you only need to define
+        (see [`PlotStyle.extend`][starplot.PlotStyle.extend]), so you only need to define
         properties you want to override from the default.
 
         Args:

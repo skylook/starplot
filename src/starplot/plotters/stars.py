@@ -29,7 +29,23 @@ class StarPlotterMixin:
             sql=sql,
         )
 
-    def _scatter_stars(self, ras, decs, sizes, opacity_values, colors, style, gid):
+    def _star_metadata(self, star_objects, catalog):
+        components = (
+            stars.secondary_components(catalog)
+            if any(s.hip is not None for s in star_objects)
+            else {}
+        )
+        rows = []
+        for star in star_objects:
+            row = self._object_metadata(star, "star")
+            if star.hip is not None and star.pk in components:
+                row["object_id"] += f":component:{components[star.pk]}"
+            rows.append(row)
+        return rows
+
+    def _scatter_stars(
+        self, ras, decs, sizes, opacity_values, colors, style, gid, metadata=None
+    ):
         style = style or self.style.star
 
         self.canvas.markers(
@@ -40,13 +56,14 @@ class StarPlotterMixin:
             sizes=sizes,
             colors=colors,
             opacity_values=opacity_values,
+            metadata=metadata,
         )
 
     def _star_labels(
         self,
         star_objects: list[Star],
         star_sizes: list[float],
-        label_pks: list,
+        label_pks: set,
         style: ObjectStyle,
         bayer_labels: bool,
         flamsteed_labels: bool,
@@ -71,9 +88,9 @@ class StarPlotterMixin:
                 ):
                     continue
                 elif s.hip:
-                    self._labeled_stars.append(s.hip)
+                    self._labeled_stars.add(s.hip)
                 elif s.tyc:
-                    self._labeled_stars.append(s.tyc)
+                    self._labeled_stars.add(s.tyc)
 
                 label = label_fn(s)
                 bayer_desig = s.bayer
@@ -217,7 +234,7 @@ class StarPlotterMixin:
             pks = result["pk"].to_list()
             star_results_labeled = star_results_labeled.filter(ibis_table.pk.isin(pks))
 
-        label_pks = star_results_labeled.to_pandas()["pk"].tolist()
+        label_pks = set(star_results_labeled.to_pandas()["pk"])
 
         stars_df = star_results.to_pandas()
         stars_df["ra_hours"], stars_df["dec_degrees"] = (stars_df.ra / 15, stars_df.dec)
@@ -295,6 +312,11 @@ class StarPlotterMixin:
             colors,
             style=style,
             gid=gid_markers,
+            metadata=(
+                self._star_metadata(star_objects, catalog)
+                if self.canvas.record_object_metadata
+                else None
+            ),
         )
 
         _legend_label = translate(legend_label, self.language) or legend_label

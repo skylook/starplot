@@ -49,6 +49,9 @@ DEFAULT_RESOLUTION = 4000
 
 
 class BasePlot(StarPlotterMixin, ABC):
+    # Selected before constructor drawing; subclasses never replace global Canvas.
+    _canvas_class = Canvas
+
     def __init__(
         self,
         observer: Observer = None,
@@ -95,7 +98,7 @@ class BasePlot(StarPlotterMixin, ABC):
         self.logger = LOGGER
         self.logger.setLevel(self.log_level)
 
-        self.canvas = Canvas(
+        self.canvas = self._canvas_class(
             resolution=resolution,
             style=self.style,
             scale=self.scale,
@@ -143,7 +146,7 @@ class BasePlot(StarPlotterMixin, ABC):
         self.earth = self.ephemeris["earth"]
 
         self._objects = models.ObjectList()
-        self._labeled_stars = []
+        self._labeled_stars = set()
         self._last_used_size_fn = None
 
     def _prepare_coords(self, ra, dec) -> tuple[float, float]:
@@ -221,6 +224,56 @@ class BasePlot(StarPlotterMixin, ABC):
         """
         self.canvas.title(text, style)
 
+    def _object_metadata(self, obj, kind: str) -> dict:
+        """Business-identity payload for interactive hover/click pick surfaces."""
+        if kind == "star":
+            object_id = f"hip:{obj.hip}" if obj.hip is not None else f"star:{obj.pk}"
+        elif kind == "dso":
+            object_id = next(
+                (
+                    f"{prefix}:{value}"
+                    for prefix, value in (
+                        ("m", obj.m),
+                        ("ngc", obj.ngc),
+                        ("ic", obj.ic),
+                    )
+                    if value
+                ),
+                f"dso:{obj.pk}",
+            )
+        elif kind == "planet":
+            name = getattr(obj.name, "value", obj.name)
+            object_id = f"planet:{name}"
+        else:
+            object_id = kind
+
+        metadata = {"type": kind, "object_id": str(object_id)}
+        for field, key in (
+            ("name", "name"),
+            ("magnitude", "magnitude"),
+            ("ra", "ra"),
+            ("dec", "dec"),
+            ("bayer", "bayer"),
+            ("constellation_id", "constellation"),
+        ):
+            value = getattr(obj, field, None)
+            if value is None:
+                continue
+            if key == "name" and not isinstance(value, str):
+                value = getattr(value, "value", str(value))
+            if key in ("magnitude", "ra", "dec"):
+                if not np.isfinite(value):
+                    continue
+                value = float(value)
+            else:
+                value = str(value)
+            metadata[key] = value
+        if kind == "dso":
+            dso_type = getattr(obj, "type", None)
+            if dso_type is not None:
+                metadata["dso_type"] = getattr(dso_type, "value", str(dso_type))
+        return metadata
+
     @use_style(ObjectStyle, "marker")
     def marker(
         self,
@@ -231,6 +284,7 @@ class BasePlot(StarPlotterMixin, ABC):
         legend_label: str = None,
         skip_bounds_check: bool = False,
         collision_handler: CollisionHandler = None,
+        metadata: dict = None,
     ) -> None:
         """Plots a marker
 
@@ -242,6 +296,7 @@ class BasePlot(StarPlotterMixin, ABC):
             legend_label: How to label the marker in the legend. If `None`, then the marker will not be added to the legend
             skip_bounds_check: If True, then don't check the marker coordinates to ensure they're within the bounds of the plot. If you're plotting many markers, setting this to True can speed up plotting time.
             collision_handler: An instance of [CollisionHandler][starplot.CollisionHandler] that describes what to do on label collisions with other labels, markers, etc. If `None`, then the collision handler of the plot will be used.
+            metadata: Optional identity payload (e.g. from `_object_metadata`) carried to interactive exports; ignored by native SVG/PNG output.
 
         """
 
@@ -254,6 +309,7 @@ class BasePlot(StarPlotterMixin, ABC):
             x,
             y,
             style=style.marker,
+            metadata=metadata,
         )
 
         # Add to spatial index
@@ -344,9 +400,9 @@ class BasePlot(StarPlotterMixin, ABC):
                 collision_handler=collision_handler,
             )
 
-    def _polygon(self, points: list, style: PolygonStyle):
+    def _polygon(self, points: list, style: PolygonStyle, metadata: dict = None):
         points = self._prepare_coords_many(points)
-        self.canvas.polygon(points, style)
+        self.canvas.polygon(points, style, metadata=metadata)
 
     @use_style(PolygonStyle, "polygon")
     def polygon(
@@ -355,6 +411,7 @@ class BasePlot(StarPlotterMixin, ABC):
         points: list = None,
         geometry: Polygon = None,
         legend_label: str = None,
+        metadata: dict = None,
     ):
         """
         Plots a polygon.
@@ -374,7 +431,7 @@ class BasePlot(StarPlotterMixin, ABC):
         if geometry is not None:
             points = list(zip(*geometry.exterior.coords.xy))
 
-        self._polygon(points, style)
+        self._polygon(points, style, metadata=metadata)
 
         if legend_label is not None:
             self._add_legend_handle_marker(
@@ -391,6 +448,7 @@ class BasePlot(StarPlotterMixin, ABC):
         style: PolygonStyle,
         angle: float = 0,
         legend_label: str = None,
+        metadata: dict = None,
     ):
         """Plots a rectangle
 
@@ -410,7 +468,7 @@ class BasePlot(StarPlotterMixin, ABC):
         )
         polygon = polygon.segmentize(0.1)
         points = list(zip(*polygon.exterior.coords.xy))
-        self._polygon(points, style)
+        self._polygon(points, style, metadata=metadata)
 
         if legend_label is not None:
             self._add_legend_handle_marker(
@@ -430,6 +488,7 @@ class BasePlot(StarPlotterMixin, ABC):
         start_angle: int = 0,
         end_angle: int = 360,
         legend_label: str = None,
+        metadata: dict = None,
     ):
         """Plots an ellipse
 
@@ -455,7 +514,7 @@ class BasePlot(StarPlotterMixin, ABC):
             end_angle,
         )
         points = list(zip(*polygon.exterior.coords.xy))
-        self._polygon(points, style)
+        self._polygon(points, style, metadata=metadata)
 
         if legend_label is not None:
             self._add_legend_handle_marker(
@@ -471,6 +530,7 @@ class BasePlot(StarPlotterMixin, ABC):
         style: PolygonStyle,
         num_pts: int = 100,
         legend_label: str = None,
+        metadata: dict = None,
     ):
         """Plots a circle
 
@@ -480,6 +540,7 @@ class BasePlot(StarPlotterMixin, ABC):
             style: Style of circle
             num_pts: Number of points to calculate for the circle polygon
             legend_label: Label for this object in the legend
+            metadata: Optional identity payload for interactive exports, ignored by native SVG/PNG output
         """
         self.ellipse(
             center,
@@ -488,6 +549,7 @@ class BasePlot(StarPlotterMixin, ABC):
             style=style,
             angle=0,
             num_pts=num_pts,
+            metadata=metadata,
         )
 
         if legend_label is not None:
@@ -538,6 +600,7 @@ class BasePlot(StarPlotterMixin, ABC):
                         center=(p.ra, p.dec),
                         radius_degrees=p.apparent_size / 2,
                         style=polygon_style,
+                        metadata=self._object_metadata(p, "planet"),
                     )
                     self._add_legend_handle_marker(legend_label, style.marker)
 
@@ -557,6 +620,7 @@ class BasePlot(StarPlotterMixin, ABC):
                         label=label.upper() if label else None,
                         legend_label=legend_label,
                         collision_handler=handler,
+                        metadata=self._object_metadata(p, "planet"),
                     )
 
     @use_style(ObjectStyle, "sun")
@@ -606,6 +670,7 @@ class BasePlot(StarPlotterMixin, ABC):
                     radius_degrees=s.apparent_size / 2,
                     style=polygon_style,
                     num_pts=200,
+                    metadata=self._object_metadata(s, "sun"),
                 )
 
                 style.marker.symbol = "circle"
@@ -628,6 +693,7 @@ class BasePlot(StarPlotterMixin, ABC):
                     label=label,
                     legend_label=legend_label,
                     collision_handler=handler,
+                    metadata=self._object_metadata(s, "sun"),
                 )
 
     @use_style(ObjectStyle, "moon")
@@ -688,6 +754,7 @@ class BasePlot(StarPlotterMixin, ABC):
                         center=(m.ra, m.dec),
                         radius_degrees=m.apparent_size / 2,
                         style=polygon_style,
+                        metadata=self._object_metadata(m, "moon"),
                     )
 
                 style.marker.symbol = "circle"
@@ -709,6 +776,7 @@ class BasePlot(StarPlotterMixin, ABC):
                     style=style,
                     label=label,
                     legend_label=legend_label,
+                    metadata=self._object_metadata(m, "moon"),
                     collision_handler=handler,
                 )
 
@@ -726,6 +794,7 @@ class BasePlot(StarPlotterMixin, ABC):
         and then determining the color of each of the three shapes by the moon phase.
         """
         illuminated_color = style.fill
+        metadata = self._object_metadata(self._objects.moon, "moon")
 
         ellipse_b_radius_degrees = np.abs(
             radius_degrees * (2 * self._objects.moon.illumination - 1)
@@ -780,6 +849,7 @@ class BasePlot(StarPlotterMixin, ABC):
             num_pts=num_pts,
             angle=0,
             end_angle=180,  # plot as a semicircle
+            metadata=metadata,
         )
         # Plot right side
         self.ellipse(
@@ -790,6 +860,7 @@ class BasePlot(StarPlotterMixin, ABC):
             num_pts=num_pts,
             angle=180,
             end_angle=180,  # plot as a semicircle
+            metadata=metadata,
         )
         # Plot middle
         self.ellipse(
@@ -798,6 +869,7 @@ class BasePlot(StarPlotterMixin, ABC):
             width_degrees=ellipse_b_radius_degrees * 2,
             num_pts=num_pts,
             style=middle,
+            metadata=metadata,
         )
 
     @use_style(PolygonStyle, "optic_fov")

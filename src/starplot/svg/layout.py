@@ -1,4 +1,7 @@
+from collections.abc import Mapping
 from dataclasses import dataclass, field
+from types import MappingProxyType
+from typing import Literal
 
 from starplot.settings import settings
 from starplot.styles import (
@@ -76,6 +79,31 @@ class TableRegion(Region):
     alignment: str = HorizontalAlignment.CENTER
 
 
+@dataclass(frozen=True)
+class RegionPlacement:
+    x: float
+    y: float
+    width: float
+    height: float
+
+
+@dataclass(frozen=True)
+class Composition:
+    """Typed native paint tree and the exact placements used to build it."""
+
+    svg: SVG
+    placements: Mapping[str, RegionPlacement]
+    native_paint_surface: Literal["unified-leaf"] | None = None
+
+    @property
+    def width(self):
+        return self.svg.width
+
+    @property
+    def height(self):
+        return self.svg.height
+
+
 @dataclass
 class Layout:
     axes: AxesRegion = field(default_factory=AxesRegion)
@@ -86,11 +114,26 @@ class Layout:
     table: TableRegion = field(default_factory=TableRegion)
 
     def render(self, style, text_as_path: bool, scale: float):
+        return self.compose(style, scale).svg.render(text_as_path=text_as_path)
+
+    def compose(self, style, scale: float) -> Composition:
         """
         Renders each region
 
         This function is responsible for determining the transform() for each region
         """
+        placements = {}
+
+        def place(name, x, y):
+            region = getattr(self, name)
+            placements[name] = RegionPlacement(
+                round(x, settings.precision),
+                round(y, settings.precision),
+                round(region.width, settings.precision),
+                round(region.height, settings.precision),
+            )
+            return region.render(x, y)
+
         padding = style.figure.padding * scale
         legend_margin_x = self.legend.margin_x * scale
         legend_margin_y = self.legend.margin_y * scale
@@ -145,13 +188,13 @@ class Layout:
 
         elements = []
         if not self.title.is_empty:
-            elements.append(self.title.render(x=padding, y=padding))
+            elements.append(place("title", padding, padding))
 
         if not self.axes_border.is_empty:
-            elements.append(self.axes_border.render(x=axes_x, y=axes_y))
+            elements.append(place("axes_border", axes_x, axes_y))
 
         if not self.axes_frame.is_empty:
-            elements.append(self.axes_frame.render(x=axes_x, y=axes_y))
+            elements.append(place("axes_frame", axes_x, axes_y))
 
         if not self.table.is_empty:
             table_y = outer_y + outer_height
@@ -161,7 +204,7 @@ class Layout:
                 table_x = outer_x + (outer_width - self.table.width) / 2
             else:
                 table_x = outer_x
-            elements.append(self.table.render(x=table_x, y=table_y))
+            elements.append(place("table", table_x, table_y))
 
         if not self.legend.is_empty:
             legend_x = 0
@@ -203,7 +246,7 @@ class Layout:
             elif loc == LegendLocation.OUTSIDE_TOP_RIGHT:
                 legend_x = outer_x + outer_width + legend_margin_x
                 legend_y = outer_y + legend_margin_y
-            elements.append(self.legend.render(x=legend_x, y=legend_y))
+            elements.append(place("legend", legend_x, legend_y))
 
         figure_elements = []
 
@@ -231,7 +274,7 @@ class Layout:
 
         figure_elements.extend(
             [
-                self.axes.render(x=axes_x, y=axes_y),
+                place("axes", axes_x, axes_y),
                 *elements,
             ]
         )
@@ -241,4 +284,4 @@ class Layout:
             width=width,
             children=figure_elements,
         )
-        return figure_svg.render(text_as_path=text_as_path)
+        return Composition(figure_svg, MappingProxyType(placements))

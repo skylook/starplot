@@ -1,4 +1,6 @@
+import math
 from dataclasses import dataclass, field
+from numbers import Real
 from typing import ClassVar
 from xml.sax.saxutils import escape
 
@@ -98,6 +100,8 @@ class Polygon(Element):
     props = ("points",)
 
     points: list[tuple[float, float]] = field(default_factory=list)
+    # Interactive-only provenance; deliberately omitted from SVG rendering.
+    metadata: dict | None = None
 
     def render_points(self):
         return " ".join([f"{x},{y}" for x, y in self.points])
@@ -152,6 +156,22 @@ class Text(Element):
     x: float
     y: float
     text: str
+    # Interactive-only attachment; never emitted as an SVG property.
+    data_anchor: tuple[float, float] | None = None
+
+    def __post_init__(self):
+        self.validate_data_anchor()
+
+    def validate_data_anchor(self):
+        """Normalize explicit attachment, including after mutable-tree edits."""
+        if self.data_anchor is None:
+            return
+        if not isinstance(self.data_anchor, (tuple, list)) or len(self.data_anchor) != 2:
+            raise ValueError("data_anchor requires two finite numbers")
+        for value in (*self.data_anchor, self.x, self.y):
+            if isinstance(value, bool) or not isinstance(value, Real) or not math.isfinite(value):
+                raise ValueError("data_anchor and attached text origin must be finite numbers")
+        self.data_anchor = tuple(float(value) for value in self.data_anchor)
 
     def render_as_path(self) -> str:
         """

@@ -1,0 +1,33 @@
+Starplot Plotly.js custom bundle provenance
+===========================================
+
+Source package: plotly.js@3.3.1 from the npm registry
+Source npm shasum: 213176ea82dc08f5ec69de3c3d184cfdbd29044a
+Source tarball SHA-256: a13c95bc90dc2e86b70662055835769dad5b6276a559f7a8ab2e0876d2a75204
+Build dependency lock: tools/plotly_bundle_locks/plotly.js-3.3.1-package-lock.json
+Build dependency lock SHA-256: 7e5041848e294512639ddf8554ea1c535108e0a53f52d26dc40d0cdcbadd212a
+Build Node.js version: v26.5.0
+Build npm version: 11.17.0
+Build normalization: inline CSS identifiers hash package-relative source paths
+Build command: npm run custom-bundle -- --out=starplot --traces=scatter,scattergl,heatmap,table
+Build kind: Starplot-patched non-strict custom bundle from official source
+Source patch recipe: tools/plotly_bundle_patches/scalar-color-cache-v2.json
+Source patch recipe SHA-256: 53cfe26edd4e3185be01742a457161423e8aa3916460e1bd1e8dc842b337ee58
+Source patch SHA-256: b8957ce77ee77a1597afd4fe7bb58dc0b8a1f8e24182d2e9faf197551968a033
+Source patch targets: src/lib/gl_format_color.js; node_modules/regl-scatter2d/bundle.js
+Source patch preimages: 9f0824bd2dc3756db557a5cc6d6bad4fe62f607ccc02e220092f03223136b837; 6686b72b8405e8a0b87d8a887544b93d5a954d1cfb0210c2b5decbc19e0ec642
+Included traces: scatter,scattergl,heatmap,table
+Output filename: plotly-starplot-3.3.1-starplot-color-v2.min.js
+Output bytes: 1533780
+Output SHA-256: b1145d417778fa2f32f5ecfebcfeb0165159ce308a947f84fe0274216824fe7f
+Output SHA-384 SRI: sha384-stta/9LPuMKfZQzRmQ4nCMEb55213jhG9J6p50pZnz4C4+ckgCAesHSexXoktiFO
+
+The bundle is generated, not hand-edited. The default build script invocation
+only verifies this tracked output without npm or network access. Rebuild only
+with ``--rebuild`` from the exact source, lock, and toolchain versions above;
+review the trace list and update all hashes together.
+The committed source recipe is applied exactly once after npm ci and CSS ID
+normalization. It bounds scalar-opacity tuple and immutable consumer caches
+to 64 entries per call. This is not the unmodified official/CDN artifact.
+Two independent official-source builds produced byte-identical output.
+Plotly.js is distributed under the MIT license in PLOTLY_LICENSE.txt.

@@ -25,6 +25,11 @@ Or, via [Conda](https://anaconda.org/channels/conda-forge/packages/starplot/over
 conda install conda-forge::starplot
 ```
 
+For [interactive HTML plots](interactive.md) in this fork, install from the root of the fork checkout:
+```
+python -m pip install ".[interactive]"
+```
+
 <h3>3. Setup Starplot (optional)</h3>
 ```
 starplot setup

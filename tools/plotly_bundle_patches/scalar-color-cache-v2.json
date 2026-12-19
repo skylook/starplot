@@ -1,0 +1,18 @@
+{
+  "upstream_version": "3.3.1",
+  "patch_revision": "scalar-color-cache-v2",
+  "patch_path": "tools/plotly_bundle_patches/scalar-color-cache-v2.patch",
+  "patch_sha256": "b8957ce77ee77a1597afd4fe7bb58dc0b8a1f8e24182d2e9faf197551968a033",
+  "targets": [
+    {
+      "path": "src/lib/gl_format_color.js",
+      "preimage_sha256": "9f0824bd2dc3756db557a5cc6d6bad4fe62f607ccc02e220092f03223136b837",
+      "postimage_sha256": "0906b1b8e4b494d7072f8c4421617f01f30ac7622e810f39fa3bc161f1f3e1ad"
+    },
+    {
+      "path": "node_modules/regl-scatter2d/bundle.js",
+      "preimage_sha256": "6686b72b8405e8a0b87d8a887544b93d5a954d1cfb0210c2b5decbc19e0ec642",
+      "postimage_sha256": "1735b3ec189c077d0551dad2c432bd4cb245b93b79976d75aae38632cc54958d"
+    }
+  ]
+}

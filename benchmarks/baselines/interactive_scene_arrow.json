@@ -1,0 +1,684 @@
+{
+  "arrow_payload_bytes": 13011688,
+  "artifact_role": "candidate",
+  "browser": {
+    "all_completion_signals": [
+      "starplot-product-promise",
+      "starplot-product-promise",
+      "starplot-product-promise",
+      "starplot-product-promise",
+      "starplot-product-promise",
+      "starplot-product-promise",
+      "starplot-product-promise",
+      "starplot-product-promise"
+    ],
+    "all_navigation_timings": [
+      {
+        "completion_signal": "starplot-product-promise",
+        "kind": "cold start 1/3",
+        "navigation_timings": [
+          {
+            "domComplete": 1125,
+            "duration": 1125,
+            "loadEventEnd": 1125,
+            "responseEnd": 865.1999999880791,
+            "startTime": 0
+          }
+        ],
+        "series": "external"
+      },
+      {
+        "completion_signal": "starplot-product-promise",
+        "kind": "cold start 2/3",
+        "navigation_timings": [
+          {
+            "domComplete": 1126.5,
+            "duration": 1126.5,
+            "loadEventEnd": 1126.5,
+            "responseEnd": 870.4000000059605,
+            "startTime": 0
+          }
+        ],
+        "series": "external"
+      },
+      {
+        "completion_signal": "starplot-product-promise",
+        "kind": "cold start 3/3",
+        "navigation_timings": [
+          {
+            "domComplete": 1149.1000000238419,
+            "duration": 1149.2000000178814,
+            "loadEventEnd": 1149.2000000178814,
+            "responseEnd": 895.9000000059605,
+            "startTime": 0
+          }
+        ],
+        "series": "external"
+      },
+      {
+        "completion_signal": "starplot-product-promise",
+        "kind": "warm repeat 1/5",
+        "navigation_timings": [
+          {
+            "domComplete": 264.59999999403954,
+            "duration": 264.59999999403954,
+            "loadEventEnd": 264.59999999403954,
+            "responseEnd": 2.5,
+            "startTime": 0
+          }
+        ],
+        "series": "external"
+      },
+      {
+        "completion_signal": "starplot-product-promise",
+        "kind": "warm repeat 2/5",
+        "navigation_timings": [
+          {
+            "domComplete": 199.40000000596046,
+            "duration": 199.40000000596046,
+            "loadEventEnd": 199.40000000596046,
+            "responseEnd": 1.600000023841858,
+            "startTime": 0
+          }
+        ],
+        "series": "external"
+      },
+      {
+        "completion_signal": "starplot-product-promise",
+        "kind": "warm repeat 3/5",
+        "navigation_timings": [
+          {
+            "domComplete": 256.59999999403954,
+            "duration": 256.59999999403954,
+            "loadEventEnd": 256.59999999403954,
+            "responseEnd": 2.9000000059604645,
+            "startTime": 0
+          }
+        ],
+        "series": "external"
+      },
+      {
+        "completion_signal": "starplot-product-promise",
+        "kind": "warm repeat 4/5",
+        "navigation_timings": [
+          {
+            "domComplete": 258.30000001192093,
+            "duration": 258.30000001192093,
+            "loadEventEnd": 258.30000001192093,
+            "responseEnd": 1.7000000178813934,
+            "startTime": 0
+          }
+        ],
+        "series": "external"
+      },
+      {
+        "completion_signal": "starplot-product-promise",
+        "kind": "warm repeat 5/5",
+        "navigation_timings": [
+          {
+            "domComplete": 259.89999997615814,
+            "duration": 259.89999997615814,
+            "loadEventEnd": 259.89999997615814,
+            "responseEnd": 3.0999999940395355,
+            "startTime": 0
+          }
+        ],
+        "series": "external"
+      }
+    ],
+    "arrow_payload_bytes": 13011688,
+    "cold_start_median_ms": 3626.5999999940395,
+    "cold_start_ms": 3735.7999999821186,
+    "cold_start_p95_ms": 3724.879999983311,
+    "complete_render_median_ms": 2732.0999999940395,
+    "complete_render_p95_ms": 2769.3199999928474,
+    "completion_signal": "starplot-product-promise",
+    "engine": "chromium",
+    "engine_version": "153.0.8010.48",
+    "legacy_same_scene": {
+      "all_completion_signals": [
+        "plotly-fallback",
+        "plotly-fallback",
+        "plotly-fallback",
+        "plotly-fallback",
+        "plotly-fallback",
+        "plotly-fallback",
+        "plotly-fallback",
+        "plotly-fallback"
+      ],
+      "all_navigation_timings": [
+        {
+          "completion_signal": "plotly-fallback",
+          "kind": "cold start 1/3",
+          "navigation_timings": [
+            {
+              "domComplete": 6248.699999988079,
+              "duration": 6251.4000000059605,
+              "loadEventEnd": 6251.4000000059605,
+              "responseEnd": 1364.5,
+              "startTime": 0
+            }
+          ],
+          "series": "legacy"
+        },
+        {
+          "completion_signal": "plotly-fallback",
+          "kind": "cold start 2/3",
+          "navigation_timings": [
+            {
+              "domComplete": 5617.199999988079,
+              "duration": 5620,
+              "loadEventEnd": 5620,
+              "responseEnd": 1418.7999999821186,
+              "startTime": 0
+            }
+          ],
+          "series": "legacy"
+        },
+        {
+          "completion_signal": "plotly-fallback",
+          "kind": "cold start 3/3",
+          "navigation_timings": [
+            {
+              "domComplete": 5706.0999999940395,
+              "duration": 5708.899999976158,
+              "loadEventEnd": 5708.899999976158,
+              "responseEnd": 1427.199999988079,
+              "startTime": 0
+            }
+          ],
+          "series": "legacy"
+        },
+        {
+          "completion_signal": "plotly-fallback",
+          "kind": "warm repeat 1/5",
+          "navigation_timings": [
+            {
+              "domComplete": 5729.100000023842,
+              "duration": 5731.9000000059605,
+              "loadEventEnd": 5731.9000000059605,
+              "responseEnd": 1448,
+              "startTime": 0
+            }
+          ],
+          "series": "legacy"
+        },
+        {
+          "completion_signal": "plotly-fallback",
+          "kind": "warm repeat 2/5",
+          "navigation_timings": [
+            {
+              "domComplete": 4721.800000011921,
+              "duration": 4724.4000000059605,
+              "loadEventEnd": 4724.4000000059605,
+              "responseEnd": 540.4000000059605,
+              "startTime": 0
+            }
+          ],
+          "series": "legacy"
+        },
+        {
+          "completion_signal": "plotly-fallback",
+          "kind": "warm repeat 3/5",
+          "navigation_timings": [
+            {
+              "domComplete": 4774,
+              "duration": 4776.799999982119,
+              "loadEventEnd": 4776.799999982119,
+              "responseEnd": 550.5999999940395,
+              "startTime": 0
+            }
+          ],
+          "series": "legacy"
+        },
+        {
+          "completion_signal": "plotly-fallback",
+          "kind": "warm repeat 4/5",
+          "navigation_timings": [
+            {
+              "domComplete": 4765.300000011921,
+              "duration": 4767.800000011921,
+              "loadEventEnd": 4767.800000011921,
+              "responseEnd": 536.3000000119209,
+              "startTime": 0
+            }
+          ],
+          "series": "legacy"
+        },
+        {
+          "completion_signal": "plotly-fallback",
+          "kind": "warm repeat 5/5",
+          "navigation_timings": [
+            {
+              "domComplete": 4879.300000011921,
+              "duration": 4882.300000011921,
+              "loadEventEnd": 4882.300000011921,
+              "responseEnd": 531.3000000119209,
+              "startTime": 0
+            }
+          ],
+          "series": "legacy"
+        }
+      ],
+      "cold_start_median_ms": 5709.5,
+      "cold_start_ms": 6252.0999999940395,
+      "cold_start_p95_ms": 6197.839999994636,
+      "complete_render_median_ms": 4777.299999982119,
+      "complete_render_p95_ms": 5562.580000001192,
+      "completion_signal": "plotly-fallback",
+      "raw_cold_repeats_ms": [
+        6252.0999999940395,
+        5620.5999999940395,
+        5709.5
+      ],
+      "raw_warm_repeats_ms": [
+        5732.5,
+        4724.9000000059605,
+        4777.299999982119,
+        4768.4000000059605,
+        4882.9000000059605
+      ],
+      "scene_hash": "sha256:7223be2b9bb1aeeebbe5bbc059dfd651b0a11888e049ffd72b70694fcfebebb3",
+      "source_kind": "direct-plotly-same-scene-http"
+    },
+    "legacy_source_kind": "direct-plotly-same-scene-http",
+    "legacy_source_url": "http://127.0.0.1:60491/legacy.html",
+    "raw_cold_repeats_ms": [
+      3735.7999999821186,
+      3626.5999999940395,
+      3602.5
+    ],
+    "raw_warm_repeats_ms": [
+      2699.2000000178814,
+      2179.800000011921,
+      2772.5999999940395,
+      2732.0999999940395,
+      2756.199999988079
+    ],
+    "scene_hash": "sha256:7223be2b9bb1aeeebbe5bbc059dfd651b0a11888e049ffd72b70694fcfebebb3",
+    "source_kind": "external-arrow-http",
+    "source_url": "http://127.0.0.1:60491/scene.html",
+    "status": "measured"
+  },
+  "environment": {
+    "browser": "chromium 153.0.8010.48",
+    "captured_at_utc": "2026-09-20T14:03:30.292300+00:00",
+    "cpu": "i386",
+    "cpu_count": 12,
+    "host_fingerprint": "2c491292ea611770",
+    "machine": "x86_64",
+    "numpy": "2.2.2",
+    "os": "macOS-10.16-x86_64-i386-64bit-Mach-O",
+    "playwright": "1.58.0",
+    "plotly": "6.5.2",
+    "pyarrow": "19.0.0",
+    "python": "3.13.2",
+    "shapely": "2.0.7",
+    "starplot": "0.20.5"
+  },
+  "external_html_bytes": 1760,
+  "legacy_renderer_preparation": {
+    "median_seconds": 10.957066928996937,
+    "p95_seconds": 11.259295913187088
+  },
+  "legacy_renderer_total": {
+    "median_seconds": 11.138079316006042,
+    "p95_seconds": 11.437405104370555
+  },
+  "ordinary_chart": {
+    "median_seconds": 0.1991591099940706,
+    "p95_seconds": 0.21538575178128666,
+    "point_count": 5000,
+    "raw_repetitions": [
+      {
+        "arrow_payload_bytes": 68616,
+        "external_html_bytes": 1760,
+        "legacy_renderer_preparation_seconds": 0.06326785500277765,
+        "legacy_renderer_total_seconds": 0.1991591099940706,
+        "payload_bytes": 184259,
+        "peak_rss_mb": 232.140625,
+        "plotly_construction_seconds": 0.13589125499129295,
+        "point_count": 5000,
+        "viewport_warm_ms": [
+          0.1415979932062328,
+          0.11608400382101536,
+          0.1209820038639009,
+          0.10232999920845032,
+          0.10072198347188532
+        ]
+      },
+      {
+        "arrow_payload_bytes": 68616,
+        "external_html_bytes": 1760,
+        "legacy_renderer_preparation_seconds": 0.07210956799099222,
+        "legacy_renderer_total_seconds": 0.21749555997666903,
+        "payload_bytes": 184259,
+        "peak_rss_mb": 231.5,
+        "plotly_construction_seconds": 0.1453859919856768,
+        "point_count": 5000,
+        "viewport_warm_ms": [
+          0.1467179972678423,
+          0.15396898379549384,
+          0.1344270131085068,
+          0.11231697862967849,
+          0.12024299940094352
+        ]
+      },
+      {
+        "arrow_payload_bytes": 68616,
+        "external_html_bytes": 1760,
+        "legacy_renderer_preparation_seconds": 0.07059973498689942,
+        "legacy_renderer_total_seconds": 0.20694651899975725,
+        "payload_bytes": 184259,
+        "peak_rss_mb": 231.94921875,
+        "plotly_construction_seconds": 0.13634678401285782,
+        "point_count": 5000,
+        "viewport_warm_ms": [
+          0.15144600183703005,
+          0.11856702622026205,
+          0.10820099851116538,
+          0.10550700244493783,
+          0.10382800246588886
+        ]
+      },
+      {
+        "arrow_payload_bytes": 68616,
+        "external_html_bytes": 1760,
+        "legacy_renderer_preparation_seconds": 0.06322405399987474,
+        "legacy_renderer_total_seconds": 0.1949746309837792,
+        "payload_bytes": 184259,
+        "peak_rss_mb": 229.59375,
+        "plotly_construction_seconds": 0.13175057698390447,
+        "point_count": 5000,
+        "viewport_warm_ms": [
+          0.1409699907526374,
+          0.11582998558878899,
+          0.10736699914559722,
+          0.1054010062944144,
+          0.10323501192033291
+        ]
+      },
+      {
+        "arrow_payload_bytes": 68616,
+        "external_html_bytes": 1760,
+        "legacy_renderer_preparation_seconds": 0.06378822299302556,
+        "legacy_renderer_total_seconds": 0.1983359699952416,
+        "payload_bytes": 184259,
+        "peak_rss_mb": 230.9921875,
+        "plotly_construction_seconds": 0.13454774700221606,
+        "point_count": 5000,
+        "viewport_warm_ms": [
+          0.14326602104119956,
+          0.11449799058027565,
+          0.10636899969540536,
+          0.10464800288900733,
+          0.10272100917063653
+        ]
+      }
+    ]
+  },
+  "payload_bytes": 31173033,
+  "peak_rss_mb": 476.89453125,
+  "plot_type_coverage": {
+    "browser": {
+      "engine": "chromium",
+      "engine_version": "153.0.8010.48",
+      "plot_types": {
+        "horizon": {
+          "all_completion_signals": [
+            "starplot-product-promise",
+            "starplot-product-promise",
+            "starplot-product-promise",
+            "starplot-product-promise",
+            "starplot-product-promise"
+          ],
+          "arrow_payload_bytes": 11728,
+          "complete_render_median_ms": 505.19999998807907,
+          "complete_render_p95_ms": 509.4999999821186,
+          "raw_render_repeats_ms": [
+            505.19999998807907,
+            503.7999999821186,
+            507.90000000596046,
+            509.89999997615814,
+            481.09999999403954
+          ],
+          "scene_hash": "sha256:35e269dc21106d2bd2d0f1f535aaf1eee109c121384e05305418eefc04e55afc"
+        },
+        "map": {
+          "all_completion_signals": [
+            "starplot-product-promise",
+            "starplot-product-promise",
+            "starplot-product-promise",
+            "starplot-product-promise",
+            "starplot-product-promise"
+          ],
+          "arrow_payload_bytes": 20536,
+          "complete_render_median_ms": 514.5,
+          "complete_render_p95_ms": 518.2599999845028,
+          "raw_render_repeats_ms": [
+            510.2000000178814,
+            517.7000000178814,
+            497.90000000596046,
+            518.3999999761581,
+            514.5
+          ],
+          "scene_hash": "sha256:9ad5875c7851f6ffd2008e6582e6e229180e6c193ddb631d7135cf9cfa025f3d"
+        },
+        "optic": {
+          "all_completion_signals": [
+            "starplot-product-promise",
+            "starplot-product-promise",
+            "starplot-product-promise",
+            "starplot-product-promise",
+            "starplot-product-promise"
+          ],
+          "arrow_payload_bytes": 5968,
+          "complete_render_median_ms": 462.69999998807907,
+          "complete_render_p95_ms": 468.0400000154972,
+          "raw_render_repeats_ms": [
+            460.0,
+            467.7999999821186,
+            462.69999998807907,
+            460.19999998807907,
+            468.10000002384186
+          ],
+          "scene_hash": "sha256:88a1effbd6d9f08c2d80ca5da0630858814014fb1f88956fc69e5a4f76f94dea"
+        },
+        "zenith": {
+          "all_completion_signals": [
+            "starplot-product-promise",
+            "starplot-product-promise",
+            "starplot-product-promise",
+            "starplot-product-promise",
+            "starplot-product-promise"
+          ],
+          "arrow_payload_bytes": 3056,
+          "complete_render_median_ms": 376.40000000596046,
+          "complete_render_p95_ms": 379.90000001192095,
+          "raw_render_repeats_ms": [
+            378.30000001192093,
+            380.30000001192093,
+            376.40000000596046,
+            375.40000000596046,
+            356.40000000596046
+          ],
+          "scene_hash": "sha256:e611b19f09c3ff10e9002fdc0a887988cc722b11360fe5ba5e58fd0752b6f8d5"
+        }
+      },
+      "semantics": "One warm-up plus repeated external-Arrow HTTP renders for every supported interactive plot family; timings are diagnostic and have no cross-family gate.",
+      "source_kind": "external-arrow-http",
+      "status": "measured"
+    },
+    "plot_types": {
+      "horizon": {
+        "plot_kind": "horizon",
+        "plotly_render_seconds": 0.033132949989521876,
+        "recorded_command_count": 5,
+        "recorded_command_kinds": [
+          "scatter",
+          "text"
+        ],
+        "rendered_primitive_count": 6,
+        "scene_compile_seconds": 0.008580410009017214,
+        "scene_layer_count": 5
+      },
+      "map": {
+        "plot_kind": "map",
+        "plotly_render_seconds": 0.1255836630007252,
+        "recorded_command_count": 9,
+        "recorded_command_kinds": [
+          "scatter",
+          "text"
+        ],
+        "rendered_primitive_count": 10,
+        "scene_compile_seconds": 0.013896844000555575,
+        "scene_layer_count": 9
+      },
+      "optic": {
+        "plot_kind": "optic",
+        "plotly_render_seconds": 0.05123318999540061,
+        "recorded_command_count": 2,
+        "recorded_command_kinds": [
+          "info_table",
+          "polygon"
+        ],
+        "rendered_primitive_count": 17,
+        "scene_compile_seconds": 0.029335484985494986,
+        "scene_layer_count": 2
+      },
+      "zenith": {
+        "plot_kind": "zenith",
+        "plotly_render_seconds": 0.14743063697824255,
+        "recorded_command_count": 1,
+        "recorded_command_kinds": [
+          "line"
+        ],
+        "rendered_primitive_count": 2,
+        "scene_compile_seconds": 0.004410254012327641,
+        "scene_layer_count": 1
+      }
+    },
+    "semantics": "One small, real recording/SceneCompiler/PlotlySceneAdapter sample for each supported interactive plot family, paired with external-Arrow browser diagnostics; this is coverage evidence, not a cross-family performance gate."
+  },
+  "plotly_construction": {
+    "median_seconds": 0.1808735799859278,
+    "p95_seconds": 0.18152474781381897
+  },
+  "point_count": 974153,
+  "provenance": {
+    "source": {
+      "fingerprint": "sha256:2476bb8b6cfec6f29815ff16b4d9b5c18fd2af8dada4fe9b67161906192a83e2",
+      "fingerprint_scope": [
+        "benchmarks/interactive_scene_pipeline.py",
+        "pyproject.toml",
+        "src/starplot/** (tracked files)"
+      ],
+      "git_revision": "2c0fdf657575981dbef5dc903b51d262d3fc2f06",
+      "tracked_dirty": false
+    },
+    "workload": {
+      "fingerprint": "sha256:d8d9bce4d491bb75d505fc4f26b73f46ad691dcd7a7b4da2d3b4132445bee2d8",
+      "ordinary_point_count": 5000,
+      "point_count": 974153,
+      "repeats": 5,
+      "seed": 20260716
+    }
+  },
+  "raw_repetitions": [
+    {
+      "arrow_payload_bytes": 13011688,
+      "external_html_bytes": 1760,
+      "legacy_renderer_preparation_seconds": 10.969826597982319,
+      "legacy_renderer_total_seconds": 11.150700177968247,
+      "payload_bytes": 31173033,
+      "peak_rss_mb": 474.72265625,
+      "plotly_construction_seconds": 0.1808735799859278,
+      "point_count": 974153,
+      "viewport_warm_ms": [
+        10.947290022158995,
+        10.997703997418284,
+        10.469683998962864,
+        10.269008984323591,
+        10.486476996447891
+      ]
+    },
+    {
+      "arrow_payload_bytes": 13011688,
+      "external_html_bytes": 1760,
+      "legacy_renderer_preparation_seconds": 10.874499586003367,
+      "legacy_renderer_total_seconds": 11.045964168006321,
+      "payload_bytes": 31173033,
+      "peak_rss_mb": 461.05859375,
+      "plotly_construction_seconds": 0.17146458200295456,
+      "point_count": 974153,
+      "viewport_warm_ms": [
+        11.149127007229254,
+        10.843196010682732,
+        10.650212003383785,
+        10.53617600700818,
+        10.121945000719279
+      ]
+    },
+    {
+      "arrow_payload_bytes": 13011688,
+      "external_html_bytes": 1760,
+      "legacy_renderer_preparation_seconds": 10.957066928996937,
+      "legacy_renderer_total_seconds": 11.138079316006042,
+      "payload_bytes": 31173033,
+      "peak_rss_mb": 476.05859375,
+      "plotly_construction_seconds": 0.1810123870091047,
+      "point_count": 974153,
+      "viewport_warm_ms": [
+        11.142823990667239,
+        10.813564993441105,
+        10.729647008702159,
+        10.441774007631466,
+        10.273079009493813
+      ]
+    },
+    {
+      "arrow_payload_bytes": 13011688,
+      "external_html_bytes": 1760,
+      "legacy_renderer_preparation_seconds": 10.910767140012467,
+      "legacy_renderer_total_seconds": 11.092419978027465,
+      "payload_bytes": 31173033,
+      "peak_rss_mb": 465.1484375,
+      "plotly_construction_seconds": 0.18165283801499754,
+      "point_count": 974153,
+      "viewport_warm_ms": [
+        11.047582986066118,
+        11.030558991478756,
+        10.527031001402065,
+        10.153822018764913,
+        10.073737998027354
+      ]
+    },
+    {
+      "arrow_payload_bytes": 13011688,
+      "external_html_bytes": 1760,
+      "legacy_renderer_preparation_seconds": 11.33166324198828,
+      "legacy_renderer_total_seconds": 11.509081335971132,
+      "payload_bytes": 31173033,
+      "peak_rss_mb": 476.89453125,
+      "plotly_construction_seconds": 0.17741809398285113,
+      "point_count": 974153,
+      "viewport_warm_ms": [
+        10.955477016977966,
+        11.181835987372324,
+        10.35633499850519,
+        10.29338501393795,
+        10.15717099653557
+      ]
+    }
+  ],
+  "scene_compile": {
+    "median_seconds": 10.957066928996937,
+    "p95_seconds": 11.259295913187088,
+    "semantics": "Native SceneCompiler.compile timing."
+  },
+  "schema_version": 2,
+  "viewport_warm": {
+    "median_ms": 10.53617600700818,
+    "p95_ms": 11.14786640391685
+  }
+}

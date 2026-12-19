@@ -200,8 +200,8 @@ class DsoPlotterMixin:
             pks = result["pk"].to_list()
             dsos_labeled = dsos_labeled.filter(_.pk.isin(pks))
 
-        label_pks = dsos_labeled.select("pk").to_pandas()["pk"].tolist()
-        true_size_pks = dsos_true_size.select("pk").to_pandas()["pk"].tolist()
+        label_pks = set(dsos_labeled.select("pk").to_pandas()["pk"])
+        true_size_pks = set(dsos_true_size.select("pk").to_pandas()["pk"])
 
         results_df = dso_results.to_pandas().replace({np.nan: None})
 
@@ -257,6 +257,7 @@ class DsoPlotterMixin:
                             self.polygon(
                                 geometry=d.geometry,
                                 style=style.marker.to_polygon_style(),
+                                metadata=self._object_metadata(d, "dso"),
                             )
 
                         elif "MultiPolygon" == str(d.geometry.geom_type):
@@ -264,6 +265,7 @@ class DsoPlotterMixin:
                                 self.polygon(
                                     geometry=polygon,
                                     style=style.marker.to_polygon_style(),
+                                    metadata=self._object_metadata(d, "dso"),
                                 )
                         elif maj_ax:
                             # if object has a major axis then plot its actual extent
@@ -283,6 +285,7 @@ class DsoPlotterMixin:
                                     maj_ax_degrees * 2,
                                     style=poly_style,
                                     angle=angle or 0,
+                                    metadata=self._object_metadata(d, "dso"),
                                 )
                             else:
                                 self.ellipse(
@@ -291,6 +294,7 @@ class DsoPlotterMixin:
                                     maj_ax_degrees * 2,
                                     style=poly_style,
                                     angle=angle or 0,
+                                    metadata=self._object_metadata(d, "dso"),
                                 )
 
                         self._add_legend_handle_marker(
@@ -306,6 +310,7 @@ class DsoPlotterMixin:
                             label=None,
                             legend_label=item["legend_label"],
                             collision_handler=handler,
+                            metadata=self._object_metadata(d, "dso"),
                         )
 
             with self.canvas.group(
