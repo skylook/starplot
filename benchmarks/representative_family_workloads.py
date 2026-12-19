@@ -1,8 +1,9 @@
 """Supplemental unchanged-example stages; never a whole-migration PASS.
 
 Workers are serial fresh processes. One-repeat development probes are explicitly
-below-five evidence, not performance acceptance. Browser and interaction stages
-belong to separate tools. No original native raster or inline HTML is generated.
+below-five evidence, not performance acceptance. The optional browser phase
+measures the same retained external delivery. No original native raster or
+inline HTML is generated.
 """
 
 from __future__ import annotations
@@ -23,11 +24,13 @@ import runpy
 import statistics
 import subprocess
 import sys
+import threading
 import time
 import traceback
 from collections.abc import Mapping
 from contextlib import contextmanager
 from pathlib import Path, PurePosixPath
+from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
 FAMILIES = {
@@ -38,6 +41,17 @@ FAMILIES = {
     "galaxy": ("galaxy", "GalaxyPlot"),
 }
 STAGES = ("imports", "record", "compile", "export")
+BROWSER_METRICS = (
+    "cold_render_ms",
+    "warm_render_ms",
+    "identity_ready_ms",
+    "first_hover_ms",
+    "first_click_ms",
+    "pan_relayout_ms",
+    "post_pan_pick_ms",
+    "zoom_relayout_ms",
+    "post_zoom_pick_ms",
+)
 BYTE_CATEGORIES = (
     "arrow",
     "manifest",
@@ -259,6 +273,8 @@ def source_provenance():
     paths += [
         Path(__file__).resolve(),
         ROOT / "benchmarks/interactive_scene_pipeline.py",
+        ROOT / "benchmarks/interactive_early_input.py",
+        ROOT / "benchmarks/representative_family_oracle.py",
         ROOT / "pyproject.toml",
     ]
     for name, _ in FAMILIES.values():
@@ -734,6 +750,156 @@ def aggregate_samples(samples, fingerprint):
     }
 
 
+def aggregate_browser_samples(samples):
+    """Aggregate all repetitions, refusing missing or unverifiable evidence."""
+    try:
+        from benchmarks.interactive_scene_pipeline import (
+            _source_identity_match,
+            percentile,
+        )
+    except ModuleNotFoundError:
+        from interactive_scene_pipeline import _source_identity_match, percentile
+
+    failures, measured = [], []
+    for index, sample in enumerate(samples, 1):
+        browser = sample.get("browser")
+        if not isinstance(browser, dict):
+            failures.append({"sample": index, "error": "missing browser observation"})
+            continue
+        source = (
+            Path(sample["retained_delivery_root"]).parent
+            / "browser-source-targets.json"
+        )
+        if (
+            browser.get("status") != "measured"
+            or not source.is_file()
+            or digest(source) != browser.get("source_sha256")
+            or not all(finite(browser.get(key)) for key in BROWSER_METRICS)
+            or not browser.get("engine_version")
+            or any(
+                browser.get(f"{phase}_navigation", {}).get("completion_signal")
+                != "starplot-product-promise"
+                for phase in ("cold", "warm", "offline")
+            )
+            or browser.get("offline_rendered") is not True
+            or set(browser.get("network", {})) != {"cold", "warm", "offline"}
+            or any(
+                not receipt.get("resources")
+                or receipt.get("external_requests") != []
+                or not finite(receipt.get("transfer_bytes"))
+                for receipt in browser.get("network", {}).values()
+            )
+            or [r.get("metric") for r in browser.get("identity_receipts", [])]
+            != [
+                "first_hover_ms",
+                "first_click_ms",
+                "post_pan_pick_ms",
+                "post_zoom_pick_ms",
+            ]
+            or any(
+                r.get("verified") is not True
+                for r in browser.get("identity_receipts", [])
+            )
+            or [r.get("metric") for r in browser.get("navigation_receipts", [])]
+            != ["pan_relayout_ms", "zoom_relayout_ms"]
+            or any(
+                r.get("verified") is not True
+                for r in browser.get("navigation_receipts", [])
+            )
+        ):
+            failures.append(
+                {
+                    "sample": index,
+                    "error": browser.get("error", "incomplete browser receipt"),
+                }
+            )
+            continue
+        targets = json.loads(source.read_text())["targets"]
+        if any(
+            _aim_family(receipt["geometry"], targets, receipt["expected"]["client"])
+            != receipt["expected"]
+            or _source_identity_match(receipt["expected"], receipt["event"]) is not True
+            for receipt in browser["identity_receipts"]
+        ):
+            failures.append(
+                {"sample": index, "error": "saved source/gesture identity mismatch"}
+            )
+            continue
+        policy, early = browser.get("grid_policy"), browser.get("early_input", {})
+        if policy == "eager":
+            valid_early = (
+                browser.get("grid_warm_ms") == -1
+                and early.get("status") == "not_applicable"
+            )
+        else:
+            valid_early = (
+                policy == "deferred"
+                and finite(browser.get("grid_warm_ms"))
+                and set(early) == {"hover", "click"}
+                and all(
+                    r.get("status") == "measured"
+                    and r.get("identity") is True
+                    and finite(r.get("ms"))
+                    for r in early.values()
+                )
+            )
+        if not valid_early:
+            failures.append(
+                {
+                    "sample": index,
+                    "error": "missing grid readiness / early gesture proof",
+                }
+            )
+            continue
+        if measured and any(
+            browser.get(key) != measured[0].get(key)
+            for key in ("viewport", "engine_version", "cache_policy", "grid_policy")
+        ):
+            failures.append(
+                {"sample": index, "error": "browser measurement input drift"}
+            )
+            continue
+        measured.append(browser)
+    if failures or len(samples) < 5:
+        return {
+            "status": "failed",
+            "failures": failures,
+            "raw_sample_count": len(samples),
+            "interaction": "INCOMPLETE",
+        }
+
+    def summarize(values):
+        return {
+            "raw": values,
+            "median": statistics.median(values),
+            "p95": percentile(values, 95),
+        }
+
+    timings = {key: summarize([r[key] for r in measured]) for key in BROWSER_METRICS}
+    interaction = {key: timings[key] for key in BROWSER_METRICS[2:]}
+    if measured[0]["grid_policy"] == "deferred":
+        for kind in ("hover", "click"):
+            interaction[f"early_{kind}_ms"] = summarize(
+                [r["early_input"][kind]["ms"] for r in measured]
+            )
+        interaction["grid_warm_ms"] = summarize([r["grid_warm_ms"] for r in measured])
+    else:
+        interaction["grid_warm_ms"] = {
+            "status": "not_applicable",
+            "raw": [-1] * len(measured),
+        }
+    return {
+        "status": "measured",
+        "sample_count": len(samples),
+        "timings": timings,
+        "interaction": interaction,
+        "network_transfer_bytes": {
+            phase: summarize([r["network"][phase]["transfer_bytes"] for r in measured])
+            for phase in ("cold", "warm", "offline")
+        },
+    }
+
+
 def create_output(path):
     path.mkdir(parents=True, exist_ok=False)
 
@@ -782,11 +948,14 @@ def environment_evidence():
 
 def resource_files():
     roots = [ROOT / "src/starplot/data", ROOT / "src/starplot/styles"]
-    if os.environ.get("STARPLOT_DATA_PATH"):
-        roots.append(Path(os.environ["STARPLOT_DATA_PATH"]))
+    data_root = Path(os.environ.get("STARPLOT_DATA_PATH", ROOT))
+    roots.append(data_root / "fonts")
     paths = set()
-    for root in roots:
-        for path in sorted(root.rglob("*")):
+    # These official examples read catalogs/ephemerides directly under the
+    # configured locator. Do not inventory copied delivery fonts, virtualenvs
+    # or previous evidence when the locator itself is the worktree root.
+    for entries in [data_root.glob("*"), *(root.rglob("*") for root in roots)]:
+        for path in entries:
             if path.is_file() and path.suffix in (
                 ".parquet",
                 ".bsp",
@@ -806,7 +975,476 @@ def resource_files():
     }
 
 
-def _measure_worker(family, seed, directory, provenance):
+def family_targets(scene, captured, bound):
+    """Bound a small source-derived set of isolated, clipped marker centers.
+
+    Row indices refer to the original unfiltered marker batch. A marker near
+    another identity or an identity polygon is unsuitable for a deterministic
+    timing probe; any actual paint occlusion still has to pass real picking.
+    """
+    import numpy as np
+    from shapely import Polygon, contains_xy
+
+    from starplot.interactive.scene import final_scene_coordinates
+
+    layers = {layer.id: layer for layer in scene.layers}
+    markers = [record for record in bound if record["kind"] == "markers"]
+    polygons = [
+        Polygon(record["geometry"]["rings"][0])
+        for record in bound
+        if record["kind"] == "polygon"
+    ]
+    if not markers:
+        raise ValueError("family oracle contains no selectable marker rows")
+    centers = np.concatenate(
+        [
+            np.column_stack((record["geometry"]["x"], record["geometry"]["y"]))
+            for record in markers
+        ]
+    )
+    sizes = np.concatenate(
+        [np.asarray(record["geometry"]["sizes"]) for record in markers]
+    )
+    order = np.argsort(centers[:, 0], kind="stable")
+    sorted_x = centers[order, 0]
+    max_radius = float(np.max(sizes)) / 2 + 4
+    targets = []
+    offset = 0
+    for record in markers:
+        shape = record["geometry"]
+        layer = layers[record["layer_id"]]
+        x, y = np.asarray(shape["x"]), np.asarray(shape["y"])
+        size = np.asarray(shape["sizes"])
+        opacity = np.asarray(shape["opacity"])
+        clip = Polygon(record["clip"]["points"]) if record["clip"] else None
+        viable = (size >= 4) & (opacity > 0) & (record["ancestor_opacity"] > 0)
+        if clip is not None:
+            viable &= contains_xy(clip.buffer(-3), x, y)
+        for polygon in polygons:
+            viable &= ~contains_xy(polygon.buffer(3), x, y)
+        rows = np.flatnonzero(viable)
+        # Spread targets through each independently recorded layer.
+        rows = rows[:: max(1, len(rows) // 512)]
+        final_x, final_y = final_scene_coordinates(layer)
+        for row in rows:
+            px, py = x[row], y[row]
+            left = np.searchsorted(sorted_x, px - max_radius)
+            right = np.searchsorted(sorted_x, px + max_radius, side="right")
+            near = order[left:right]
+            near = near[near != offset + row]
+            if np.any(
+                np.hypot(centers[near, 0] - px, centers[near, 1] - py)
+                <= sizes[near] / 2 + 4
+            ):
+                continue
+            # Geometry was strictly bound by the source oracle, including
+            # encoding precision. Retain the exact reconstructed wire values
+            # used by the public event while deriving metadata from source.
+            values = record["business_metadata"][row]
+            fields = list(layer.hover_fields)
+            customdata = [
+                values.get(field, "" if layer.data[field].dtype.kind in "US" else None)
+                for field in fields
+            ]
+            targets.append(
+                {
+                    "source_address": record["source_address"],
+                    "layerId": record["layer_id"],
+                    "sourceRow": int(row),
+                    "x": float(final_x[row]),
+                    "y": float(final_y[row]),
+                    "source_xy": [float(px), float(py)],
+                    "customdata": customdata,
+                    "fields": fields,
+                }
+            )
+        offset += len(x)
+    if not targets:
+        raise ValueError(
+            "no isolated source marker center available for a family probe"
+        )
+    return targets
+
+
+def _aim_family(geometry, targets, pointer=None):
+    for target in targets:
+        client = [
+            round(
+                geometry["offset"][i]
+                + geometry[axis][0]
+                + geometry[axis][1] * target[axis]
+            )
+            for i, axis in enumerate(("x", "y"))
+        ]
+        if all(
+            20 < client[i] < geometry["viewport"][i] - 20
+            and 20 < client[i] - geometry["offset"][i] < geometry["bounds"][i] - 20
+            for i in (0, 1)
+        ) and (pointer is None or client == pointer):
+            return {**target, "client": client}
+    return None
+
+
+def _measure_family_gestures(page, utilities, targets, timeout_ms):
+    """Observe trusted physical picks and actual changed-axis relayouts."""
+    page.evaluate("""() => {
+        const gd = document.getElementById('starplot-chart');
+        window.__familyEvents = [];
+        window.__familyInput = [];
+        window.__familyLayouts = [];
+        for (const kind of ['hover', 'click']) gd.on('plotly_' + kind, e => {
+            const p = e?.points?.[0], meta = p?.data?.meta;
+            const index = p?.pointIndex ?? p?.pointNumber;
+            window.__familyEvents.push({
+                kind, layerId: meta?.starplot_layer_id ?? null,
+                sourceRow: meta?.starplot_source_rows?.[index] ?? null,
+                x: p?.x ?? null, y: p?.y ?? null, customdata: p?.customdata ?? null,
+            });
+        });
+        for (const kind of ['pointermove', 'pointerdown', 'pointerup', 'wheel']) {
+            window.addEventListener(kind, e => window.__familyInput.push({
+                kind, trusted: e.isTrusted, client: [e.clientX, e.clientY]
+            }), true);
+        }
+        gd.on('plotly_relayout', () => window.__familyLayouts.push([
+            ...gd._fullLayout.xaxis.range, ...gd._fullLayout.yaxis.range
+        ]));
+    }""")
+    warm = page.wait_for_function(
+        """() => {
+        const gd = document.getElementById('starplot-chart');
+        const pick = gd._starplotGridPick;
+        return !pick?.entries?.length ? -1
+            : Number.isFinite(pick.warmedAt) ? pick.warmedAt : false;
+    }""",
+        timeout=timeout_ms,
+    ).json_value()
+    render_ms = float(page.evaluate("document.body.dataset.starplotRenderMs"))
+    result = {
+        "grid_warm_ms": warm,
+        "identity_ready_ms": render_ms if warm == -1 else warm,
+        "grid_policy": "eager" if warm == -1 else "deferred",
+        "identity_receipts": [],
+        "navigation_receipts": [],
+    }
+
+    def aim():
+        geometry = utilities._source_oracle_geometry(page)
+        target = _aim_family(geometry, targets)
+        if target is None:
+            raise ValueError(
+                "no reachable independent source marker in current viewport"
+            )
+        return target, geometry
+
+    def pick(kind, timing):
+        target, geometry = aim()
+        pointer = target["client"]
+        page.mouse.move(1, 1)
+        page.wait_for_timeout(80)
+        utilities._wait_single_gesture(page, timeout_ms)
+        page.evaluate("window.__familyEvents.length = window.__familyInput.length = 0")
+        started = time.perf_counter()
+        if kind == "hover":
+            page.mouse.move(*pointer)
+        else:
+            page.mouse.click(*pointer)
+        page.wait_for_function(
+            "kind => window.__familyEvents.some(e => e.kind === kind)",
+            arg=kind,
+            timeout=timeout_ms,
+        )
+        elapsed = (time.perf_counter() - started) * 1000
+        receipt = page.evaluate(
+            "kind => ({event: window.__familyEvents.find(e => e.kind === kind), input: window.__familyInput})",
+            kind,
+        )
+        trusted = any(
+            item["trusted"] is True
+            and item["client"] == pointer
+            and item["kind"] == ("pointermove" if kind == "hover" else "pointerup")
+            for item in receipt["input"]
+        )
+        verified = (
+            trusted
+            and utilities._source_identity_match(target, receipt["event"]) is True
+        )
+        result[timing] = elapsed
+        result["identity_receipts"].append(
+            {
+                "metric": timing,
+                "expected": target,
+                "geometry": geometry,
+                "verified": verified,
+                **receipt,
+            }
+        )
+
+    def navigate(kind, timing):
+        target, _geometry = aim()
+        x, y = target["client"]
+        utilities._wait_single_gesture(page, timeout_ms)
+        page.mouse.move(x, y)
+        before = page.evaluate("""() => {
+            const gd = document.getElementById('starplot-chart');
+            window.__familyLayouts.length = window.__familyInput.length = 0;
+            return [...gd._fullLayout.xaxis.range, ...gd._fullLayout.yaxis.range];
+        }""")
+        started = time.perf_counter()
+        if kind == "pan":
+            page.mouse.down()
+            page.mouse.move(x + 15, y + 10, steps=5)
+            page.mouse.up()
+        else:
+            page.mouse.wheel(0, -140)
+        page.wait_for_function(
+            "before => window.__familyLayouts.some(r => r.some((v, i) => v !== before[i]))",
+            arg=before,
+            timeout=timeout_ms,
+        )
+        page.evaluate(
+            "() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))"
+        )
+        result[timing] = (time.perf_counter() - started) * 1000
+        receipt = page.evaluate(
+            "() => ({after: window.__familyLayouts.at(-1), input: window.__familyInput})"
+        )
+        gesture = "pointerup" if kind == "pan" else "wheel"
+        result["navigation_receipts"].append(
+            {
+                "metric": timing,
+                "before": before,
+                **receipt,
+                "verified": receipt["after"] != before
+                and any(
+                    item["kind"] == gesture and item["trusted"] is True
+                    for item in receipt["input"]
+                ),
+            }
+        )
+
+    pick("hover", "first_hover_ms")
+    pick("click", "first_click_ms")
+    navigate("pan", "pan_relayout_ms")
+    pick("click", "post_pan_pick_ms")
+    navigate("zoom", "zoom_relayout_ms")
+    pick("click", "post_zoom_pick_ms")
+    return result
+
+
+def _network_receipt(page, requests, origin):
+    resources = page.evaluate("""() => [
+        ...performance.getEntriesByType('navigation'),
+        ...performance.getEntriesByType('resource')
+    ].map(e => ({url:e.name, kind:e.entryType, transfer:e.transferSize,
+        encoded:e.encodedBodySize, decoded:e.decodedBodySize}))""")
+    external = [
+        url
+        for url in requests
+        if urlsplit(url).scheme in ("http", "https")
+        and urlsplit(url).netloc != urlsplit(origin).netloc
+    ]
+    return {
+        "requests": list(requests),
+        "external_requests": external,
+        "resources": resources,
+        "transfer_bytes": sum(entry["transfer"] for entry in resources),
+        "encoded_body_bytes": sum(entry["encoded"] for entry in resources),
+        "cache_hit_resources": [
+            entry["url"]
+            for entry in resources
+            if entry["transfer"] == 0 and entry["encoded"] > 0
+        ],
+    }
+
+
+def measure_family_browser(delivery, viewport, targets, timeout_ms=30_000):
+    """Measure one retained bundle, fresh and warm HTTP cache then offline.
+
+    The actual browser engine and viewport are part of the receipt. Only the
+    isolated offline probe installs routing, which would disable HTTP caching.
+    """
+    from playwright.sync_api import sync_playwright
+
+    from starplot.cli import create_server
+
+    try:
+        from benchmarks import interactive_scene_pipeline as utilities
+        from benchmarks.interactive_early_input import measure_early_input
+    except ModuleNotFoundError:
+        import interactive_scene_pipeline as utilities
+        from interactive_early_input import measure_early_input
+
+    server = create_server(delivery, host="127.0.0.1", port=0)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    origin = f"http://127.0.0.1:{server.server_address[1]}"
+    uri = origin + "/scene.html"
+    result = {"status": "failed", "viewport": viewport, "network": {}}
+    try:
+        with sync_playwright() as playwright:
+            browser = utilities._launch_browser(playwright)
+            try:
+                result["engine_version"] = browser.version
+                result["cache_policy"] = (
+                    "fresh Chromium context cold; same context warm; separate network-denied offline control"
+                )
+                context = browser.new_context(
+                    viewport=viewport, device_scale_factor=1, service_workers="block"
+                )
+                try:
+                    for phase in ("cold", "warm"):
+                        page = context.new_page()
+                        page.add_init_script(
+                            "performance.setResourceTimingBufferSize(10000)"
+                        )
+                        requests = []
+                        page.on(
+                            "request",
+                            lambda request, log=requests: log.append(request.url),
+                        )
+                        try:
+                            sample = utilities._measure_browser_page(
+                                page, uri, timeout_ms
+                            )
+                            if (
+                                page.evaluate("document.body.dataset.starplotRendered")
+                                != "true"
+                                or sample["completion_signal"]
+                                != "starplot-product-promise"
+                            ):
+                                raise ValueError("product render completion absent")
+                            result[f"{phase}_render_ms"] = sample["elapsed_ms"]
+                            result[f"{phase}_navigation"] = sample
+                            if phase == "warm":
+                                result.update(
+                                    _measure_family_gestures(
+                                        page, utilities, targets, timeout_ms
+                                    )
+                                )
+                            result["network"][phase] = _network_receipt(
+                                page, requests, origin
+                            )
+                        finally:
+                            page.close()
+                    if result["grid_policy"] == "deferred":
+                        early = {}
+                        for kind in ("hover", "click"):
+                            page = context.new_page()
+                            page.add_init_script(
+                                "performance.setResourceTimingBufferSize(10000)"
+                            )
+                            requests = []
+                            page.on(
+                                "request",
+                                lambda request, log=requests: log.append(request.url),
+                            )
+                            verification = {}
+
+                            def verify_early(
+                                page, aim, event, pointer, receipt=verification
+                            ):
+                                geometry = utilities._source_oracle_geometry(page)
+                                expected = _aim_family(
+                                    geometry, targets, pointer["client"]
+                                )
+                                receipt.update(
+                                    {"geometry": geometry, "expected": expected}
+                                )
+                                return utilities._source_identity_match(expected, event)
+
+                            try:
+                                early[kind] = measure_early_input(
+                                    page,
+                                    uri,
+                                    kind,
+                                    timeout_ms,
+                                    lambda _page: {
+                                        "candidates": [
+                                            [target["x"], target["y"]]
+                                            for target in targets
+                                        ]
+                                    },
+                                    verify_early,
+                                )
+                                early[kind]["source_verification"] = verification
+                                early[kind]["network"] = _network_receipt(
+                                    page, requests, origin
+                                )
+                            finally:
+                                page.close()
+                        result["early_input"] = early
+                    else:
+                        result["early_input"] = {
+                            "status": "not_applicable",
+                            "reason": "eager identity; no deferred grid",
+                        }
+                finally:
+                    context.close()
+                offline = browser.new_context(
+                    viewport=viewport, device_scale_factor=1, service_workers="block"
+                )
+                try:
+                    page = offline.new_page()
+                    page.add_init_script(
+                        "performance.setResourceTimingBufferSize(10000)"
+                    )
+                    requests = []
+                    page.on("request", lambda request: requests.append(request.url))
+                    offline.route(
+                        "**/*",
+                        lambda route: (
+                            route.continue_()
+                            if urlsplit(route.request.url).netloc
+                            == urlsplit(origin).netloc
+                            else route.abort()
+                        ),
+                    )
+                    result["offline_navigation"] = utilities._measure_browser_page(
+                        page, uri, timeout_ms
+                    )
+                    result["offline_rendered"] = (
+                        page.evaluate("document.body.dataset.starplotRendered")
+                        == "true"
+                        and result["offline_navigation"]["completion_signal"]
+                        == "starplot-product-promise"
+                    )
+                    result["network"]["offline"] = _network_receipt(
+                        page, requests, origin
+                    )
+                finally:
+                    offline.close()
+            finally:
+                browser.close()
+    except Exception as exc:  # noqa: BLE001 - retain failed/partial measurements
+        result["error"] = f"{type(exc).__name__}: {exc}"
+        return result
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=5)
+    if (
+        result["offline_rendered"]
+        and all(
+            not receipt["external_requests"] for receipt in result["network"].values()
+        )
+        and all(receipt["verified"] for receipt in result["identity_receipts"])
+        and all(receipt["verified"] for receipt in result["navigation_receipts"])
+        and (
+            result["grid_policy"] == "eager"
+            or all(
+                probe["status"] == "measured"
+                and probe["identity"] is True
+                and not probe["network"]["external_requests"]
+                for probe in result["early_input"].values()
+            )
+        )
+    ):
+        result["status"] = "measured"
+    return result
+
+
+def _measure_worker(family, seed, directory, provenance, *, browser=False):
     contract = source_contract(ROOT, family)
     started = time.perf_counter()
     random.seed(seed)
@@ -902,15 +1540,40 @@ def _measure_worker(family, seed, directory, provenance):
         "interaction": "NOT_MEASURED",
         "overall": "NOT_MEASURED",
     }
+    if browser:
+        try:
+            from benchmarks.representative_family_oracle import (
+                bind_family_oracle,
+                capture_example_source,
+            )
+        except ModuleNotFoundError:
+            from representative_family_oracle import (
+                bind_family_oracle,
+                capture_example_source,
+            )
+
+        source = capture_example_source(plot)
+        bound = bind_family_oracle(scene, source)
+        targets = family_targets(scene, source, bound)
+        targets_path = directory / "browser-source-targets.json"
+        write_json(targets_path, {"objects": bound, "targets": targets})
+        viewport = {
+            "width": math.ceil(source.width),
+            "height": math.ceil(source.height),
+        }
+        browser_result = measure_family_browser(delivery, viewport, targets)
+        browser_result["source_sha256"] = digest(targets_path)
+        result["browser"] = result["interaction"] = browser_result
+        write_json(directory / "browser.json", browser_result)
     return result
 
 
-def worker(family, seed, directory):
+def worker(family, seed, directory, *, browser=False):
     provenance = source_provenance()
     before = resource_files()
     write_json(directory / "resources-before.json", before)
     try:
-        result = _measure_worker(family, seed, directory, provenance)
+        result = _measure_worker(family, seed, directory, provenance, browser=browser)
     finally:
         after = resource_files()
         write_json(directory / "resources-after.json", after)
@@ -998,6 +1661,11 @@ def main(argv=None):
     parser.add_argument("--seed", type=int, default=20261013)
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument(
+        "--browser",
+        action="store_true",
+        help="measure cold/warm Chromium render, real identity gestures and offline delivery",
+    )
+    parser.add_argument(
         "--development",
         action="store_true",
         help="allow below-five probes; no acceptance",
@@ -1006,7 +1674,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if args.worker:
         try:
-            worker(args.worker, args.seed, args.output.resolve())
+            worker(args.worker, args.seed, args.output.resolve(), browser=args.browser)
             return 0
         except Exception as exc:  # noqa: BLE001 - persist any failed worker, never accept it
             write_json(
@@ -1038,6 +1706,7 @@ def main(argv=None):
         "browser": "NOT_MEASURED",
         "interaction": "NOT_MEASURED",
         "comparison": "not_available",
+        "browser_requested": args.browser,
     }
     failed = False
     try:
@@ -1056,6 +1725,8 @@ def main(argv=None):
                     "--output",
                     str(directory),
                 ]
+                if args.browser:
+                    command.append("--browser")
                 process = run_process(command, directory, ROOT)
                 guard_source(before, source_provenance())
                 resources_after = resource_files()
@@ -1074,9 +1745,19 @@ def main(argv=None):
                     ):
                         raise ValueError("worker/batch resource drift")
                     samples.append(sample)
+                    if (
+                        args.browser
+                        and sample.get("browser", {}).get("status") != "measured"
+                    ):
+                        failed = True
             record = {"raw_samples": samples, "stage_status": "DEVELOPMENT_BELOW_FIVE"}
             if args.repeats >= 5:
                 record.update(aggregate_samples(samples, before["fingerprint"]))
+                if args.browser:
+                    record["browser"] = aggregate_browser_samples(samples)
+                    record["interaction"] = record["browser"]["interaction"]
+                    if record["browser"]["status"] != "measured":
+                        failed = True
             elif any(s["status"] != "measured" for s in samples):
                 record["stage_status"] = "FAILED"
             summary["families"][family] = record
@@ -1090,8 +1771,20 @@ def main(argv=None):
         failed = True
         summary["error"] = str(exc)
         traceback.print_exc()
+    if args.browser:
+        summary["browser"] = summary["interaction"] = (
+            "FAILED" if failed else "DEVELOPMENT" if args.development else "MEASURED"
+        )
     summary["status"] = (
-        "FAILED" if failed else ("DEVELOPMENT" if args.development else "STAGES_ONLY")
+        "FAILED"
+        if failed
+        else (
+            "DEVELOPMENT"
+            if args.development
+            else "BROWSER_AND_STAGES"
+            if args.browser
+            else "STAGES_ONLY"
+        )
     )
     write_json(output / "summary.json", summary)
     print(

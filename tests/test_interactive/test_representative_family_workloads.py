@@ -273,6 +273,72 @@ def test_stage_minimum_and_pending_whole_acceptance(sampler):
         sampler.aggregate_samples(control_samples()[:1], "x")
 
 
+def test_resource_inventory_excludes_generated_delivery_fonts(
+    sampler, tmp_path, monkeypatch
+):
+    monkeypatch.setenv("STARPLOT_DATA_PATH", str(tmp_path))
+    (tmp_path / "catalog.parquet").write_bytes(b"catalog")
+    before = sampler.resource_files()
+    generated = tmp_path / ".artifacts" / "delivery" / "fonts"
+    generated.mkdir(parents=True)
+    (generated / "font.ttf").write_bytes(b"copied")
+    assert sampler.resource_files() == before
+
+
+def test_real_family_browser_receipt_on_small_source(sampler, tmp_path):
+    from types import SimpleNamespace
+
+    import numpy as np
+
+    pytest.importorskip("playwright.sync_api")
+    from benchmarks.representative_family_oracle import (
+        bind_family_oracle,
+        capture_example_source,
+    )
+    from starplot.interactive.canvas import RecordingCanvas
+    from starplot.interactive.web_export import export_scene_html
+    from starplot.styles import MarkerStyle
+    from tests.test_interactive.test_canvas_bridge import canvas
+
+    target = canvas(RecordingCanvas)
+    target.markers(
+        np.array([30.0, 55.0]),
+        np.array([0.0, 10.0]),
+        MarkerStyle(fill="red", stroke=None),
+        sizes=[8, 9],
+        metadata=[
+            {"object_id": "hip:123", "ra": 30.0},
+            {"object_id": "hip:234", "ra": 55.0},
+        ],
+    )
+    scene = target.compile_scene()
+    source = capture_example_source(SimpleNamespace(canvas=target))
+    bound = bind_family_oracle(scene, source)
+    targets = sampler.family_targets(scene, source, bound)
+    assert targets and all(t["sourceRow"] in (0, 1) for t in targets)
+    delivery = tmp_path / "delivery"
+    delivery.mkdir()
+    export_scene_html(
+        scene, delivery / "scene.html", data_mode="external", library_mode="directory"
+    )
+    receipt = sampler.measure_family_browser(
+        delivery, {"width": 300, "height": 300}, targets, timeout_ms=10_000
+    )
+    assert receipt["status"] == "measured", receipt
+    assert len(receipt["identity_receipts"]) == 4
+    assert all(probe["verified"] for probe in receipt["identity_receipts"])
+    assert receipt["offline_rendered"]
+    assert receipt["network"]["cold"]["transfer_bytes"] > 0
+    assert receipt["network"]["offline"]["external_requests"] == []
+    sampler.write_json(tmp_path / "browser-source-targets.json", {"targets": targets})
+    receipt["source_sha256"] = sampler.digest(tmp_path / "browser-source-targets.json")
+    samples = [{"browser": receipt, "retained_delivery_root": str(delivery)}] * 5
+    assert sampler.aggregate_browser_samples(samples)["status"] == "measured"
+    invalid = copy.deepcopy(samples)
+    invalid[0]["browser"]["identity_receipts"][0]["verified"] = False
+    assert sampler.aggregate_browser_samples(invalid)["status"] == "failed"
+
+
 @pytest.mark.parametrize(
     "field,value",
     [

@@ -486,3 +486,81 @@ def test_adapter_callable_available():
         spec.loader.exec_module(module)
     assert callable(getattr(module, "build_full_map_composition", None))
     assert callable(getattr(module, "export_full_map", None))
+
+
+def test_browser_oracle_independently_preserves_nullable_struct_and_coords(
+    adapter, inputs
+):
+    pipeline = adapter._browser_pipeline()
+    snapshot, frame = inputs
+    (oracle,) = adapter._browser_oracle(snapshot, frame, "source-layer")
+    x, y = oracle["x"][0], oracle["y"][0]
+    geometry = {"offset": [0, 0], "x": [0, 1], "y": [500, -1]}
+    # First source row lies on the clip boundary; move infinitesimally
+    # inside the clip to exercise the exact source-cell expectation.
+    expected = pipeline._source_oracle_pick([oracle], geometry, [x + 0.01, 500 - y])
+    assert expected["layerId"] == "source-layer"
+    assert expected["sourceRow"] == 0
+    assert expected["customdata"] == [
+        snapshot["stars"][0][field] for field in adapter.STAR_FIELDS
+    ]
+    assert expected["customdata"][1] is None
+    assert expected["customdata"][-1] == snapshot["stars"][0]["missing"]
+
+
+def test_real_browser_local_delivery_and_source_identity(
+    adapter, inputs, tmp_path, monkeypatch
+):
+    from tests.test_interactive.test_web_export_native_fonts import local_regular_font
+
+    # The independent test-only font fixture is intentionally separate from
+    # the fixed CLI's exact original DejaVu bytes. This is a reduced fixture.
+    pytest.importorskip("playwright.sync_api")
+    font_fixture = local_regular_font.__wrapped__(tmp_path, monkeypatch)
+    next(font_fixture)
+    try:
+        snapshot, frame = inputs
+        # Unlike the standalone boundary test, place the probe target well
+        # inside the axes and preserve its exact source annotation binding.
+        snapshot["stars"][0]["ra"] = 90.0
+        snapshot["scatter"][0]["x"] = 90.0
+        next(call for call in snapshot["annotations"] if call["object_id"] == "hyg:0")[
+            "xy"
+        ] = [90.0, 0.0]
+        result = adapter.export_full_map(
+            snapshot,
+            frame,
+            tmp_path / "full-map.html",
+            data_mode="external",
+            library_mode="directory",
+        )
+        browser = adapter.measure_full_map_browser(
+            snapshot, frame, result, 1, timeout_ms=15000
+        )
+        (tmp_path / "receipt.json").write_text(json.dumps(browser, indent=2))
+        assert browser["checks"]["product_render_completion"]
+        assert browser["checks"]["offline_delivery"]
+        assert browser["checks"]["navigation_and_missing_maps"]
+        # With only 26 rows the idle grid can finish before a physical
+        # early gesture reaches its handler. Require an honest failed
+        # receipt in that case, never relax the full-workload early gate.
+        assert (browser["status"] == "measured") == all(browser["checks"].values())
+        assert browser["status"] in ("measured", "verification_failed")
+        assert len(browser["raw_cold"]) == len(browser["raw_warm"]) == 1
+        for sample in browser["raw_cold"] + browser["raw_warm"]:
+            assert sample["completion_signal"] == "starplot-product-promise"
+            assert sample["network"]["entries"]
+            assert not sample["network"]["unexpected_requests"]
+        (interaction,) = browser["raw_interactions"]
+        for key in (
+            "first_hover_identity",
+            "first_click_identity",
+            "post_pan_pick_identity",
+            "post_zoom_pick_identity",
+        ):
+            assert interaction[key] is True
+        assert interaction["pan_relayout_ms"] > 0
+        assert interaction["zoom_relayout_ms"] > 0
+        assert all(v["verified"] is True for v in interaction["oracle_verifications"])
+    finally:
+        font_fixture.close()

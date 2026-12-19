@@ -1,7 +1,8 @@
 """Fixed actual Skytools call records -> typed Composition -> ordinary HTML.
 
 The independently prepared frame is a setup dependency, never source artwork.
-This functional adapter does not establish browser or performance acceptance.
+The optional browser diagnostic measures the exported product with real
+input events and a source-call oracle; it is not complete Goal C acceptance.
 Rendering imports are deliberately lazy so the CLI can stage its exact font first.
 Fixture normalization is ONLY one terminal LF appended by apply_patch. Removing
 that LF reverses 52357942ad5e5f31d0e6137e469c74bade37fc3ffe2ada8defcbeadf1e80c70a
@@ -31,6 +32,18 @@ PORTABLE_TEMPLATE_SHA = (
 )
 CONFIG_SHA = "bdac9363f1728163e512aabf9e600e95fbed3eaf51c9a8da5cc897b67800a430"
 FRAME_CONTENT_SHA = "6566075757d7954e29404d4ed0ff281511ac59d88ee853ff00ca57621042541a"
+STAR_FIELDS = (
+    "id",
+    "hip",
+    "hd",
+    "proper",
+    "ra",
+    "dec",
+    "mag",
+    "object_id",
+    "source_row",
+    "missing",
+)
 
 
 def _digest(value):
@@ -497,6 +510,11 @@ def export_full_map(
     )
     finished = time.perf_counter()
     peaks["normal_export"] = _peak_rss()
+    (star_layer,) = [
+        layer for layer in scene.layers if layer.group_id == "source-stars"
+    ]
+    if tuple(star_layer.hover_fields) != STAR_FIELDS:
+        raise ValueError("source star metadata field order changed")
     return {
         "html": str(result.html_path),
         "scene_hash": result.scene_hash,
@@ -525,8 +543,322 @@ def export_full_map(
         },
         "stage_peak_rss_bytes": peaks,
         "browser_acceptance": "NOT_MEASURED",
+        "source_star_layer_id": star_layer.id,
         "native_display": _plain(scene.native_display),
         "source_ids": [r["object_id"] for r in snapshot["stars"]],
+    }
+
+
+class _SourceMetadataColumn:
+    """Expose the shared oracle's scalar .item() interface without coercing nulls."""
+
+    def __init__(self, rows, field):
+        self.rows = rows
+        self.field = field
+
+    def __getitem__(self, index):
+        import numpy as np
+
+        return np.asarray(self.rows[index][self.field], dtype=object)
+
+
+def _browser_oracle(snapshot, frame, layer_id):
+    """Derive expected coordinates, diameters and metadata from source calls."""
+    import numpy as np
+
+    ax, ay, aw, ah = frame["frame"]["axes_svg_pt"]
+    height = frame["frame"]["svg_viewbox"][3]
+    stars = snapshot["stars"]
+    return [
+        {
+            "layer_id": layer_id,
+            "fields": list(STAR_FIELDS),
+            "x": np.array([ax + aw * row["ra"] / 360 for row in stars]),
+            "y": np.array(
+                [height - (ay + ah * (90 - row["dec"]) / 180) for row in stars]
+            ),
+            "size": np.array(
+                [math.sqrt(call["style"]["s"]) for call in snapshot["scatter"]]
+            ),
+            "stroke_width": 1.0,
+            "symbol": "circle",
+            "clip_bounds": {
+                "x_min": ax,
+                "x_max": ax + aw,
+                "y_min": height - ay - ah,
+                "y_max": height - ay,
+            },
+            "metadata": {
+                field: _SourceMetadataColumn(stars, field) for field in STAR_FIELDS
+            },
+        }
+    ]
+
+
+def _browser_pipeline():
+    try:
+        from benchmarks import interactive_scene_pipeline
+    except ModuleNotFoundError:
+        import interactive_scene_pipeline
+    return interactive_scene_pipeline
+
+
+def _browser_network(page, requests, errors, origin):
+    entries = page.evaluate("""() => [...performance.getEntriesByType('navigation'),
+        ...performance.getEntriesByType('resource')].map(e => ({
+          url: e.name, transfer_bytes: e.transferSize, encoded_body_bytes: e.encodedBodySize,
+          decoded_body_bytes: e.decodedBodySize, response_status: e.responseStatus
+        }))""")
+    unexpected = [
+        url
+        for url in requests
+        if not url.startswith(origin + "/") and not url.startswith(("data:", "blob:"))
+    ]
+    return {
+        "requests": requests[:],
+        "errors": errors[:],
+        "unexpected_requests": unexpected,
+        "timing_scope": "current navigation; requests/errors accumulated for the page",
+        "entries": entries,
+        "transfer_bytes": sum(e["transfer_bytes"] for e in entries),
+        "zero_transfer_resource_body_bytes": sum(
+            e["encoded_body_bytes"]
+            for e in entries
+            if e["transfer_bytes"] == 0 and e["url"].startswith(origin + "/")
+        ),
+    }
+
+
+def _verified_navigation(sample):
+    probes = sample["oracle_verifications"][-4:]
+    if len(probes) != 4 or any(p.get("verified") is not True for p in probes):
+        return False
+    for probe in probes:
+        # Python considers zero/one equal to False/True. The original source
+        # missing-value map requires actual JSON booleans in every field.
+        wanted = probe["expected"]["customdata"][-1]
+        found = probe["actual"]["customdata"][-1]
+        if (
+            not isinstance(found, dict)
+            or set(found) != set(wanted)
+            or any(
+                type(found[key]) is not bool or found[key] is not wanted[key]
+                for key in wanted
+            )
+        ):
+            return False
+    first, click, pan, zoom = [p["geometry"] for p in probes]
+    return (
+        first == click
+        and all(
+            math.isclose(pan[axis][0] - first[axis][0], delta, abs_tol=0.1)
+            and math.isclose(pan[axis][1], first[axis][1], abs_tol=1e-6)
+            for axis, delta in (("x", 40), ("y", 15))
+        )
+        and all(abs(zoom[axis][1]) > abs(pan[axis][1]) for axis in ("x", "y"))
+    )
+
+
+def measure_full_map_browser(snapshot, frame, result, repeats, *, timeout_ms=120_000):
+    """Measure separate cold/warm reloads and real gestures on a loopback bundle.
+
+    External-directory and inline-inline delivery are measured. Remote/CDN
+    require their own caller-supplied service and cannot prove offline use here.
+    """
+    import threading
+
+    from playwright.sync_api import sync_playwright
+
+    from starplot.cli import create_server
+
+    if type(repeats) is not int or repeats < 1:
+        raise ValueError("positive browser repetitions required")
+    modes = result["delivery"]["data_mode"], result["delivery"]["library_mode"]
+    if modes not in (("external", "directory"), ("inline", "inline")):
+        raise ValueError("offline browser benchmark requires local delivery")
+    path = Path(result["html"])
+    bundle = path.with_suffix(".scene")
+    server_kwargs = (
+        {"allowed_page": path, "allowed_bundle": bundle}
+        if modes[0] == "external"
+        else {}
+    )
+    pipeline = _browser_pipeline()
+    oracle = _browser_oracle(snapshot, frame, result["source_star_layer_id"])
+    server = create_server(path.parent, host="127.0.0.1", port=0, **server_kwargs)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    origin = f"http://127.0.0.1:{server.server_address[1]}"
+    uri = f"{origin}/{path.name}"
+    viewport = {"width": 1000, "height": 600}
+    cold, warm, interactions = [], [], []
+    prime = engine = measurement_error = None
+
+    def page_with_receipts(context):
+        page = context.new_page()
+        requests, errors = [], []
+        page.on("request", lambda request: requests.append(request.url))
+        page.on("pageerror", lambda error: errors.append(str(error)))
+        page.on(
+            "requestfailed",
+            lambda request: errors.append(f"{request.failure}: {request.url}"),
+        )
+        page.on(
+            "response",
+            lambda response: (
+                errors.append(f"{response.status}: {response.url}")
+                if response.status >= 400
+                else None
+            ),
+        )
+        page.add_init_script("performance.setResourceTimingBufferSize(100000)")
+        return page, requests, errors
+
+    def render_sample(context):
+        page, requests, errors = page_with_receipts(context)
+        try:
+            sample = pipeline._measure_browser_page(page, uri, timeout_ms)
+            sample["network"] = _browser_network(page, requests, errors, origin)
+            return sample
+        finally:
+            page.close()
+
+    try:
+        with sync_playwright() as playwright:
+            browser = pipeline._launch_browser(playwright)
+            try:
+                engine = browser.version
+                for _ in range(repeats):
+                    context = browser.new_context(viewport=viewport)
+                    try:
+                        cold.append(render_sample(context))
+                    finally:
+                        context.close()
+                context = browser.new_context(viewport=viewport)
+                try:
+                    # Explicit priming is retained, not counted as warm.
+                    prime = render_sample(context)
+                    for _ in range(repeats):
+                        warm.append(render_sample(context))
+                finally:
+                    context.close()
+                # Playwright routing disables HTTP caching. Run the blocked
+                # external network check separately from cold/warm measurements.
+                for _ in range(repeats):
+                    context = browser.new_context(viewport=viewport)
+                    try:
+                        context.route(
+                            "**/*",
+                            lambda route: (
+                                route.continue_()
+                                if route.request.url.startswith(origin + "/")
+                                else route.abort()
+                            ),
+                        )
+                        page, requests, errors = page_with_receipts(context)
+                        sample = pipeline._measure_interaction(
+                            page, uri, timeout_ms, oracle
+                        )
+                        sample["network"] = _browser_network(
+                            page, requests, errors, origin
+                        )
+                        sample["navigation_verified"] = _verified_navigation(sample)
+                        interactions.append(sample)
+                    finally:
+                        context.close()
+            finally:
+                browser.close()
+    except Exception as error:  # noqa: BLE001 - preserve partial failed measurement
+        measurement_error = f"{type(error).__name__}: {error}"
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=5)
+
+    identities = (
+        "early_hover_identity",
+        "early_click_identity",
+        "first_hover_identity",
+        "first_click_identity",
+        "post_pan_pick_identity",
+        "post_zoom_pick_identity",
+    )
+    timings = (
+        "render_ms",
+        "identity_ready_ms",
+        "early_hover_ms",
+        "early_click_ms",
+        "first_hover_ms",
+        "first_click_ms",
+        "pan_relayout_ms",
+        "post_pan_pick_ms",
+        "zoom_relayout_ms",
+        "post_zoom_pick_ms",
+    )
+    # The helper returns measured failure/None when an event cannot be proved.
+    render_samples = [*cold, *warm] + ([prime] if prime else [])
+    checks = {
+        "complete_repetitions": (
+            measurement_error is None
+            and prime is not None
+            and len(cold) == len(warm) == len(interactions) == repeats
+        ),
+        "product_render_completion": all(
+            s["completion_signal"] == "starplot-product-promise" for s in render_samples
+        ),
+        "offline_delivery": all(
+            not s["network"]["errors"] and not s["network"]["unexpected_requests"]
+            for s in [*render_samples, *interactions]
+        ),
+        "navigation_and_missing_maps": all(
+            s["navigation_verified"] for s in interactions
+        ),
+        "all_interaction_identities": all(
+            all(s.get(key) is True for key in identities) for s in interactions
+        ),
+        "all_interaction_timings": all(
+            all(
+                isinstance(s.get(key), (int, float))
+                and math.isfinite(s[key])
+                and s[key] >= 0
+                for key in timings
+            )
+            for s in interactions
+        ),
+    }
+    return {
+        "status": "measured" if all(checks.values()) else "verification_failed",
+        "measurement_error": measurement_error,
+        "checks": checks,
+        "engine_version": engine,
+        "viewport": viewport,
+        "repeats": repeats,
+        "measurement_scope": "product browser diagnostic; local HTTP, same process cold contexts; warm cache primed; interaction with external requests blocked; no historical baseline comparison",
+        "source_oracle_sha256": _digest(
+            {
+                "stars": snapshot["stars"],
+                "scatter": snapshot["scatter"],
+                "frame": frame["frame"],
+                "fields": STAR_FIELDS,
+            }
+        ),
+        "raw_cold": cold,
+        "prime": prime,
+        "raw_warm": warm,
+        "cold_ms": {
+            f"{label}_ms": pipeline.percentile([s["elapsed_ms"] for s in cold], q)
+            if cold
+            else None
+            for label, q in (("median", 50), ("p95", 95))
+        },
+        "warm_ms": {
+            f"{label}_ms": pipeline.percentile([s["elapsed_ms"] for s in warm], q)
+            if warm
+            else None
+            for label, q in (("median", 50), ("p95", 95))
+        },
+        "raw_interactions": interactions,
+        "interaction": pipeline._summarize_interaction(interactions),
     }
 
 
@@ -601,8 +933,21 @@ def main():
     ):
         parser.add_argument("--" + flag, required=True)
     parser.add_argument("--data-url")
+    parser.add_argument(
+        "--browser-repeats",
+        type=int,
+        default=0,
+        help="also measure local browser delivery (0 skips)",
+    )
     args = parser.parse_args()
     _validate_modes(args.data_mode, args.library_mode, args.data_url)
+    if args.browser_repeats < 0:
+        raise ValueError("browser repetitions cannot be negative")
+    if args.browser_repeats and (args.data_mode, args.library_mode) not in (
+        ("external", "directory"),
+        ("inline", "inline"),
+    ):
+        raise ValueError("offline browser benchmark requires local delivery")
     if args.when != WHEN:
         raise ValueError("fixed date mismatch")
     output = Path(args.output).resolve()
@@ -633,6 +978,11 @@ def main():
         font_dir / "DejaVuSerif.ttf",
         font_dir / "LICENSE_DEJAVU",
     ]
+    if args.browser_repeats:
+        input_paths.extend(
+            Path(__file__).with_name(name)
+            for name in ("interactive_scene_pipeline.py", "interactive_early_input.py")
+        )
     input_files_before = _file_records(input_paths)
     font_inputs = {}
     for name in ("DejaVuSerif.ttf", "LICENSE_DEJAVU"):
@@ -763,6 +1113,34 @@ def main():
         time.perf_counter() - started
     )
     result["stage_peak_rss_bytes"]["resource_inventory"] = _peak_rss()
+    if args.browser_repeats:
+        try:
+            result["browser"] = measure_full_map_browser(
+                snapshot, frame, result, args.browser_repeats
+            )
+        except Exception as error:  # noqa: BLE001 - retain functional evidence on browser failure
+            result["browser"] = {
+                "status": "measurement_failed",
+                "error": f"{type(error).__name__}: {error}",
+            }
+        result["browser_acceptance"] = result["browser"]["status"]
+        result["resource_accounting"]["browser_network"] = (
+            "observed PerformanceResourceTiming in browser receipt"
+        )
+        result["resource_accounting"]["shared_cache_hit_bytes"] = (
+            "zero_transfer_resource_body_bytes in browser receipt; excludes nonzero-transfer revalidation"
+        )
+        result["timings"]["total_through_browser_seconds"] = (
+            time.perf_counter() - started
+        )
+        result["adapter_input_fingerprints"]["after"] = _file_records(input_paths)
+        if result["adapter_input_fingerprints"]["after"] != input_files_before:
+            raise RuntimeError("benchmark inputs changed during browser measurement")
+        result["measurement_scope"] = (
+            "one functional diagnostic plus local browser repetitions, with "
+            "preprepared independent reference/font dependencies; no cold-first-ever or "
+            "historical performance comparison"
+        )
     result["command"] = list(sys.argv)
     result["runtime"] = {
         "interpreter": sys.executable,
@@ -780,6 +1158,8 @@ def main():
             }
         )
     )
+    if args.browser_repeats and result["browser_acceptance"] != "measured":
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":
