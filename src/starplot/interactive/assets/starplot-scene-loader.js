@@ -933,6 +933,9 @@
 
   function decodeBase64(value) {
     if (typeof value !== "string") throw new Error("inline Arrow payload must be base64 text");
+    // Large inline catalogs otherwise allocate a second binary string and
+    // copy each decoded byte in JavaScript. Older engines keep the same path.
+    if (typeof Uint8Array.fromBase64 === "function") return Uint8Array.fromBase64(value);
     const decoded = global.atob(value);
     const bytes = new Uint8Array(decoded.length);
     for (let index = 0; index < decoded.length; index += 1) {

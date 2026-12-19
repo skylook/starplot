@@ -94,6 +94,39 @@ test("static layer pack shares one read and still validates each stream", async 
   }), /invalid static small-layer pack name/);
 });
 
+test("inline Arrow uses direct typed-array base64 decoding when available", async () => {
+  const fixture = await sceneFixture();
+  let fastCalls = 0, fallbackCalls = 0;
+  class Bytes extends Uint8Array {
+    static fromBase64(value) {
+      fastCalls++;
+      return new Bytes(Buffer.from(value, "base64"));
+    }
+  }
+  const base = Buffer.from(fixture.bytes).toString("base64");
+  class LegacyBytes extends Uint8Array {
+    static fromBase64 = undefined;
+  }
+  for (const Type of [Bytes, LegacyBytes]) {
+    const runtime = await loadRuntime(["starplot-scene-loader.js"], {
+      Uint8Array: Type,
+      atob(value) {
+        fallbackCalls++;
+        return Buffer.from(value, "base64").toString("binary");
+      },
+    });
+    const source = new runtime.InlineSceneSource({
+      manifest: fixture.manifest, manifestJson: fixture.manifestJson,
+      layers: { stars: base },
+    });
+    const manifest = await source.loadManifest();
+    const table = await runtime.collectLayerTable(source, manifest.layers[0]);
+    assert.deepEqual([...table.getChild("x").toArray()], [1, 2]);
+  }
+  assert.equal(fastCalls, 1);
+  assert.equal(fallbackCalls, 1);
+});
+
 test("loader preserves categorical hover strings with narrow dictionary indices", async () => {
   const runtime = await loadRuntime(["starplot-scene-loader.js"]);
   for (const indexType of [new Arrow.Int8(), new Arrow.Int16()]) {
