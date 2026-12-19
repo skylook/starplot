@@ -233,6 +233,56 @@ def test_data_polygon_identity_is_exact_after_physical_pan(browser, tmp_path, su
         page.close()
 
 
+@pytest.mark.parametrize("surface", [None, "unified-leaf"])
+def test_paper_stroke_scales_with_nonuniform_figure_resize(browser, tmp_path, surface):
+    from starplot.interactive.native_walker import compile_composition
+    from starplot.svg import elements as e
+    from starplot.svg.layout import Composition, RegionPlacement
+
+    svg = e.SVG(
+        width=200,
+        height=200,
+        children=[
+            e.Rectangle(x=0, y=0, width=200, height=200, attrs={"fill": "white"}),
+            e.Polyline(
+                points=[(30, 50), (100, 50), (100, 150), (30, 150)],
+                attrs={"fill": "none", "stroke": "red", "stroke-width": 20},
+            ),
+        ],
+    )
+    scene = compile_composition(
+        Composition(
+            svg,
+            {"axes": RegionPlacement(0, 0, 200, 200)},
+            native_paint_surface=surface,
+        )
+    )
+    html = tmp_path / "paper.html"
+    export_scene_html(scene, html, data_mode="inline", library_mode="inline")
+    reference = tmp_path / "paper.svg"
+    reference.write_text(
+        svg.render()
+        .replace('height="200" width="200"', 'height="100" width="300"', 1)
+        .replace("<svg ", '<svg preserveAspectRatio="none" ', 1)
+    )
+    page = browser.new_page(viewport={"width": 400, "height": 320})
+    try:
+        _open_rendered(page, reference)
+        points = [
+            {"x": 90, "y": 32},
+            {"x": 162, "y": 50},
+            {"x": 90, "y": 25},
+            {"x": 150, "y": 50},
+        ]
+        expected = [_pixel_at(page, point) for point in points]
+        assert expected == [(255, 255, 255), RED, RED, RED]
+        _open_rendered(page, html)
+        page.evaluate("Plotly.relayout('starplot-chart', {width: 300, height: 100})")
+        assert [_pixel_at(page, point) for point in points] == expected
+    finally:
+        page.close()
+
+
 @pytest.mark.parametrize("anchor", ["start", "middle", "end"])
 def test_native_text_preserves_line_breaks_and_block_anchor(browser, tmp_path, anchor):
     from starplot.interactive.native_walker import compile_composition

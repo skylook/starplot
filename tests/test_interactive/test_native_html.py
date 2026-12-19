@@ -6,6 +6,8 @@ artifact carrying the native descriptor, and every unsupported native feature
 still refuses before any file or bundle is written.
 """
 
+import json
+import re
 from dataclasses import replace
 
 import numpy as np
@@ -62,9 +64,12 @@ def test_supported_sparse_markers_export_inline_html(tmp_path):
     assert b"native_display" in result.manifest_bytes
     # The bounded renderer advertises its contract on the wire.
     assert b'"minimum_loader_version":"1.1"' in result.manifest_bytes
-    # No static SVG/bitmap stand-in may carry the data layer.
+    # The shared runtime can decode an explicit PNG image layer. The marker
+    # scene itself must still contain no raster layer or embedded image URI.
+    manifest = json.loads(result.manifest_bytes)
+    assert all(layer["kind"] != "image" for layer in manifest["layers"])
     html = output.read_text()
-    assert "data:image" not in html
+    assert not re.search(r"data:image/[^;\s]+;base64,[A-Za-z0-9+/=]{16,}", html)
 
 
 def test_public_true_size_dso_polygon_exports_identity_html(tmp_path, monkeypatch, request):

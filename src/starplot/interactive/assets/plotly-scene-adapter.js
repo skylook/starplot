@@ -4857,9 +4857,9 @@
         }
         const stroked = (pathAttrs.stroke || "none") !== "none"
           && (pathAttrs["stroke-width"] === undefined ? 1 : pathAttrs["stroke-width"]) > 0;
-        if (stroked) {
+        if (stroked && leaf.plane === "data") {
           // The data-space transform scales geometry; strokes must stay in
-          // screen px exactly like the native output.
+          // screen px. Paper strokes instead scale with the figure itself.
           pathAttrs["vector-effect"] = "non-scaling-stroke";
         }
         pathElement = _nativeEl(document, "path", { ...pathAttrs, d: nativePathData(spec.paths) });
