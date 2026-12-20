@@ -216,6 +216,37 @@ def evaluate_early_input(timing: dict[str, object]) -> dict[str, object]:
     }
 
 
+def evaluate_ready_before_handler(timing: dict[str, object]) -> dict[str, object] | None:
+    """Recognize a proven fast-ready timeline without passing the early gate.
+
+    The measured click dispatch is the trusted mouseup timestamp, not the
+    beginning of the entire mouse gesture.
+    """
+    keys = (
+        "render_at_ms", "armed_at_ms", "dispatch_at_ms", "handler_started_at_ms",
+        "emitted_at_ms", "warmed_at_ms", "warmed_at_handler_ms",
+    )
+    values = [_number(timing.get(key)) for key in keys]
+    if any(value is None for value in values):
+        return None
+    if (
+        timing.get("input_trusted") is not True
+        or timing.get("index_built_at_arm") is not False
+        or timing.get("index_built_at_handler") is not True
+    ):
+        return None
+    render, armed, dispatch, handler, emitted, warmed, handler_warmed = values
+    if not (0 <= render <= armed <= warmed <= handler <= emitted
+            and armed <= dispatch <= handler and warmed == handler_warmed):
+        return None
+    return {
+        "classification": "ready-before-dispatch" if warmed <= dispatch else "ready-before-handler",
+        "ready_after_render_ms": warmed - render,
+        "queue_ms": handler - dispatch,
+        "page_elapsed_ms": emitted - dispatch,
+    }
+
+
 def _failure(
     reason: str, *, timing: dict[str, object] | None = None
 ) -> dict[str, object]:
@@ -275,10 +306,12 @@ def _timing_snapshot(raw: object) -> tuple[dict[str, object], dict[str, object] 
     input_event = raw.get("input") if isinstance(raw.get("input"), dict) else {}
     emitted = raw.get("event") if isinstance(raw.get("event"), dict) else None
     timing = {
+        "armed_at_ms": armed.get("armed_at_ms"),
         "dispatch_at_ms": input_event.get("dispatch_at_ms"),
         "handler_started_at_ms": input_event.get("handler_started_at_ms"),
         "emitted_at_ms": emitted.get("emitted_at_ms") if emitted else None,
         "warmed_at_ms": raw.get("warmed_at_ms"),
+        "warmed_at_handler_ms": input_event.get("warmed_at_handler_ms"),
         "render_at_ms": raw.get("render_at_ms"),
         "index_built_at_arm": armed.get("index_built_at_arm"),
         "index_built_at_handler": input_event.get("index_built_at_handler"),
@@ -439,7 +472,20 @@ def measure_early_input(
         }
     )
     if verdict["status"] != "measured":
-        return _failure(str(verdict["reason"]), timing=timing)
+        failure = _failure(str(verdict["reason"]), timing=timing)
+        ready = evaluate_ready_before_handler(timing)
+        if ready is not None and _has_identity_fields(event):
+            try:
+                identity = identity_verifier(page, aim, event, {"client": list(coordinates)})
+            except Exception:  # noqa: BLE001 - unverified diagnostic is not a pass
+                identity = None
+            failure["ready_before_handler_evidence"] = {
+                **ready,
+                "event": event,
+                "driver_elapsed_ms": elapsed_ms,
+                "identity": identity if identity is True or identity is False else None,
+            }
+        return failure
     if not _has_identity_fields(event):
         return _failure("emitted event is missing layerId or sourceRow", timing=timing)
 

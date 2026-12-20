@@ -148,6 +148,42 @@ def test_evaluate_early_input_fails_closed_without_pre_warm_evidence(change, rea
     assert result["reason"] == reason
 
 
+@pytest.mark.parametrize(
+    ("dispatch", "handler", "warmed", "classification"),
+    [(130, 135, 120, "ready-before-dispatch"), (110, 135, 120, "ready-before-handler")],
+)
+def test_ready_before_handler_is_diagnostic_not_early_pass(dispatch, handler, warmed, classification):
+    timing = {
+        **_valid_timing(), "render_at_ms": 90, "armed_at_ms": 95,
+        "dispatch_at_ms": dispatch, "handler_started_at_ms": handler,
+        "emitted_at_ms": 145, "warmed_at_ms": warmed,
+        "warmed_at_handler_ms": warmed, "index_built_at_handler": True,
+    }
+    assert early_input.evaluate_early_input(timing)["status"] == "failed"
+    evidence = early_input.evaluate_ready_before_handler(timing)
+    assert evidence["classification"] == classification
+    assert evidence["ready_after_render_ms"] == 30
+    assert evidence["queue_ms"] == handler - dispatch
+    assert evidence["page_elapsed_ms"] == 145 - dispatch
+
+
+@pytest.mark.parametrize("change", [
+    {"input_trusted": False}, {"index_built_at_arm": True},
+    {"index_built_at_handler": False}, {"warmed_at_ms": None},
+    {"warmed_at_handler_ms": 140}, {"handler_started_at_ms": 100},
+    {"emitted_at_ms": 100}, {"armed_at_ms": 140}, {"render_at_ms": 130},
+])
+def test_ready_before_handler_requires_consistent_trusted_timeline(change):
+    timing = {
+        **_valid_timing(), "render_at_ms": 90, "armed_at_ms": 95,
+        "dispatch_at_ms": 130, "handler_started_at_ms": 135,
+        "emitted_at_ms": 145, "warmed_at_ms": 120,
+        "warmed_at_handler_ms": 120, "index_built_at_handler": True,
+        **change,
+    }
+    assert early_input.evaluate_ready_before_handler(timing) is None
+
+
 _FIXTURE_HTML = """<!doctype html>
 <meta charset="utf-8">
 <style>#starplot-chart { width: 160px; height: 120px; background: #101820; }</style>
@@ -365,6 +401,47 @@ def test_already_warm_navigation_fails_closed_without_sending_input(chromium, tm
     assert result["reason"] == "index was already built before dispatch"
     assert result["event"] is None
     assert trusted == []
+
+
+@pytest.mark.parametrize("kind", ("hover", "click"))
+def test_actual_ready_before_dispatch_event_is_preserved_separately(chromium, tmp_path, monkeypatch, kind):
+    html = _FIXTURE_HTML.replace(
+        'document.body.dataset.starplotRendered = "true";',
+        'document.body.dataset.starplotRenderMs = String(performance.now());\n'
+        'document.body.dataset.starplotRendered = "true";',
+    ).replace(
+        "gd._starplotGridPick.warmedAt = performance.now();",
+        "gd._starplotGridPick.warmedAt ??= performance.now();",
+    )
+    real_dispatch = early_input._dispatch_cdp_mouse
+    with _served_fixture(tmp_path, html) as uri:
+        page = chromium.new_page(viewport={"width": 320, "height": 240})
+
+        def dispatch_after_ready(cdp, kind, x, y):
+            # Deterministic negative control: the fixture finishes warming
+            # between arm and physical input, not the actual product route.
+            page.evaluate("""() => {
+              const pick = document.getElementById('starplot-chart')._starplotGridPick;
+              pick.entries[0].grid = {ready: true};
+              pick.warmedAt = performance.now();
+            }""")
+            real_dispatch(cdp, kind, x, y)
+
+        monkeypatch.setattr(early_input, "_dispatch_cdp_mouse", dispatch_after_ready)
+        try:
+            result = early_input.measure_early_input(
+                page, uri, kind, 10_000, _aim,
+                lambda _page, _aim, event, _pointer: event["sourceRow"] == 29,
+            )
+        finally:
+            page.close()
+    assert result["status"] == "failed"
+    assert result["identity"] is result["event"] is result["ms"] is None
+    diagnostic = result["ready_before_handler_evidence"]
+    assert diagnostic["classification"] == "ready-before-dispatch"
+    assert diagnostic["identity"] is True
+    assert diagnostic["event"]["sourceRow"] == 29
+    assert result["timing"]["input_trusted"] is True
 
 
 def test_null_warmed_at_is_unmeasured_not_a_zero_timestamp(chromium, tmp_path):
