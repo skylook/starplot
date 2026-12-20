@@ -464,6 +464,16 @@ def test_filesystem_bytes_not_debug_or_dedup_fiction(sampler, tmp_path):
         sampler.delivery_bytes(delivery)
 
 
+def test_packed_arrow_bytes_are_not_hidden_in_other(sampler, tmp_path):
+    (tmp_path / ("layers-" + "a" * 64 + ".bin")).write_bytes(b"packed")
+    (tmp_path / "layer-large.arrow").write_bytes(b"loose")
+    (tmp_path / "unrelated.bin").write_bytes(b"other")
+    evidence = sampler.delivery_bytes(tmp_path)
+    assert evidence["total"] == 16
+    assert evidence["categories"]["arrow"] == 11
+    assert evidence["categories"]["other"] == 5
+
+
 def test_source_guard_detects_file_change(sampler, tmp_path):
     p = tmp_path / "source.py"
     p.write_text("a")

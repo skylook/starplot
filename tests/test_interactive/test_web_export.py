@@ -11,6 +11,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 from pathlib import Path
 from threading import Event, current_thread
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -230,17 +231,22 @@ def test_external_export_rejects_symlink_bundle(tmp_path):
     assert _bundle_files(original.bundle_path) == before
 
 
-@pytest.mark.parametrize("pack_small_layers", [False, True])
+@pytest.mark.parametrize("pack_small_layers", [False, True, None])
 def test_external_failed_html_publication_preserves_previous_export(
     monkeypatch, pack_small_layers,
 ):
     old_scene = _scene()
-    if pack_small_layers:
+    if pack_small_layers is None:
+        monkeypatch.setattr(web_export, "_SMALL_PACK_AUTO_MIN_URIS", 32)
+    if pack_small_layers is not False:
         old_scene = replace(old_scene, layers=tuple(
             replace(old_scene.layers[0], id=f"stars-{i}") for i in range(32)
         ))
-    old = export_scene_html(old_scene, "chart.html", pack_small_layers=pack_small_layers)
-    if pack_small_layers:
+    old = export_scene_html(
+        old_scene, "chart.html", pack_small_layers=pack_small_layers,
+        library_mode="directory" if pack_small_layers is None else None,
+    )
+    if pack_small_layers is not False:
         assert list(old.bundle_path.glob("layers-*.bin"))
     old_html = old.html_path.read_bytes()
     before = _bundle_files(old.bundle_path)
@@ -370,6 +376,94 @@ def test_pack_is_external_only_and_small_scenes_keep_loose_files():
         export_scene_html(
             _scene(), "inline.html", data_mode="inline", pack_small_layers=True
         )
+
+
+def test_auto_pack_counts_distinct_eligible_uris_and_preserves_caps():
+    def entries(count, *, duplicate=False, size=1):
+        layers = [
+            SimpleNamespace(
+                id=str(i), byte_length=size,
+                data_source=SimpleNamespace(uri="same" if duplicate else str(i)),
+            )
+            for i in range(count)
+        ]
+        payload = b"x" * size
+        return SimpleNamespace(layers=layers), {item.id: payload for item in layers}
+
+    choose = web_export._small_pack_entries
+    assert not choose(*entries(511), automatic=True)
+    assert len(choose(*entries(512), automatic=True)) == 512
+    assert not choose(*entries(600, duplicate=True), automatic=True)
+    assert not choose(*entries(512, size=4097), automatic=True)
+    assert len(choose(*entries(1024, size=4096), automatic=True)) == 1024
+    assert not choose(*entries(1025, size=4096), automatic=True)
+    assert not choose(*entries(31), automatic=False)
+    assert len(choose(*entries(32), automatic=False)) == 32
+
+
+def test_auto_directory_pack_matches_explicit_pack_and_loose_reexport(monkeypatch):
+    # Keep an actual manifest/Arrow/filesystem integration test inexpensive;
+    # the production 512-URI boundary is covered above.
+    monkeypatch.setattr(web_export, "_SMALL_PACK_AUTO_MIN_URIS", 32)
+    scene = _scene()
+    scene = replace(scene, layers=tuple(
+        replace(scene.layers[0], id=f"stars-{i}") for i in range(32)
+    ))
+    kwargs = {"data_mode": "external", "library_mode": "directory"}
+    automatic = export_scene_html(scene, "chart.html", **kwargs)
+    explicit = export_scene_html(scene, "explicit.html", **kwargs, pack_small_layers=True)
+    assert automatic.manifest_bytes == explicit.manifest_bytes
+    assert automatic.scene_hash == explicit.scene_hash
+    assert automatic.layer_bytes == explicit.layer_bytes
+    (pack,) = automatic.bundle_path.glob("layers-*.bin")
+    assert pack.read_bytes() == (explicit.bundle_path / pack.name).read_bytes()
+    assert pack.read_bytes() == b"".join(
+        automatic.layer_bytes[layer["id"]]
+        for layer in json.loads(automatic.manifest_bytes)["layers"]
+    )
+    assert f'smallLayerPackV1:"{pack.name}"' in automatic.html_path.read_text()
+    assert not list(automatic.bundle_path.glob("*.arrow"))
+
+    loose = export_scene_html(scene, "chart.html", **kwargs, pack_small_layers=False)
+    assert loose.manifest_bytes == automatic.manifest_bytes
+    assert loose.layer_bytes == automatic.layer_bytes
+    assert not list(loose.bundle_path.glob("layers-*.bin"))
+    assert "smallLayerPackV1:" not in loose.html_path.read_text()
+    for layer in json.loads(loose.manifest_bytes)["layers"]:
+        assert (
+            loose.bundle_path / layer["data_source"]["uri"]
+        ).read_bytes() == loose.layer_bytes[layer["id"]]
+
+    # Replacing a previously loose bundle must remove its stale loose files.
+    repacked = export_scene_html(scene, "chart.html", **kwargs)
+    assert repacked.scene_hash == loose.scene_hash
+    assert (repacked.bundle_path / pack.name).is_file()
+    assert not list(repacked.bundle_path.glob("*.arrow"))
+
+
+@pytest.mark.parametrize(
+    ("data_mode", "library_mode", "expected_loose"),
+    [("external", "cdn", True), ("external", "inline", True),
+     ("inline", "cdn", False), ("remote", "cdn", False)],
+)
+def test_auto_pack_leaves_other_modes_unchanged(
+    monkeypatch, data_mode, library_mode, expected_loose,
+):
+    monkeypatch.setattr(web_export, "_SMALL_PACK_AUTO_MIN_URIS", 32)
+    scene = _scene()
+    scene = replace(scene, layers=tuple(
+        replace(scene.layers[0], id=f"stars-{i}") for i in range(32)
+    ))
+    result = export_scene_html(
+        scene, "chart.html", data_mode=data_mode, library_mode=library_mode,
+        data_url="https://example.test/scenes/chart/manifest.json",
+    )
+    assert "smallLayerPackV1:" not in result.html_path.read_text()
+    if expected_loose:
+        assert len(list(result.bundle_path.glob("*.arrow"))) == 32
+        assert not list(result.bundle_path.glob("layers-*.bin"))
+    else:
+        assert result.bundle_path is None
 
 
 def test_inline_embeds_exact_arrow_payload(tmp_path):

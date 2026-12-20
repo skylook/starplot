@@ -85,6 +85,8 @@ _RUNTIME_SCRIPTS = (
 _SMALL_LAYER_BYTES = 4096
 _SMALL_PACK_BYTES = 4 * 1024 * 1024
 _SMALL_PACK_MIN_LAYERS = 32
+# Automatic packing is reserved for high request-count directory HTML.
+_SMALL_PACK_AUTO_MIN_URIS = 512
 _FONT_ASSETS = Path(__file__).parents[1] / "styles" / "fonts-library" / "inter"
 _ARROW_CDN = "https://cdn.jsdelivr.net/npm/apache-arrow@21.1.0/Arrow.es2015.min.js"
 _CUSTOM_PLOTLY_FILENAME = "plotly-starplot-3.3.1-starplot-color-v2.min.js"
@@ -802,6 +804,24 @@ const source=new StarplotScene.InlineSceneSource({manifest,manifestJson,layers})
 </body></html>"""
 
 
+def _small_pack_entries(manifest, layer_bytes, *, automatic: bool):
+    eligible = [
+        layer for layer in manifest.layers
+        if 0 < layer.byte_length <= _SMALL_LAYER_BYTES
+    ]
+    if (
+        len(eligible) < _SMALL_PACK_MIN_LAYERS
+        or (
+            automatic
+            and len({layer.data_source.uri for layer in eligible}) < _SMALL_PACK_AUTO_MIN_URIS
+        )
+        or sum(len(layer_bytes[layer.id]) for layer in eligible) > _SMALL_PACK_BYTES
+    ):
+        return []
+    # Keep every original stream in canonical manifest order, not URI order.
+    return [(layer.id, layer_bytes[layer.id]) for layer in eligible]
+
+
 def export_scene_html(
     scene: ScenePackage,
     filename: str | Path,
@@ -810,7 +830,7 @@ def export_scene_html(
     data_url: str | None = None,
     allowed_data_origins: tuple[str, ...] = (),
     *,
-    pack_small_layers: bool = False,
+    pack_small_layers: bool | None = None,
 ) -> ExportResult:
     """Export one compiled Scene without changing its Arrow representation.
 
@@ -829,9 +849,11 @@ def export_scene_html(
     be listed in ``allowed_data_origins``.
 
     With ``pack_small_layers=True``, external HTML fetches up to 4 MiB of
-    small streams in one sidecar. The manifest and stream bytes are unchanged,
-    but packed layer URIs have no loose files; use the default if publishing
-    the manifest and its layers for a separate consumer.
+    small streams in one sidecar. The default ``None`` enables this only for
+    external/directory HTML with at least 512 distinct eligible layer URIs.
+    The manifest and stream bytes are unchanged, but packed layer URIs have
+    no loose files; use ``False`` if publishing the manifest and its layers
+    for a separate consumer.
 
     Returns an :class:`ExportResult` containing the output paths, canonical
     transport bytes, and Scene hash. Raises :class:`ValueError` for invalid
@@ -909,16 +931,14 @@ def export_scene_html(
     packed_ids = set()
     pack_name = None
     pack_bytes = b""
-    if pack_small_layers:
-        entries = [
-            (layer.id, layer_bytes[layer.id])
-            for layer in manifest.layers
-            if 0 < layer.byte_length <= _SMALL_LAYER_BYTES
-        ]
-        if (
-            len(entries) >= _SMALL_PACK_MIN_LAYERS
-            and sum(len(data) for _, data in entries) <= _SMALL_PACK_BYTES
-        ):
+    automatic_pack = (
+        pack_small_layers is None
+        and mode is DataMode.EXTERNAL
+        and libraries is LibraryMode.DIRECTORY
+    )
+    if pack_small_layers or automatic_pack:
+        entries = _small_pack_entries(manifest, layer_bytes, automatic=automatic_pack)
+        if entries:
             packed_ids = {layer_id for layer_id, _ in entries}
             pack_bytes = b"".join(data for _, data in entries)
             pack_name = f"layers-{hashlib.sha256(pack_bytes).hexdigest()}.bin"

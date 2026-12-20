@@ -100,7 +100,9 @@ External-mode exports fetch their Arrow layers over HTTP, so they must be served
 starplot serve chart.scene --port 8000
 ```
 
-For scenes with many small layers, you can opt into a compact static bundle:
+External/directory HTML automatically uses a compact static bundle when
+at least 512 distinct eligible small-layer URIs would otherwise be fetched.
+You can also explicitly enable or disable packing:
 
 ```python
 p.export_html("chart.html", data_mode="external", library_mode="directory",
@@ -108,15 +110,18 @@ p.export_html("chart.html", data_mode="external", library_mode="directory",
 ```
 
 The generated HTML uses one sidecar for layers of up to 4 KiB when there are
-at least 32 qualifying layers and they total at most 4 MiB. Larger layers
+at least 32 qualifying layers and they total at most 4 MiB. Explicit
+`pack_small_layers=True` removes only the automatic 512-URI threshold.
+Larger layers
 remain independent files. The loader still validates each original Arrow
 stream. Packing reduces HTTP request overhead rather than reducing the
 original Arrow data. It is particularly useful for detailed charts with
 many separately recorded labels and line segments. Serve the HTML and
 bundle together: packed layer URIs do not have
-individual files, so leave the option off for consumers that read the manifest
-and publish its layer files separately. Inline, remote, and API delivery
-retain their existing formats.
+individual files. Set `pack_small_layers=False` for consumers that read the
+manifest and publish its layer files separately. Inline, remote, and API
+delivery retain their existing formats; external/CDN and external/inline
+also keep loose files unless packing is explicitly requested.
 
 An external re-export replaces a recognized generated bundle, not an
 unrelated directory or a bundle containing extra user files. Writers targeting

@@ -19,6 +19,7 @@ import math
 import os
 import platform
 import random
+import re
 import resource
 import runpy
 import statistics
@@ -312,7 +313,9 @@ def delivery_bytes(directory):
         if not path.is_file():
             continue
         name = path.name
-        if path.suffix == ".arrow":
+        if path.suffix == ".arrow" or re.fullmatch(r"layers-[0-9a-f]{64}[.]bin", name):
+            # V1 contains concatenated original Arrow streams, no compression
+            # or header. Count every physical byte in the same data category.
             category = "arrow"
         elif name == "manifest.json":
             category = "manifest"
