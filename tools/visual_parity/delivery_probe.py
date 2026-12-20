@@ -56,6 +56,13 @@ from tools.visual_parity.transformed_svg_reference import (
 )
 
 _DELIVERY_SUFFIX = "-external-directory"
+# These are the two independently verified opaque-ground controls in the
+# original Horizon Gradient source, not a generic missing-identity fallback.
+_GROUND_NEGATIVE_TARGETS = {
+    "ground_occlusion": ("m:83", (1, 1, 5, 0)),
+    "ground_star_occlusion": ("hip:93015", (1, 1, 10, 658)),
+}
+_GROUND_EXAMPLE = "examples/horizon_gradient.py"
 _RUNNER = """import random, runpy, sys
 from pathlib import Path
 import numpy as np
@@ -295,6 +302,68 @@ def _delivery_probe_passes(probe):
     return probe["match"] == "exact" and probe["observed_event"]["trusted"]
 
 
+def _validate_ground_reference(example, target, field, proof):
+    """Fail closed on anything other than a pinned, proven negative target."""
+    spec = _GROUND_NEGATIVE_TARGETS.get(field)
+    if example != _GROUND_EXAMPLE or spec is None:
+        raise ValueError("unrecognized delivery ground negative control")
+    target_id, route = spec
+    if (
+        target.get("source_route") != str(route)
+        or tuple(target.get("route_tuple", ())) != route
+        or target.get("expected_metadata", {}).get("object_id") != target_id
+        or not judge._ground_negative_valid(proof, target_id, list(route))
+    ):
+        raise ValueError(f"invalid pinned inline ground proof: {field}")
+
+
+def _delivery_ground_record(capture, target, point):
+    binding = target.get("ground_negative_reference")
+    if binding is None:
+        return None
+    field, proof = binding["field"], binding["proof"]
+    _validate_ground_reference(capture.source.original, target, field, proof)
+    if not judge._vector(target.get("reference_source_point"), 2):
+        raise ValueError(f"missing independent reference point for {field}")
+    return {
+        "field": field,
+        "target_id": proof["target_id"],
+        "source_route": proof["source_route"],
+        # The hit stack is from the pinned inline source reference, not a
+        # claim that the candidate's browser DOM independently proved it.
+        "hit_stack": proof["hit_stack"],
+        "inline_reference_proof": proof,
+        "reference_source_point": target["reference_source_point"],
+        "point": point,
+    }
+
+
+def _delivery_negative_probe(point, emitted, raw_physical):
+    trusted, _ = filter_physical_events(raw_physical)
+    return {
+        # Preserve every observed hover/click, including the wrong identity.
+        "emitted": emitted,
+        "physical": [e for e in trusted if judge._physical_valid([e], xy=point)],
+    }
+
+
+def _delivery_negative_passes(record, *, navigation_unchanged):
+    target_id, route = _GROUND_NEGATIVE_TARGETS[record["field"]]
+    return navigation_unchanged and judge._ground_negative_valid(
+        record, target_id, list(route)
+    )
+
+
+def _delivery_drag_origin(observed):
+    """Use identical integer request coordinates for drag and reset receipt.
+
+    Chromium's trusted MouseEvent clientX/Y can truncate fractional requests
+    on both axes, making a valid double click exceed the 1px Euclidean gate.
+    """
+    x, y, width, height = observed["axes_box_css"]
+    return round(x + width / 2), round(y + height / 2)
+
+
 def verify_delivery_initial(
     html_path: Path,
     capture,
@@ -316,6 +385,8 @@ def verify_delivery_initial(
     server = _serve(root)
     errors: list[str] = []
     identity: list[dict] = []
+    negative_occlusions: list[dict] = []
+    probe_navigation = None
     resources: list[dict] = []
     external_requests: list[str] = []
     observed: dict = {}
@@ -422,6 +493,9 @@ def verify_delivery_initial(
                         errors.append(f"probe anchor unresolved: {sroute}")
                         continue
                     px, py = _probe_screen_point(capture, observed, anchor)
+                    negative = _delivery_ground_record(capture, target, [px, py])
+                    if negative is not None:
+                        negative_occlusions.append(negative)
                     for kind in ("hover", "click"):
                         page.mouse.move(2, 2)
                         page.wait_for_timeout(40)
@@ -440,9 +514,14 @@ def verify_delivery_initial(
                             last_click = page.evaluate("performance.now()")
                         page.wait_for_timeout(160)
                         receipt = page.evaluate("() => ({hc: window.__h3HoverClick, phys: window.__h3Physical})")
-                        identity.append(
-                            _delivery_identity_probe(target, [px, py], kind, receipt["hc"], receipt["phys"])
-                        )
+                        if negative is not None:
+                            negative[kind] = _delivery_negative_probe(
+                                [px, py], receipt["hc"], receipt["phys"]
+                            )
+                        else:
+                            identity.append(
+                                _delivery_identity_probe(target, [px, py], kind, receipt["hc"], receipt["phys"])
+                            )
                 wait_ms = probe_click_wait_ms(double_click_delay, last_click, page.evaluate("performance.now()"))
                 if wait_ms:
                     page.wait_for_timeout(wait_ms)
@@ -450,7 +529,27 @@ def verify_delivery_initial(
                     f"i => ({{state: ({_OBSERVE_STATE_JS})(), events: window.__h3Plotly.slice(i)}})",
                     probe_event_start,
                 )
-                errors.extend(probe_navigation_errors(observed, after_probes["state"], after_probes["events"]))
+                navigation_errors = probe_navigation_errors(
+                    observed, after_probes["state"], after_probes["events"]
+                )
+                if negative_occlusions and any(
+                    event["type"] in {"plotly_relayout", "plotly_autosize"}
+                    for event in after_probes["events"]
+                ):
+                    navigation_errors.append("ground negative probes observed navigation events")
+                errors.extend(navigation_errors)
+                probe_navigation = {
+                    "before": {key: observed[key] for key in ("x_range", "y_range", "layout_css")},
+                    "after": {key: after_probes["state"][key] for key in ("x_range", "y_range", "layout_css")},
+                    "events": after_probes["events"],
+                    "unchanged": not navigation_errors,
+                }
+                for negative in negative_occlusions:
+                    negative["passed"] = _delivery_negative_passes(
+                        negative, navigation_unchanged=probe_navigation["unchanged"]
+                    )
+                    if not negative["passed"]:
+                        errors.append(f"delivery ground negative invalid: {negative['field']}")
             for p in identity:
                 if not _delivery_probe_passes(p):
                     errors.append(
@@ -458,7 +557,10 @@ def verify_delivery_initial(
                         f"{p['observed_event']['type']} match={p['match']} "
                         f"trusted={p['observed_event']['trusted']}"
                     )
-            if len(identity) != 2 * len(targets) or (not targets and any(n.metadata for n in capture.nodes)):
+            probe_count = len(identity) + sum(
+                kind in negative for negative in negative_occlusions for kind in ("hover", "click")
+            )
+            if probe_count != 2 * len(targets) or (not targets and any(n.metadata for n in capture.nodes)):
                 errors.append("delivery probes missing for selected targets")
 
             page.mouse.move(0, 0)
@@ -467,8 +569,7 @@ def verify_delivery_initial(
             # Physical pan + double-click reset on the unmodified delivery page.
             reset = {"skipped": "no drag point" if not observed else None}
             if observed:
-                ox = observed["axes_box_css"][0] + observed["axes_box_css"][2] / 2
-                oy = observed["axes_box_css"][1] + observed["axes_box_css"][3] / 2
+                ox, oy = _delivery_drag_origin(observed)
                 def ranges(state):
                     return [state["x_range"], state["y_range"]]
 
@@ -493,6 +594,7 @@ def verify_delivery_initial(
                 trusted_dbl = any(e["type"] == "dblclick" and judge._physical_valid([e], xy=[ox, oy])
                                   for e in reset_physical)
                 reset = {
+                    "requested_point": [ox, oy],
                     "initial_x": pre[0], "initial_y": pre[1],
                     "dragged_x": mid[0], "dragged_y": mid[1],
                     "reset_x": post[0], "reset_y": post[1],
@@ -530,10 +632,15 @@ def verify_delivery_initial(
         "html": Path(html_path).name,
         "observed": observed,
         "identity": identity,
+        "negative_occlusions": negative_occlusions,
+        "probe_navigation": probe_navigation,
         "resources": resources,
         "external_requests": external_requests,
-        "probes": len(identity),
-        "probes_exact": sum(_delivery_probe_passes(p) for p in identity),
+        "probes": len(identity) + sum(
+            kind in negative for negative in negative_occlusions for kind in ("hover", "click")
+        ),
+        "probes_exact": sum(_delivery_probe_passes(p) for p in identity)
+        + 2 * sum(negative.get("passed", False) for negative in negative_occlusions),
         "errors": errors,
         "status": "PASS" if not errors else "FAIL",
     }

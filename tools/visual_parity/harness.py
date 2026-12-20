@@ -307,6 +307,12 @@ def bind_delivery_reference_points(capture, cells, targets):
     """Carry independently measured inline reference hits into delivery probes."""
     import browser_policies
 
+    from tools.visual_parity.delivery_probe import (
+        _GROUND_EXAMPLE,
+        _GROUND_NEGATIVE_TARGETS,
+        _validate_ground_reference,
+    )
+
     initial = next(
         (
             cell
@@ -322,17 +328,47 @@ def bind_delivery_reference_points(capture, cells, targets):
         for probe in initial["identity"]
         if probe["observed_event"]["type"] == "hover"
     }
-    return [
-        {
-            **target,
-            "reference_source_point": browser_policies.source_point_from_reference(
-                capture, initial, visible[target["source_route"]]
-            ),
-        }
-        if target["source_route"] in visible
-        else target
-        for target in targets
-    ]
+    example = initial["key"][0]
+    negative_by_route = {}
+    for field, (_, route) in _GROUND_NEGATIVE_TARGETS.items():
+        if field not in initial:
+            continue
+        if example != _GROUND_EXAMPLE:
+            raise ValueError("ground proof belongs only to Horizon Gradient")
+        negative_by_route[str(route)] = (field, initial[field])
+    bound = []
+    for target in targets:
+        route = target["source_route"]
+        if route in negative_by_route:
+            if route in visible:
+                raise ValueError(f"conflicting positive and negative source proof: {route}")
+            field, proof = negative_by_route.pop(route)
+            _validate_ground_reference(example, target, field, proof)
+            bound.append({
+                **target,
+                "reference_source_point": browser_policies.source_point_from_reference(
+                    capture, initial, proof["point"]
+                ),
+                "ground_negative_reference": {"field": field, "proof": proof},
+            })
+        elif route in visible:
+            bound.append({
+                **target,
+                "reference_source_point": browser_policies.source_point_from_reference(
+                    capture, initial, visible[route]
+                ),
+            })
+        else:
+            # A missing proof is not permission to treat a pinned hidden
+            # target as an ordinary positive center probe (or to drop it).
+            if example == _GROUND_EXAMPLE and route in {
+                str(route) for _, route in _GROUND_NEGATIVE_TARGETS.values()
+            }:
+                raise ValueError(f"missing independent ground source proof: {route}")
+            bound.append(target)
+    if negative_by_route:
+        raise ValueError("pinned ground targets were dropped from delivery selection")
+    return bound
 
 
 def _reuse_product_origin(generation, current, source_revision):
