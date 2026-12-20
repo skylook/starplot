@@ -13,6 +13,7 @@ import os
 import re
 import secrets
 import shutil
+import stat
 import tempfile
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -172,24 +173,121 @@ def _atomic_write(path: Path, data: bytes) -> None:
         temporary.unlink(missing_ok=True)
 
 
+def _validate_existing_bundle(bundle: Path) -> None:
+    """Only retire an existing, recognizable generated bundle, not user data."""
+    if bundle.is_symlink() or not bundle.is_dir():
+        raise ValueError(f"refusing to replace non-bundle path: {bundle}")
+    from starplot.interactive.scene_validation import DEFAULT_LOADER_LIMITS
+
+    files = {}
+    for path in bundle.rglob("*"):
+        name = path.relative_to(bundle).as_posix()
+        info = path.lstat()
+        if stat.S_ISDIR(info.st_mode) and name in {"assets", "assets/fonts"}:
+            continue
+        if not stat.S_ISREG(info.st_mode):
+            raise ValueError(f"refusing to replace non-bundle entry: {path}")
+        files[name] = info.st_size
+    limit = DEFAULT_LOADER_LIMITS.max_manifest_bytes
+    if not 0 < files.get("manifest.json", 0) <= limit or "palettes.json" not in files:
+        raise ValueError(f"refusing to replace unrecognized bundle: {bundle}")
+    with (bundle / "manifest.json").open("rb") as source:
+        manifest = parse_scene_manifest(source.read(limit + 1))
+
+    known = {"manifest.json", "palettes.json"}
+    known.update(f"assets/{name}" for name in (
+        _CUSTOM_PLOTLY_FILENAME, "apache-arrow-21.1.0.min.js", *_RUNTIME_SCRIPTS,
+    ))
+    known.update(f"assets/fonts/{path.name}" for path in _FONT_ASSETS.glob("*.ttf"))
+    known.update(f"assets/fonts/{name}" for name in (
+        "LICENSE.txt", "GFSDidot-Regular.ttf", "GFSDidot-OFL.txt",
+        "DejaVuSerif.ttf", "LICENSE_DEJAVU",
+    ))
+    missing = []
+    for layer in manifest.layers:
+        name = layer.data_source.uri
+        if name != f"layer-{layer.content_hash.removeprefix('sha256:')}.arrow":
+            raise ValueError(f"refusing to replace unrecognized layer path in {bundle}")
+        if name in files:
+            if files[name] != layer.byte_length:
+                raise ValueError(f"refusing to replace inconsistent bundle: {bundle}")
+            known.add(name)
+        else:
+            missing.append(layer)
+    if missing:
+        packs = [name for name in files if re.fullmatch(r"layers-[0-9a-f]{64}\.bin", name)]
+        size = sum(layer.byte_length for layer in missing)
+        if (len(packs) != 1 or len(missing) < _SMALL_PACK_MIN_LAYERS
+                or any(not 0 < layer.byte_length <= _SMALL_LAYER_BYTES for layer in missing)
+                or not 0 < size <= _SMALL_PACK_BYTES or files[packs[0]] != size):
+            raise ValueError(f"refusing to replace incomplete bundle: {bundle}")
+        pack = packs[0]
+        # Packs are strictly bounded; avoid re-reading large catalog files.
+        if hashlib.sha256((bundle / pack).read_bytes()).hexdigest() != pack[7:-4]:
+            raise ValueError(f"refusing to replace inconsistent pack in {bundle}")
+        known.add(pack)
+    if files.keys() - known:
+        raise ValueError(f"refusing to replace bundle with unrelated contents: {bundle}")
+
+
+def _publish_external(output: Path, bundle: Path, temporary: Path, html: bytes) -> None:
+    """Publish both paths with serialized writers and rollback on I/O failure.
+
+    Readers can observe a brief transition between two filesystem renames; this
+    is not a two-path atomic commit. A crash can leave a lock/rollback directory
+    for manual recovery. Never claim or delete a prior publisher's lock/backup.
+    """
+    lock = bundle.with_name(f".{bundle.name}.publish.lock")
+    lock.mkdir()  # exclusive; a competing writer fails without touching either path
+    try:
+        if bundle.exists() or bundle.is_symlink():
+            _validate_existing_bundle(bundle)
+        rollback = Path(tempfile.mkdtemp(prefix=f".{bundle.name}.rollback.", dir=bundle.parent))
+        backup = rollback / "bundle"
+        staged_page = rollback / "page.html"
+        retain = False
+        try:
+            _atomic_write(staged_page, html)
+            try:
+                if bundle.exists():
+                    os.replace(bundle, backup)
+                os.replace(temporary, bundle)
+                os.replace(staged_page, output)
+            except BaseException:
+                try:
+                    # If interrupted immediately after a rename, inspect its
+                    # actual outcome rather than a flag that may be stale.
+                    # Once the staged page is gone, publishing is complete.
+                    if staged_page.exists():
+                        if not temporary.exists():
+                            os.replace(bundle, temporary)
+                        if backup.exists():
+                            os.replace(backup, bundle)
+                except BaseException as error:
+                    retain = True
+                    raise OSError(f"export rollback failed; recovery files retained in {rollback}") from error
+                raise
+        finally:
+            if not retain:
+                shutil.rmtree(rollback)
+    finally:
+        lock.rmdir()
+
+
 def _safe_output_path(filename: str | Path) -> Path:
     path = Path(filename)
     if path.name in {"", ".", ".."} or path.suffix.lower() != ".html":
         raise ValueError("filename must name an .html file")
     if any(ord(ch) < 0x20 or ord(ch) == 0x7F or ch in '#?%\\<>"|' for ch in path.name):
         raise ValueError("filename contains unsafe characters")
-    if path.is_absolute():
-        # Absolute paths are accepted so existing callers that pass
-        # ``export_html("/tmp/chart.html")`` continue to work.  The path is
-        # still validated for extension and unsafe characters above.
-        return path.resolve()
-    # Relative paths must stay inside the current working directory to avoid
-    # directory traversal via ".." or symlink escape.  Resolve the working
-    # directory too, so a symlinked cwd is compared against its real target.
-    base = Path.cwd().resolve()
-    resolved = (base / path).resolve()
-    if not resolved.is_relative_to(base):
+    resolved = path.resolve()
+    # Absolute paths remain supported. Relative paths must stay inside cwd.
+    if not path.is_absolute() and not resolved.is_relative_to(Path.cwd().resolve()):
         raise ValueError("filename must be inside the current working directory")
+    if resolved.suffix.lower() != ".html":
+        raise ValueError("resolved filename must name an .html file")
+    if any(ord(ch) < 0x20 or ord(ch) == 0x7F or ch in '#?%\\<>"|' for ch in resolved.name):
+        raise ValueError("resolved filename contains unsafe characters")
     return resolved
 
 
@@ -829,20 +927,7 @@ def export_scene_html(
                 scene=scene,
                 small_layer_pack=pack_name,
             )
-            backup = bundle.with_name(f".{bundle.name}.previous")
-            if backup.exists():
-                shutil.rmtree(backup)
-            if bundle.exists():
-                os.replace(bundle, backup)
-            try:
-                os.replace(temporary, bundle)
-            except OSError:
-                if backup.exists():
-                    os.replace(backup, bundle)
-                raise
-            finally:
-                if backup.exists():
-                    shutil.rmtree(backup)
+            _publish_external(output, bundle, temporary, html.encode("utf-8"))
         finally:
             if temporary.exists():
                 shutil.rmtree(temporary)
@@ -858,7 +943,7 @@ def export_scene_html(
             bundle=None,
             scene=scene,
         )
-    _atomic_write(output, html.encode("utf-8"))
+        _atomic_write(output, html.encode("utf-8"))
     return ExportResult(
         output, bundle, manifest.content_hash, manifest_bytes, layer_bytes
     )

@@ -115,6 +115,17 @@ individual files, so leave the option off for consumers that read the manifest
 and publish its layer files separately. Inline, remote, and API delivery
 retain their existing formats.
 
+An external re-export replaces a recognized generated bundle, not an
+unrelated directory or a bundle containing extra user files. Writers targeting
+the same bundle cannot publish concurrently. If publication fails, Starplot
+restores the preceding bundle when possible; if restoration fails, the error
+identifies the retained recovery directory. HTML and bundle are two separate
+filesystem paths, so do not update an actively served chart expecting an atomic
+switch for readers. Following a crash, inspect any `.scene.rollback.*` directory
+and restore the previous bundle if needed before removing the corresponding
+`.scene.publish.lock` directory. Only remove the lock after confirming no writer
+is active.
+
 Passing a `*.scene` bundle opens its matching sibling HTML page and serves **only that page and files inside that bundle**; other files in the parent directory and directory listings return 404. Restricted bundle serving currently requires POSIX no-follow directory opens; on platforms without them, it raises `NotImplementedError`. Passing a directory explicitly serves the whole directory, so use a dedicated directory before binding to a network interface. Path traversal and symlink escapes are rejected in restricted bundle mode. The server emits `application/vnd.apache.arrow.stream` for layers and sets cache headers appropriately: `manifest.json` is never cached, while content-hashed `layer-*.arrow` payloads are immutable. Pass `--no-open` to skip opening a browser, or `--host`/`--port` to change the bind.
 
 ## `to_plotly()` vs `export_html()`

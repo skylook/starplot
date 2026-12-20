@@ -7,7 +7,10 @@ import hashlib
 import json
 import re
 import subprocess
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
+from pathlib import Path
+from threading import Event, current_thread
 
 import numpy as np
 import pytest
@@ -166,6 +169,169 @@ def test_external_default_writes_hashed_arrow_bundle(tmp_path):
     assert manifest["layers"][0]["data_source"]["uri"].endswith(".arrow")
     assert len(manifest["layers"][0]["data_source"]["uri"].split("-")[1].split(".")[0]) == 64
     assert (result.bundle_path / "palettes.json").is_file()
+
+
+def _bundle_files(bundle):
+    return {
+        path.relative_to(bundle): path.read_bytes()
+        for path in bundle.rglob("*")
+        if path.is_file()
+    }
+
+
+@pytest.mark.parametrize("library_mode", list(LibraryMode))
+def test_external_reexport_replaces_generated_bundle(tmp_path, library_mode):
+    old = export_scene_html(_scene(), "chart.html", library_mode=library_mode)
+    old_files = _bundle_files(old.bundle_path)
+    new = export_scene_html(_scene("updated-stars"), "chart.html")
+    assert new.bundle_path == old.bundle_path
+    assert new.scene_hash != old.scene_hash
+    assert old_files[Path("manifest.json")] != new.manifest_bytes
+    assert (new.bundle_path / "manifest.json").read_bytes() == new.manifest_bytes
+    assert json.loads(new.manifest_bytes)["layers"][0]["id"] == "updated-stars"
+    assert new.html_path == tmp_path / "chart.html"
+
+
+def test_external_reexport_preserves_unrelated_previous_directory(tmp_path):
+    export_scene_html(_scene(), "chart.html")
+    unrelated = tmp_path / ".chart.scene.previous"
+    unrelated.mkdir()
+    marker = unrelated / "personal-data.txt"
+    marker.write_bytes(b"not owned by starplot")
+    export_scene_html(_scene("updated-stars"), "chart.html")
+    assert marker.read_bytes() == b"not owned by starplot"
+
+
+@pytest.mark.parametrize("generated", [False, True])
+def test_external_export_rejects_bundle_with_unrelated_contents(tmp_path, generated):
+    bundle = tmp_path / "chart.scene"
+    if generated:
+        export_scene_html(_scene(), "chart.html")
+    else:
+        bundle.mkdir()
+    (bundle / "personal-data.txt").write_bytes(b"not owned by starplot")
+    before = _bundle_files(bundle)
+    page = tmp_path / "chart.html"
+    old_html = page.read_bytes() if page.exists() else None
+    with pytest.raises((ValueError, OSError)):
+        export_scene_html(_scene("updated-stars"), "chart.html")
+    assert _bundle_files(bundle) == before
+    assert (page.read_bytes() if page.exists() else None) == old_html
+
+
+def test_external_export_rejects_symlink_bundle(tmp_path):
+    original = export_scene_html(_scene(), "original.html")
+    before = _bundle_files(original.bundle_path)
+    link = tmp_path / "chart.scene"
+    link.symlink_to(original.bundle_path, target_is_directory=True)
+    with pytest.raises((ValueError, OSError)):
+        export_scene_html(_scene("updated-stars"), "chart.html")
+    assert link.is_symlink()
+    assert _bundle_files(original.bundle_path) == before
+
+
+@pytest.mark.parametrize("pack_small_layers", [False, True])
+def test_external_failed_html_publication_preserves_previous_export(
+    monkeypatch, pack_small_layers,
+):
+    old_scene = _scene()
+    if pack_small_layers:
+        old_scene = replace(old_scene, layers=tuple(
+            replace(old_scene.layers[0], id=f"stars-{i}") for i in range(32)
+        ))
+    old = export_scene_html(old_scene, "chart.html", pack_small_layers=pack_small_layers)
+    if pack_small_layers:
+        assert list(old.bundle_path.glob("layers-*.bin"))
+    old_html = old.html_path.read_bytes()
+    before = _bundle_files(old.bundle_path)
+    real_replace = web_export.os.replace
+
+    def fail_page_publication(source, destination):
+        if Path(destination) == old.html_path:
+            raise OSError("injected HTML publication failure")
+        return real_replace(source, destination)
+
+    monkeypatch.setattr(web_export.os, "replace", fail_page_publication)
+    with pytest.raises(OSError, match="injected HTML publication failure"):
+        export_scene_html(_scene("updated-stars"), "chart.html")
+    assert old.html_path.read_bytes() == old_html
+    assert _bundle_files(old.bundle_path) == before
+
+
+def test_external_failed_bundle_install_and_rollback_preserve_recoverable_old_bytes(
+    tmp_path, monkeypatch,
+):
+    old = export_scene_html(_scene(), "chart.html")
+    old_html = old.html_path.read_bytes()
+    before = _bundle_files(old.bundle_path)
+    real_replace = web_export.os.replace
+    failures = []
+
+    def fail_bundle_renames(source, destination):
+        if Path(destination) == old.bundle_path:
+            failures.append(Path(source))
+            raise OSError("injected bundle rename failure")
+        return real_replace(source, destination)
+
+    monkeypatch.setattr(web_export.os, "replace", fail_bundle_renames)
+    with pytest.raises(OSError):
+        export_scene_html(_scene("updated-stars"), "chart.html")
+    assert failures, "did not exercise a bundle publication failure"
+    assert old.html_path.read_bytes() == old_html
+    assert any(
+        _bundle_files(manifest.parent) == before
+        for manifest in tmp_path.rglob("manifest.json")
+    ), "old bundle bytes irrecoverable after failed publication/rollback"
+
+
+def test_external_concurrent_publish_keeps_page_and_bundle_consistent(tmp_path, monkeypatch):
+    base = _scene()
+    packed = replace(base, layers=tuple(
+        replace(base.layers[0], id=f"stars-{i}") for i in range(32)
+    ))
+    page = tmp_path / "chart.html"
+    bundle = page.with_suffix(".scene")
+    real_replace = web_export.os.replace
+    publishing_first = Event()
+    release_first = Event()
+
+    def delayed_page_publication(source, destination):
+        if (Path(destination) == page and current_thread().name.startswith("first-export")):
+            publishing_first.set()
+            if not release_first.wait(15):
+                raise RuntimeError("test did not release first publisher")
+        return real_replace(source, destination)
+
+    monkeypatch.setattr(web_export.os, "replace", delayed_page_publication)
+    with (
+        ThreadPoolExecutor(max_workers=1, thread_name_prefix="first-export") as first_pool,
+        ThreadPoolExecutor(max_workers=1, thread_name_prefix="second-export") as second_pool,
+    ):
+        first = first_pool.submit(export_scene_html, packed, page, pack_small_layers=True)
+        try:
+            assert publishing_first.wait(10)
+            second = second_pool.submit(export_scene_html, base, page)
+            # Let a conflicting writer complete if not guarded; a locking exporter
+            # may instead block or explicitly reject the simultaneous invocation.
+            try:
+                second.result(timeout=2)
+            except (TimeoutError, OSError):
+                pass
+        finally:
+            release_first.set()
+        first.result(timeout=10)
+        try:
+            second.result(timeout=10)
+        except OSError:
+            pass
+
+    html = page.read_text()
+    pack = re.search(r'smallLayerPackV1:"([^"\n]+)"', html)
+    if pack:
+        assert (bundle / pack.group(1)).is_file(), "published page references a missing pack"
+        assert len(json.loads((bundle / "manifest.json").read_bytes())["layers"]) == 32
+    else:
+        assert len(json.loads((bundle / "manifest.json").read_bytes())["layers"]) == 1
 
 
 def test_external_pack_keeps_scene_contract_and_only_writes_one_copy():
@@ -632,6 +798,17 @@ def test_absolute_output_paths_are_accepted(tmp_path):
     result = export_scene_html(_scene(), abs_path)
     assert result.html_path == abs_path.resolve()
     assert abs_path.exists()
+
+
+@pytest.mark.parametrize("absolute", [False, True])
+def test_output_symlink_cannot_resolve_to_non_html_file(tmp_path, absolute):
+    target = tmp_path / "personal-data.txt"
+    target.write_bytes(b"not an HTML export")
+    alias = tmp_path / "chart.html"
+    alias.symlink_to(target)
+    with pytest.raises(ValueError, match="html"):
+        export_scene_html(_scene(), alias if absolute else alias.name)
+    assert target.read_bytes() == b"not an HTML export"
 
 
 def test_relative_path_traversal_is_rejected(tmp_path, monkeypatch):
