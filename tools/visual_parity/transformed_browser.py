@@ -49,6 +49,8 @@ STATES_ORDER: tuple[str, ...] = (
     "resize_pan",
     "final_reset",
 )
+SCREENSHOT_DEVICE_EDGE = 8192
+SCREENSHOT_TILE_DEVICE_EDGE = 4096
 
 # Schemes that never leave the browser (inline fonts/data, blob URLs,
 # about:blank).  Every other scheme — including file: — must hit this run's
@@ -213,6 +215,71 @@ def build_png_receipt(
         "byte_length": len(data),
         "validated": True,
         "pixel_size": [width, height],
+    }
+
+
+def _capture_candidate(page, out_dir, cell_dir, canvas_css, dpr):
+    """Capture a fixed frame without Chromium's oversized screenshot tiling defect.
+
+    Retain the original whole screenshot for diagnosis. Only the capture clip
+    changes; the page, viewport, plot transforms and independent reference do
+    not. A stitched screenshot is visual evidence of the same page at its
+    original DPR, not proof that every large compositor/display surface works.
+    """
+    width, height = canvas_css
+    if any(type(v) is not int or v <= 0 for v in (width, height, dpr)):
+        raise ValueError("capture dimensions and DPR must be positive integers")
+    clip = {"x": 0, "y": 0, "width": width, "height": height}
+    candidate = cell_dir / "candidate.png"
+    if max(width, height) * dpr <= SCREENSHOT_DEVICE_EDGE:
+        page.screenshot(path=candidate, clip=clip, omit_background=True,
+                        timeout=_PAGE_BUDGET_MS)
+        return {"mode": "whole"}
+
+    def observe():
+        state = page.evaluate(_OBSERVE_STATE_JS)
+        return {k: v for k, v in state.items() if k != "now"}
+
+    before = observe()
+    if page.evaluate("() => window.devicePixelRatio") != dpr:
+        raise ValueError("candidate capture DPR mismatch")
+    whole = cell_dir / "candidate-whole-diagnostic.png"
+    page.screenshot(path=whole, clip=clip, omit_background=True,
+                    timeout=_PAGE_BUDGET_MS)
+    whole_receipt = build_png_receipt(out_dir, whole, canvas_css, dpr)
+    tile_edge = SCREENSHOT_TILE_DEVICE_EDGE // dpr
+    if tile_edge <= 0:
+        raise ValueError("candidate capture DPR exceeds tile bound")
+    tiles = []
+    stitched = Image.new("RGBA", (width * dpr, height * dpr))
+    for y in range(0, height, tile_edge):
+        for x in range(0, width, tile_edge):
+            tw, th = min(tile_edge, width - x), min(tile_edge, height - y)
+            rectangle = {"x": x, "y": y, "width": tw, "height": th}
+            tile_path = cell_dir / f"candidate-tile-{x}-{y}.png"
+            page.screenshot(path=tile_path, clip=rectangle, omit_background=True,
+                            timeout=_PAGE_BUDGET_MS)
+            receipt = build_png_receipt(out_dir, tile_path, (tw, th), dpr)
+            with Image.open(tile_path) as tile:
+                stitched.paste(tile.convert("RGBA"), (x * dpr, y * dpr))
+            tiles.append({"css_clip": rectangle, "png": receipt})
+            if observe() != before:
+                raise ValueError("candidate observation changed during tiled capture")
+    if sum(t["css_clip"]["width"] * t["css_clip"]["height"] for t in tiles) != width * height:
+        raise ValueError("candidate tile coverage mismatch")
+    after = observe()
+    if after != before or page.evaluate("() => window.devicePixelRatio") != dpr:
+        raise ValueError("candidate observation or DPR changed during tiled capture")
+    stitched.save(candidate)
+    return {
+        "mode": "tiled",
+        "device_pixel_ratio": dpr,
+        "device_tile_edge": SCREENSHOT_TILE_DEVICE_EDGE,
+        "whole_diagnostic": whole_receipt,
+        "tiles": tiles,
+        "observation_before": before,
+        "observation_after": after,
+        "stitched": build_png_receipt(out_dir, candidate, canvas_css, dpr),
     }
 
 
@@ -1484,10 +1551,8 @@ def run_matrix(
                                 "width": canvas_css[0],
                                 "height": canvas_css[1],
                             }
-                            cand_page.screenshot(
-                                path=str(cand_png),
-                                clip=clip_rect,
-                                omit_background=True,
+                            candidate_capture = _capture_candidate(
+                                cand_page, out_dir, cell_dir, canvas_css, dpr
                             )
                             ref_page.screenshot(
                                 path=str(ref_png),
@@ -1702,6 +1767,11 @@ def run_matrix(
                                     out_dir, diff_png, canvas_css, dpr
                                 ),
                             }
+                            if (
+                                candidate_capture["mode"] == "tiled"
+                                and candidate_capture["stitched"] != artifacts["candidate"]
+                            ):
+                                raise ValueError("stitched candidate artifact changed after capture")
 
                             if crop_box_provider is not None:
                                 state_ctx = {
@@ -1866,6 +1936,7 @@ def run_matrix(
                                 "operation": operation,
                                 "frame": frame,
                                 "artifacts": artifacts,
+                                "candidate_capture": candidate_capture,
                                 "crops": crops,
                                 "identity": identities,
                                 **ground_occlusions,

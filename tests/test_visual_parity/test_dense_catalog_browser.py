@@ -8,6 +8,7 @@ import pytest
 from PIL import Image
 
 from tools.visual_parity import dense_catalog_browser as driver
+from tools.visual_parity import transformed_browser as tb
 
 
 class _CapturePage:
@@ -37,10 +38,10 @@ class _CapturePage:
 
 
 def test_tiled_candidate_capture_exact_coverage_and_dpr(tmp_path, monkeypatch):
-    monkeypatch.setattr(driver, "SCREENSHOT_DEVICE_EDGE", 8)
-    monkeypatch.setattr(driver, "SCREENSHOT_TILE_DEVICE_EDGE", 4)
+    monkeypatch.setattr(tb, "SCREENSHOT_DEVICE_EDGE", 8)
+    monkeypatch.setattr(tb, "SCREENSHOT_TILE_DEVICE_EDGE", 4)
     page = _CapturePage(2)
-    receipt = driver._capture_candidate(page, tmp_path, tmp_path, (5, 3), 2)
+    receipt = tb._capture_candidate(page, tmp_path, tmp_path, (5, 3), 2)
     assert receipt["mode"] == "tiled"
     assert receipt["whole_diagnostic"]["pixel_size"] == [10, 6]
     assert receipt["stitched"]["pixel_size"] == [10, 6]
@@ -62,10 +63,10 @@ def test_tiled_candidate_capture_exact_coverage_and_dpr(tmp_path, monkeypatch):
     ({"moves": True}, "observation changed"),
 ])
 def test_tiled_candidate_capture_rejects_invalid_tiles(tmp_path, monkeypatch, kwargs, match):
-    monkeypatch.setattr(driver, "SCREENSHOT_DEVICE_EDGE", 8)
-    monkeypatch.setattr(driver, "SCREENSHOT_TILE_DEVICE_EDGE", 4)
+    monkeypatch.setattr(tb, "SCREENSHOT_DEVICE_EDGE", 8)
+    monkeypatch.setattr(tb, "SCREENSHOT_TILE_DEVICE_EDGE", 4)
     with pytest.raises(ValueError, match=match):
-        driver._capture_candidate(_CapturePage(2, **kwargs), tmp_path, tmp_path, (5, 3), 2)
+        tb._capture_candidate(_CapturePage(2, **kwargs), tmp_path, tmp_path, (5, 3), 2)
     assert not (tmp_path / "candidate.png").exists()
 
 

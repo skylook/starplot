@@ -43,6 +43,58 @@ def _png_bytes(width: int, height: int, color=(240, 240, 240, 255)) -> bytes:
     return buf.getvalue()
 
 
+def test_candidate_capture_tiles_oversized_height_and_preserves_reference(tmp_path, monkeypatch):
+    monkeypatch.setattr(tb, "SCREENSHOT_DEVICE_EDGE", 8)
+    monkeypatch.setattr(tb, "SCREENSHOT_TILE_DEVICE_EDGE", 4)
+    reference = tmp_path / "reference.png"
+    reference.write_bytes(_png_bytes(6, 10))
+    source_bytes = reference.read_bytes()
+    clips = []
+
+    def screenshot(*, path, clip, omit_background, timeout):
+        assert omit_background and timeout > 0
+        clips.append(clip)
+        Path(path).write_bytes(_png_bytes(
+            clip["width"] * 2, clip["height"] * 2,
+            (clip["x"], clip["y"], 0, 255),
+        ))
+
+    def evaluate(expression):
+        if expression == "() => window.devicePixelRatio":
+            return 2
+        return {"viewport_css": [20, 20], "scroll_css": [0, 0], "now": len(clips)}
+
+    page = SimpleNamespace(screenshot=screenshot, evaluate=evaluate)
+    receipt = tb._capture_candidate(page, tmp_path, tmp_path, (3, 5), 2)
+    assert receipt["mode"] == "tiled"
+    assert receipt["stitched"] == tb.build_png_receipt(tmp_path, tmp_path / "candidate.png", (3, 5), 2)
+    assert len(clips) == 7
+    assert clips[0] == {"x": 0, "y": 0, "width": 3, "height": 5}
+    assert all(max(clip["width"], clip["height"]) * 2 <= 4 for clip in clips[1:])
+    assert reference.read_bytes() == source_bytes
+    with Image.open(tmp_path / "candidate.png") as image:
+        for y in range(10):
+            for x in range(6):
+                assert image.getpixel((x, y)) == (x // 4 * 2, y // 4 * 2, 0, 255)
+
+
+def test_candidate_capture_small_frame_keeps_whole_screenshot(tmp_path, monkeypatch):
+    monkeypatch.setattr(tb, "SCREENSHOT_DEVICE_EDGE", 8)
+    clips = []
+
+    def screenshot(*, path, clip, omit_background, timeout):
+        clips.append(clip)
+        Path(path).write_bytes(_png_bytes(clip["width"] * 2, clip["height"] * 2))
+
+    receipt = tb._capture_candidate(
+        SimpleNamespace(screenshot=screenshot), tmp_path, tmp_path, (4, 3), 2
+    )
+    assert receipt == {"mode": "whole"}
+    assert clips == [{"x": 0, "y": 0, "width": 4, "height": 3}]
+    assert tb.build_png_receipt(tmp_path, tmp_path / "candidate.png", (4, 3), 2)["pixel_size"] == [8, 6]
+    assert not (tmp_path / "candidate-whole-diagnostic.png").exists()
+
+
 H3_FIXTURE_BODY = '''"""Catalog-free public-API H3 fixture: multi-output, overlap, clip-edge, text, boundary metadata."""
 from __future__ import annotations
 from pathlib import Path
