@@ -319,6 +319,66 @@ def test_native_text_preserves_line_breaks_and_block_anchor(browser, tmp_path, a
         page.close()
 
 
+def test_native_single_line_text_uses_source_glyph_advances(browser, tmp_path):
+    from starplot.interactive.native_walker import compile_composition
+    from starplot.svg.elements import SVG, Rectangle, Text
+    from starplot.svg.fonts import find_font
+    from starplot.svg.layout import Composition, RegionPlacement
+
+    width, height = 1000, 760
+    labels = [(anchor, name) for anchor in ("start", "middle", "end")
+              for name in ("PAVO", "SAGITTARIUS", " office  AV ")]
+    texts = [Text(x=500, y=70 + i * 75, text=name, attrs={
+        "font-family": "Inter", "font-size": 61.8, "font-weight": 700,
+        "font-style": "normal", "text-anchor": anchor, "fill": "black",
+    }) for i, (anchor, name) in enumerate(labels)]
+    svg = SVG(width=width, height=height, children=[
+        Rectangle(x=0, y=0, width=width, height=height, attrs={"fill": "white"}),
+        *texts,
+    ])
+    scene = compile_composition(Composition(svg, {"axes": RegionPlacement(0, 0, width, height)}))
+    html = tmp_path / "single-line.html"
+    reference = tmp_path / "single-line.svg"
+    reference.write_text(svg.render(text_as_path=True))
+    export_scene_html(scene, html, data_mode="inline", library_mode="inline")
+    native_font = find_font(family="Inter", weight=700, italic=False)
+    cmap = native_font.getBestCmap()
+    hmtx = native_font["hmtx"].metrics
+    unit = 61 / native_font["head"].unitsPerEm
+    page = browser.new_page(viewport={"width": width, "height": height})
+
+    def glyph_boxes():
+        im = np.asarray(Image.open(io.BytesIO(page.screenshot())).convert("RGB"))
+        boxes = []
+        for i in range(len(texts)):
+            points = np.where(im[i * 75:(i + 1) * 75].max(axis=2) < 128)
+            assert len(points[1]) > 0
+            boxes.append((points[1].min(), points[1].max(), points[0].min(), points[0].max()))
+        return np.asarray(boxes)
+
+    try:
+        _open_rendered(page, reference)
+        expected_boxes = glyph_boxes()
+        _open_rendered(page, html)
+        rendered = page.locator(".starplot-native-leaf text").evaluate_all("""nodes => nodes.map(node => ({
+            text: node.textContent, width: node.getComputedTextLength(),
+            count: node.getNumberOfChars(),
+            starts: Array.from({length: node.getNumberOfChars()}, (_, i) => node.getStartPositionOfChar(i).x),
+        }))""")
+        assert len(rendered) == len(labels)
+        for (anchor, name), actual in zip(labels, rendered, strict=True):
+            advances = np.asarray([hmtx[cmap[ord(c)]][0] * unit for c in name])
+            native_width = float(advances.sum())
+            x = {"start": 0, "middle": -native_width / 2, "end": -native_width}[anchor]
+            assert actual["text"] == name
+            assert actual["count"] == len(name)
+            assert actual["width"] == pytest.approx(native_width, abs=0.3), (anchor, name)
+            assert actual["starts"] == pytest.approx(x + np.r_[0, advances.cumsum()[:-1]], abs=0.3), (anchor, name)
+        np.testing.assert_allclose(glyph_boxes(), expected_boxes, atol=2, rtol=0)
+    finally:
+        page.close()
+
+
 @pytest.mark.parametrize("rows", [1, 1001], ids=["sparse", "dense"])
 @pytest.mark.parametrize("opacity", [1, 0.5], ids=["opaque", "translucent"])
 def test_later_ground_gradient_only_blocks_occluded_marker(browser, tmp_path, rows, opacity):

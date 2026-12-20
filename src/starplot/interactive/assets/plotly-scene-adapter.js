@@ -5104,17 +5104,21 @@
         : unified ? state.unified : leaf.plane === "data" ? scatterlayer : paper;
       parent.appendChild(el);
       for (const { el: child, glyph } of glyphEls) {
-        if (glyph.tag !== "text" || !glyph.text.includes("\n")) continue;
-        // Native outlined text resets each line to the same origin and
-        // advances by 1.13 times its integral font size. Newlines in a bare
-        // SVG text node collapse into spaces instead.
+        if (glyph.tag !== "text") continue;
+        // Text.render_as_path advances by each glyph's hmtx width with an
+        // integral font size, not browser kerning or ligature shaping.
+        // Preserve leading, trailing and repeated spaces too.
         const fontSize = Math.trunc(parseFloat(document.defaultView.getComputedStyle(child).fontSize));
-        const anchor = child.getAttribute("text-anchor");
         child.setAttribute("font-size", String(fontSize));
-        child.setAttribute("text-anchor", "start");
         child.style.whiteSpace = "pre";
         child.style.fontKerning = "none";
         child.style.fontVariantLigatures = "none";
+        if (!glyph.text.includes("\n")) continue;
+        // Native outlined text resets each line to the same origin and
+        // advances by 1.13 times its integral font size. Newlines in a bare
+        // SVG text node collapse into spaces instead.
+        const anchor = child.getAttribute("text-anchor");
+        child.setAttribute("text-anchor", "start");
         const lines = glyph.text.split("\n").map((line, i) => {
           const span = _nativeEl(document, "tspan", { x: 0, y: i * fontSize * 1.13 });
           span.textContent = line;
