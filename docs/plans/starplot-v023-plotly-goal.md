@@ -26,6 +26,8 @@
 
 ## 当前台账
 
+- bd994bb 普通源参考复用入口 `--reuse-native-from=<prior-case-dir>` 仅接受 clean product 且 Git 差异限于 interactive 包；认证原始文件和 reader fingerprints，native 目录只读复用，候选重新导出并在 browser 后复查原证据。两项实际子进程 fixture tests 通过。当前已启动 v4 ISS (session 79885) 与 constellation (23944)，根 `.artifacts/v023/batch-v4-58ed7c6/`，native symlink 和新 candidate 已实际生成，两条运行中，不能重启；分别 celestial 与 family policy。银河旧 reference matrix 56219 已 10/16（DPR2 pan 捕获），仍活跃。全套 Node 296/296、全范围 Ruff、diff check 通过；最终 Python 全量 session 59722 启动 clean bd994bb，JUnit `.artifacts/v023/regression-bd994bb.xml`（禁 hash checks）。新 wheel/sdist `.artifacts/v023/package-58ed7c6/` 构建成功，135 个包内文件逐字节匹配且实际 loader/adapter/manifest 与源码一致；wheel 3,321,334 B SHA256 80ae03c3aaa22290366b7daa82da7cb7b3abee0de2fc0f0377d8a2b3a6864cf7，sdist 3,266,965 B SHA256 a43880458f460563356338bda5416d4008f2dadac8cb0310de1aa12c78482ce6；clean venv 61 packages 已安装，五类实际 installed smoke session 2980 仍活跃。正式性能基准留待视觉及回归进程结束；不与当前负载并发。
+
 - 固定尺寸标记缺陷：旧 ISS plus、constellation 星标和 Horizon M20 square 在真实 resize/缩放后发生尺寸收缩（M20 DPR2 原生 27.5×27.5 CSS px、旧候选 23×18.5），不能记为 B PASS。1c6782d 增加共享源锚点及 v4 绘制面、loader 1.7；两种 DPR 实际 Chromium 对 fixed plus/compound satellite 与普通数据多边形的尺寸和点击通过，181 捕获/编译、83 wire/attachment 检查通过。独立代码审查发现的旧图片 floor 兼容差异已在 58ed7c6 修复；48 Python 图片/manifest 测试、额外两项 v4 roundtrip、5 个 Node validation 测试通过。当前 product src tree 1dea14a367fcff18f1695b3564e02b11f9e01c42，examples tree 不变。Horizon 旧文字和地面遮挡独立复核通过（416 正向事件、16 状态双负向证据），但 M20 尺寸仍须以 v4 当前候选复验。
 - 2daf1e7 增加银河原生 reference-only reuse，绑定完整源数据/状态/浏览器版本/PNG 哈希/目标行、坐标和元数据，重新执行候选浏览器截图、差异和真实事件；本地主审复跑 11/11 测试通过，已有全部 8 个 DPR1 reference cells 经实现者核验可复用。原 0cd3321 的完整银河矩阵 session 56219 / PID 18692 仍在运行，最新实际收据 9 个 cells、0 errors（DPR1 已全，DPR2 initial 已完成）。新候选矩阵待原生参考采集结束，不重复生成 208 万源行。
 
