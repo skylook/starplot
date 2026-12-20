@@ -26,6 +26,9 @@
 
 ## 当前台账
 
+- 固定尺寸标记缺陷：旧 ISS plus、constellation 星标和 Horizon M20 square 在真实 resize/缩放后发生尺寸收缩（M20 DPR2 原生 27.5×27.5 CSS px、旧候选 23×18.5），不能记为 B PASS。1c6782d 增加共享源锚点及 v4 绘制面、loader 1.7；两种 DPR 实际 Chromium 对 fixed plus/compound satellite 与普通数据多边形的尺寸和点击通过，181 捕获/编译、83 wire/attachment 检查通过。独立代码审查发现的旧图片 floor 兼容差异已在 58ed7c6 修复；48 Python 图片/manifest 测试、额外两项 v4 roundtrip、5 个 Node validation 测试通过。当前 product src tree 1dea14a367fcff18f1695b3564e02b11f9e01c42，examples tree 不变。Horizon 旧文字和地面遮挡独立复核通过（416 正向事件、16 状态双负向证据），但 M20 尺寸仍须以 v4 当前候选复验。
+- 2daf1e7 增加银河原生 reference-only reuse，绑定完整源数据/状态/浏览器版本/PNG 哈希/目标行、坐标和元数据，重新执行候选浏览器截图、差异和真实事件；本地主审复跑 11/11 测试通过，已有全部 8 个 DPR1 reference cells 经实现者核验可复用。原 0cd3321 的完整银河矩阵 session 56219 / PID 18692 仍在运行，最新实际收据 9 个 cells、0 errors（DPR1 已全，DPR2 initial 已完成）。新候选矩阵待原生参考采集结束，不重复生成 208 万源行。
+
 - 起点已核对，0.21 保存在 3ed4980，官方 0.23.1 在 b7c0adf。旧分支 9 个文件已提交，用户交接文件未纳入。旧证据不计入新版本验收。
 - 基础移植检查点：25 个官方示例均有交互副本，保留原件与 runner。单独保留两个旧例及可选 ISS 轨迹身份回归。新增图片分层、Shift 框选、Alt 套索、map factory 和完整星表 HIP 分量身份；标准 Figure 限制见 interactive.md。
 - 局部检查：图片与手势测试 14 通过；双星跨目录及单分量过滤回归通过；旧例、示例结构与 map factory 33 通过、1 个显式开关跳过。Node 283 通过。待做：真实示例浏览器选择与视觉、性能、安装与最终主审。
