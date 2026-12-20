@@ -89,6 +89,32 @@ test("native v4 rejects invalid floors, anchors, node kinds, clip and data plane
   await assert.rejects(runtime.validateManifest(fixture.manifest, fixture.manifestJson), /canonical|hash/);
 });
 
+test("image loader floor follows native display version", async () => {
+  const runtime = await loadRuntime(["starplot-scene-loader.js"]);
+  for (const version of [1, 4]) {
+    for (const floor of ["1.6", "1.7"]) {
+      const fixture = await fixedFixture(m => {
+        m.minimum_loader_version = floor;
+        const display = m.extensions.native_display;
+        display.version = version;
+        if (version === 1) delete display.paint_surface;
+        const node = display.nodes[2];
+        node.kind = "image";
+        node.geometry = {x: 1, y: 2, width: 4, height: 5};
+        Object.assign(m.layers[0], {
+          kind: "image", required: true, interactive: false, interaction: "none",
+          hover_fields: [], row_count: 100, coordinate_encoding: {},
+        });
+      });
+      if (floor === (version === 4 ? "1.7" : "1.6")) {
+        await runtime.validateManifest(fixture.manifest, fixture.manifestJson);
+      } else {
+        await assert.rejects(runtime.validateManifest(fixture.manifest, fixture.manifestJson), /image overlays require/);
+      }
+    }
+  }
+});
+
 test("a genuine legacy loader rejects v4 before Arrow, even with a forged lower floor", async () => {
   const old = await readFile(new URL("./fixtures/starplot-scene-loader-1.4.js", import.meta.url), "utf8");
   const window = { crypto: webcrypto, TextEncoder, TextDecoder,

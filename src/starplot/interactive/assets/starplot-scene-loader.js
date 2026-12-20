@@ -576,7 +576,8 @@
     }
     const hasNative = Object.prototype.hasOwnProperty.call(manifest.extensions, "native_display");
     const images = manifest.layers.filter(layer => layer.kind === "image");
-    if (images.length && (!hasNative || minimum[0] !== 1 || minimum[1] < 6)) {
+    const imageFloor = manifest.extensions.native_display?.version === 4 ? 7 : 6;
+    if (images.length && (!hasNative || minimum[0] !== 1 || minimum[1] !== imageFloor)) {
       throw new Error("image overlays require native display and minimum loader version 1.6");
     }
     if (images.length > 4 || images.some(layer => layer.interactive || !layer.required

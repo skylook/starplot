@@ -12,7 +12,7 @@ from starplot.interactive.canvas import RecordingCanvas
 from starplot.interactive.native_image import MAX_IMAGES
 from starplot.interactive.native_plotly import render_native_figure
 from starplot.interactive.native_walker import compile_composition
-from starplot.interactive.scene_manifest import SceneManifestModel
+from starplot.interactive.scene_manifest import SceneManifestModel, _declared_scene_hash
 from starplot.interactive.web_export import export_scene_html
 from starplot.svg import elements as e
 from starplot.svg.layout import Composition, RegionPlacement
@@ -49,7 +49,17 @@ def test_canvas_image_roundtrip(mode, tmp_path):
     assert uri.encode() not in result.manifest_bytes
     manifest = json.loads(result.manifest_bytes)
     assert manifest["minimum_loader_version"] == "1.6"
-    manifest["minimum_loader_version"] = "1.5"
+    for incompatible in ("1.5", "1.7"):
+        manifest["minimum_loader_version"] = incompatible
+        with pytest.raises(ValueError, match="image"):
+            SceneManifestModel.model_validate(manifest)
+    manifest["extensions"]["native_display"].update(version=4, paint_surface="classic")
+    manifest["minimum_loader_version"] = "1.7"
+    manifest["content_hash"] = _declared_scene_hash(
+        manifest, [layer["content_hash"] for layer in manifest["layers"]]
+    )
+    SceneManifestModel.model_validate(manifest)
+    manifest["minimum_loader_version"] = "1.6"
     with pytest.raises(ValueError, match="image"):
         SceneManifestModel.model_validate(manifest)
 

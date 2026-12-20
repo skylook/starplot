@@ -340,7 +340,9 @@ class SceneManifestModel(_WireModel):
         if images:
             from starplot.interactive.native_image import MAX_IMAGES, MAX_PNG_BYTES
 
-            if _parse_version(self.minimum_loader_version, "minimum_loader_version") < (1, 6) or "native_display" not in self.extensions:
+            display = self.extensions.get("native_display")
+            required_floor = "1.7" if isinstance(display, Mapping) and display.get("version") == 4 else "1.6"
+            if "native_display" not in self.extensions or self.minimum_loader_version != required_floor:
                 raise ValueError("image overlays require native display and minimum loader version 1.6")
             if len(images) > MAX_IMAGES or any(
                 layer.interactive or not layer.required or not 57 <= layer.row_count <= MAX_PNG_BYTES
