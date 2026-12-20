@@ -106,7 +106,9 @@ class _BundleHandler(SimpleHTTPRequestHandler):
                     )
                     os.close(directory_fd)
                     directory_fd = child_fd
-                file_fd = os.open(parts[-1], flags, dir_fd=directory_fd)
+                # Opening a FIFO for reading can block before fstat can
+                # reject it. Regular files are unaffected by nonblocking mode.
+                file_fd = os.open(parts[-1], flags | os.O_NONBLOCK, dir_fd=directory_fd)
             finally:
                 os.close(directory_fd)
             try:

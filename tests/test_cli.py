@@ -1,4 +1,5 @@
 import http.server
+import os
 import threading
 import urllib.error
 import urllib.request
@@ -292,6 +293,43 @@ class TestServe:
             with pytest.raises(urllib.error.HTTPError) as error:
                 urllib.request.urlopen(f"http://{host}:{port}/chart.html")
             assert error.value.code == 404
+        finally:
+            server.shutdown()
+            server.server_close()
+            worker.join(timeout=5)
+
+    @pytest.mark.skipif(not hasattr(os, "mkfifo"), reason="requires POSIX FIFO")
+    def test_scene_bundle_refuses_fifo_without_blocking(self, tmp_path, monkeypatch):
+        scene_dir = tmp_path / "chart.scene"
+        scene_dir.mkdir()
+        page = tmp_path / "chart.html"
+        page.write_text("<html>chart</html>")
+        os.mkfifo(scene_dir / "pending.arrow")
+        actual_open = os.open
+        fifo_flags = []
+
+        def observe_open(path, flags, *args, **kwargs):
+            if path == "pending.arrow":
+                fifo_flags.append(flags)
+                # Keep the negative control from hanging the test process.
+                flags |= os.O_NONBLOCK
+            return actual_open(path, flags, *args, **kwargs)
+
+        server = cli.create_server(
+            tmp_path, port=0, allowed_page=page, allowed_bundle=scene_dir,
+        )
+        monkeypatch.setattr(cli.os, "open", observe_open)
+        worker = threading.Thread(target=server.serve_forever, daemon=True)
+        worker.start()
+        host, port = server.server_address[:2]
+        try:
+            with pytest.raises(urllib.error.HTTPError) as error:
+                urllib.request.urlopen(
+                    f"http://{host}:{port}/chart.scene/pending.arrow", timeout=2,
+                )
+            assert error.value.code == 404
+            assert len(fifo_flags) == 1
+            assert fifo_flags[0] & os.O_NONBLOCK
         finally:
             server.shutdown()
             server.server_close()
