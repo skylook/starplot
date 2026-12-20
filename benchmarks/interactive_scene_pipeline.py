@@ -3140,6 +3140,21 @@ def _run_native_worker(point_count: int, delivery: str = "external") -> dict:
     return result
 
 
+def _legacy_plotly_script(scene_html: str, fixture: str) -> str:
+    """Use the export's exact pinned Plotly library with the old load order."""
+    match = re.search(
+        r'<script src="[^"]*plotly[^"]*"[^>]* integrity="[^"]+"[^>]*></script>',
+        scene_html,
+    )
+    if match is None:
+        raise RuntimeError(f"{fixture} fixture is missing its pinned Plotly library")
+    # The directory exporter defers its classic scripts and starts rendering
+    # after DOMContentLoaded. A Figure's inline Plotly.newPlot still executes
+    # while parsing the body, so its pinned library must load synchronously,
+    # exactly as before the directory startup optimization.
+    return match.group(0).replace(" defer></script>", "></script>")
+
+
 def _run_catalog_worker(catalog_output: Path | None = None) -> dict:
     """Time the real dense-catalog workload through the product path.
 
@@ -3257,12 +3272,7 @@ def _export_catalog_fixture(
         from starplot.interactive.plotly_adapter import PlotlySceneAdapter
 
         scene_html = exported.html_path.read_text(encoding="utf-8")
-        match = re.search(
-            r'<script src="[^"]*plotly[^"]*"[^>]* integrity="[^"]+"[^>]*></script>',
-            scene_html,
-        )
-        if match is None:
-            raise RuntimeError("catalog fixture is missing its pinned Plotly library")
+        legacy_script = _legacy_plotly_script(scene_html, "catalog")
         legacy_status = {"status": "measured"}
         try:
             figure_html = (
@@ -3276,7 +3286,7 @@ def _export_catalog_fixture(
             legacy_status = {"status": "unsupported", "error": str(error)}
         else:
             (directory / "legacy.html").write_text(
-                figure_html.replace("</head>", f"{match.group(0)}</head>", 1),
+                figure_html.replace("</head>", f"{legacy_script}</head>", 1),
                 encoding="utf-8",
             )
         (directory / "legacy_status.json").write_text(
@@ -3359,12 +3369,7 @@ def _run_native_fixture_worker(point_count: int, output_directory: Path) -> dict
     # When the scene exceeds the Figure subset the refusal is recorded as the
     # honest comparison boundary instead of substituting another workload.
     scene_html = exported.html_path.read_text(encoding="utf-8")
-    match = re.search(
-        r'<script src="[^"]*plotly[^"]*"[^>]* integrity="[^"]+"[^>]*></script>',
-        scene_html,
-    )
-    if match is None:
-        raise RuntimeError("native fixture is missing its pinned Plotly library")
+    legacy_script = _legacy_plotly_script(scene_html, "native")
     legacy_status = {"status": "measured"}
     try:
         figure_html = (
@@ -3378,7 +3383,7 @@ def _run_native_fixture_worker(point_count: int, output_directory: Path) -> dict
         legacy_status = {"status": "unsupported", "error": str(error)}
     else:
         (output_directory / "legacy.html").write_text(
-            figure_html.replace("</head>", f"{match.group(0)}</head>", 1),
+            figure_html.replace("</head>", f"{legacy_script}</head>", 1),
             encoding="utf-8",
         )
     (output_directory / "legacy_status.json").write_text(
@@ -3701,12 +3706,7 @@ def _run_browser_fixture_worker(point_count: int, output_directory: Path) -> dic
     # the Arrow page. It is only a like-for-like browser baseline, never a
     # public delivery mode.
     scene_html = exported.html_path.read_text(encoding="utf-8")
-    match = re.search(
-        r'<script src="[^"]*plotly[^"]*"[^>]* integrity="[^"]+"[^>]*></script>',
-        scene_html,
-    )
-    if match is None:
-        raise RuntimeError("external fixture is missing its pinned Plotly library")
+    legacy_script = _legacy_plotly_script(scene_html, "external")
     figure_html = (
         PlotlySceneAdapter()
         .render(scene)
@@ -3718,7 +3718,7 @@ def _run_browser_fixture_worker(point_count: int, output_directory: Path) -> dic
     if "</head>" not in figure_html:
         raise RuntimeError("legacy Plotly fixture has no HTML head")
     (output_directory / "legacy.html").write_text(
-        figure_html.replace("</head>", f"{match.group(0)}</head>", 1),
+        figure_html.replace("</head>", f"{legacy_script}</head>", 1),
         encoding="utf-8",
     )
     return {

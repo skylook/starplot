@@ -8,6 +8,7 @@ comparability evaluator must produce the same verdicts for
 
 import importlib.util
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -23,6 +24,21 @@ _spec = importlib.util.spec_from_file_location(
 pipeline = importlib.util.module_from_spec(_spec)
 sys.modules.setdefault("interactive_scene_pipeline", pipeline)
 _spec.loader.exec_module(pipeline)
+
+
+def test_paired_figure_fixture_keeps_synchronous_pinned_plotly(tmp_path):
+    """Directory export may defer its scripts, the old inline Figure cannot."""
+    pipeline._run_browser_fixture_worker(16, tmp_path)
+    scene = (tmp_path / "scene.html").read_text()
+    legacy = (tmp_path / "legacy.html").read_text()
+    pattern = r'<script src="[^"]*plotly[^"]*"[^>]* integrity="[^"]+"[^>]*></script>'
+    candidate = re.search(pattern, scene).group(0)
+    direct = re.search(pattern, legacy).group(0)
+    assert candidate.endswith(" defer></script>")
+    # Preserve precisely the same pinned library, nonce and SRI. The only
+    # difference is removing the export-only deferred execution attribute.
+    assert direct == candidate.replace(" defer></script>", "></script>")
+    assert legacy.index(direct) < legacy.index("Plotly.newPlot(")
 
 
 def _base_after():
@@ -657,14 +673,13 @@ class TestInteractionGates:
         exported = export_scene_html(
             scene, tmp_path / "scene.html", data_mode="external", library_mode="directory",
         )
-        script = pipeline.re.search(
-            r'<script src="[^"]*plotly[^"]*"[^>]* integrity="[^"]+"[^>]*></script>',
+        script = pipeline._legacy_plotly_script(
             exported.html_path.read_text(encoding="utf-8"),
+            "small catalog sampler",
         )
-        assert script is not None
         legacy = plot.to_plotly().to_html(include_plotlyjs=False, full_html=True)
         (tmp_path / "legacy.html").write_text(
-            legacy.replace("</head>", script.group(0) + "</head>", 1), encoding="utf-8",
+            legacy.replace("</head>", script + "</head>", 1), encoding="utf-8",
         )
         pipeline._write_source_oracle(scene, tmp_path, pipeline._source_batches(plot.canvas))
         # This control measures actual cold/warm browser pages only. The

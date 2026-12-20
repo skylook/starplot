@@ -26,6 +26,10 @@
 
 ## 当前台账
 
+- Benchmark 夹具修复独立复审 PASS，不改变产品树（仍 `a749fbfca56a954d2aa89f1b2d126670db59e02c`）。全门报告测试首轮117通过/1失败（遗留小 catalog 单测自身仍直接复制 defer 标签，真实浏览器超时）；随后该单测复用同一同步 helper，两个受影响的实际生成/真实 catalog sampler 反例均 PASS（`paired-fixture-catalog-recheck.log`），未重复117个已通过用例，Ruff/diff clean。首轮失败日志完整保留。
+
+- `694d63d` 首次正式10k作业在旧 Figure 第一冷加载无法完成，实际临时 HTML 保留在 `.artifacts/v023/final-694d63d/interrupted-{legacy,scene}.html`，原日志 `synthetic-10k.log`。确认是三处 benchmark fixture 复制了新 directory Plotly 标签 `defer`，但旧 Figure 的内联 `Plotly.newPlot` 仍在 body 解析时同步执行。已明确终止该无效作业（exit143，仅本次自有进程），不删除样本、不计作产品性能 FAIL 或 PASS。新 `_legacy_plotly_script` 仅移除 export-only defer，保留 exact pinned src/nonce/SRI、Figure 原同步加载和全部原门/分母/场景；新增实际生成 fixture 先 RED 后修复。真实 Chromium 小例 `paired-fixture-smoke/receipt.json` 两路均有正确完成信号（scene product promise / legacy Plotly fallback）。正式复验使用新 benchmark 源绑定，原 artifact 不覆盖。
+
 - 上述两个修复独立复审 CLOSED：directory 缺必要 runtime（特别 selection）拒绝渲染并报告错误，manifest/font 任一失败不绘制；精确 circle 要求 decoded rows=declared rows，防 API viewport 绕过8192上限。实测 302 Node、104 Python 聚焦、4 个启动 success/manifest/font/missing selection 反例、1 个最终实际本地 Skytools delivery/identity、2 个真实 Chromium 1256 行星点 DPR1/2 测试通过；后者对六个孤立半透明描边小星初始及物理 pan 后 flux≤12%误差、质心/尺寸≤1 CSS px，并真实 hover/click `star:0`。全范围 Ruff 与 diff check clean。最终性能和完整视觉矩阵尚未完成；先稳定产品再逐项串行重放。
 
 - `6838053` 正式独占 10k/100k 合成各五次源绑定 raw 已保留 `.artifacts/v023/final-6838053/`。100k `synthetic-100k.json`: **22 PASS / 1 BLOCKED / 0 FAIL**，原门 browser_complete_render 952.4/909=1.047745≤1.10，p95 1003.78ms、cold p95 1008.5ms；唯一 BLOCKED 是 Figure 无法表达原生密集亚像素 rasterization。10k `synthetic-10k.json`: 514.2/450.3=1.141905 FAIL，p95 528.68ms、cold p95 550.16ms；另 4 strict early 门 FAIL（5/5 hover、5/5 click unmeasured，零已测错误），Figure BLOCKED 保持。不是所有尺寸已过。`static-startup-prototype/receipt.json` 独立真实 Chromium 同一10k artifact 的六次配对（不计第一次 priming，仍保留原样本）：现状540.85ms、manifest并行522.25ms、ordered defer+manifest并行434.9ms、direct427.1ms；全部 scene variants PNG SHA 相同 `aef37e4…`。因此实现仅 directory export 的 ordered deferred classic scripts + DOMContentLoaded single render promise + 原验证 loader 与字体并行；remote/inline 路径保持现有字节语义，SRI/CSP 不变，失败不得绘制。原型不是正式 gate，须最终候选复验。
