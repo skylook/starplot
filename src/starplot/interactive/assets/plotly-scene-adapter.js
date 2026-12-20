@@ -1807,6 +1807,10 @@
   // ---------------------------------------------------------------------------
 
   const NATIVE_HTML_MAX_MARKER_ROWS = 1000;
+  // Native circle primitives avoid subpixel arc-path coverage loss for
+  // moderate translucent starfields. Bound the additional DOM by total
+  // scene scatter rows, not by an independently repeatable per-layer cap.
+  const NATIVE_EXACT_CIRCLE_SCENE_ROWS = 8192;
 
   // Maximum marker subpaths inside one dense paint-chunk path element.
   // Chrome silently stops rasterizing pathological path data (~1M
@@ -3659,7 +3663,22 @@
     const opacity = column(table, "opacity");
     const palette = paletteFor(styleFor(layer, manifest), manifest);
     if (!palette.length) fail("missing/gradient glyph palette");
-    const basic = nativeBasicMarker(node, leaf.plane, attrs);
+    const strokeOpacity = Number(attrs["stroke-opacity"] ?? 1);
+    const exactCircles = leaf.kind === "markers" && leaf.plane === "data"
+      && (node.geometry.symbol || "circle") === "circle"
+      && size.length > NATIVE_HTML_MAX_MARKER_ROWS && size.length <= NATIVE_EXACT_CIRCLE_SCENE_ROWS
+      && size.length === Number(layer.row_count)
+      && attrs.pathLength === undefined
+      && (attrs.stroke || "none") !== "none" && Number(attrs["stroke-width"] ?? 1) > 0
+      && strokeOpacity > 0 && strokeOpacity < 1
+      && palette.every(paint => !NATIVE_PAINT_REF.test(String(paint)))
+      && manifest.layers.reduce((rows, candidate) => rows
+        + (candidate.kind === "scatter" ? Number(candidate.row_count) : 0), 0) <= NATIVE_EXACT_CIRCLE_SCENE_ROWS;
+    // This chooses a more faithful paint implementation for an already
+    // admitted dense leaf. Its flat palette and scene-wide row cap stay
+    // within the existing preflight element budget, without new schema or
+    // interaction semantics. Larger catalogs keep the bounded dense path.
+    const basic = nativeBasicMarker(node, leaf.plane, attrs) || exactCircles;
     if (leaf.kind === "markers" && leaf.plane === "data"
         && (basic || size.length > NATIVE_HTML_MAX_MARKER_ROWS
             || node.geometry.dense === true)) {
@@ -5878,7 +5897,7 @@
           // carries url() gradient fills a Plotly trace cannot express.
           leaf.dense = true;
           leaf.spec = nativeLeafData(leaf, table, manifest);
-          if (target.ownerDocument) {
+          if (leaf.spec.kind === "markers-dense" && target.ownerDocument) {
             leaf.spec.atlas = await _densePrepareAtlas(leaf.spec, target.ownerDocument, atlasBudget);
             assertNotAborted(settings.signal);
           }

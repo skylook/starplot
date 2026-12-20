@@ -431,13 +431,15 @@ def _libraries(mode: LibraryMode, bundle: Path | None) -> _LibraryAssets:
 
 
 def _script_src(
-    src: str, *, integrity: str | None, cross_origin: bool, nonce: str
+    src: str, *, integrity: str | None, cross_origin: bool, nonce: str, defer: bool = False
 ) -> str:
     attrs = f'src="{_html_attr(src)}" nonce="{_html_attr(nonce)}"'
     if integrity:
         attrs += f' integrity="{_html_attr(integrity)}"'
     if cross_origin:
         attrs += ' crossorigin="anonymous"'
+    if defer:
+        attrs += " defer"
     return f"<script {attrs}></script>"
 
 
@@ -686,6 +688,7 @@ def _html_shell(
             integrity=integrity,
             cross_origin=lib_assets.cross_origin,
             nonce=nonce,
+            defer=lib_assets.directory,
         )
 
     if libraries is LibraryMode.INLINE:
@@ -754,12 +757,37 @@ const source=new StarplotScene.InlineSceneSource({manifest,manifestJson,layers})
             f"{manifest_option}{pack_option},allowedDataOrigins:{_json_script(allowed_data_origins)}}});"
         )
 
-    main_script = (
-        f"{bootstrap} window.__starplotRenderPromise=Promise.all({font_loads}.map("
+    font_tasks = (
+        f"{font_loads}.map("
         "async font=>{if(!document.fonts)throw new Error('Starplot font loading unavailable');"
         "try{const faces=await document.fonts.load(font);if(!faces.length)throw new Error('no face');}"
-        "catch(error){throw new Error('Starplot font failed to load: '+font+' ('+error.message+')');}})).then(()=>"
-        "StarplotScene.renderScene(document.getElementById('starplot-chart'),source)).then(()=>{"
+        "catch(error){throw new Error('Starplot font failed to load: '+font+' ('+error.message+')');}})"
+    )
+    render = "StarplotScene.renderScene(document.getElementById('starplot-chart'),source)"
+    if lib_assets.directory:
+        # Directory assets are all external classic scripts. Defer their
+        # execution in document order instead of serially blocking HTML
+        # parsing and resource discovery. Expose one completion promise
+        # immediately, but construct the source only after those scripts run.
+        # The normal validated static manifest loader is safe to overlap
+        # with fonts; no layer is rendered until both tasks succeed.
+        main_script = (
+            "window.__starplotRenderPromise=new Promise(resolve=>"
+            "document.addEventListener('DOMContentLoaded',resolve,{once:true})).then(()=>{"
+            "if(typeof globalThis.Plotly?.react!=='function'||typeof globalThis.Arrow?.tableFromIPC!=='function'||"
+            "typeof globalThis.StarplotScene?.StaticSceneSource!=='function'||"
+            "typeof globalThis.StarplotScene?.installNativeSelection!=='function'||"
+            "typeof globalThis.StarplotScene?.renderScene!=='function')"
+            "throw new Error('Starplot directory runtime failed to load');"
+            f"{bootstrap} return Promise.all([source.loadManifest(),...{font_tasks}])"
+            f".then(()=>{render});}})"
+        )
+    else:
+        main_script = (
+            f"{bootstrap} window.__starplotRenderPromise=Promise.all({font_tasks}).then(()=>{render})"
+        )
+    main_script += (
+        ".then(()=>{"
         "document.body.dataset.starplotRendered='true';"
         "document.body.dataset.starplotRenderMs="
         "(globalThis.performance?performance.now():Date.now()).toFixed(3);}).catch(error=>{"

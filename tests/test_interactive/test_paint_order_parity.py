@@ -1119,6 +1119,121 @@ def test_dense_mixed_size_annulus_matches_native(browser, tmp_path, dpr):
 
 
 @pytest.mark.parametrize("dpr", [1, 2])
+def test_medium_translucent_circle_flux_matches_native_after_pan(browser, tmp_path, dpr):
+    """Faint stars must retain stroke flux in the medium-sized catalog path."""
+    # Diverse subpixel phases, away from the other 1,250 visible markers.
+    probe_x = np.array([43.17, 55.31, 68.73, 43.61, 55.89, 68.23])
+    probe_y = np.array([-17.23, -16.79, -17.41, 13.37, 13.83, 13.19])
+    xx, yy = np.meshgrid(np.linspace(15.0, 26.0, 50), np.linspace(-25.0, 25.0, 25))
+    xs = np.r_[probe_x, xx.ravel()]
+    ys = np.r_[probe_y, yy.ravel()]
+
+    def draw(c):
+        c.markers(
+            xs, ys,
+            MarkerStyle(stroke="black", stroke_width=1 / c.scale,
+                        fill="black", opacity=0.8),
+            sizes=np.full(len(xs), np.sqrt(2.0)),
+            opacity_values=np.ones(len(xs)),
+            metadata=[{"object_id": f"star:{i}"} for i in range(len(xs))],
+        )
+
+    svg, html, to_display = _render_pair(tmp_path, "medium-alpha-circles", draw)
+    page = browser.new_page(viewport={"width": 600, "height": 400}, device_scale_factor=dpr)
+
+    def measurements(image, point):
+        # Integrate contrast rather than sample one pixel: antialiasing can
+        # redistribute intensity between neighbours at different subpixel phases.
+        center = np.array([point["x"], point["y"]]) * dpr
+        x, y = np.floor(center).astype(int)
+        radius = 4 * dpr
+        patch = image[y-radius:y+radius+1, x-radius:x+radius+1]
+        assert patch.shape == (2 * radius + 1, 2 * radius + 1, 3)
+        weights = 255.0 - patch.mean(axis=2)
+        assert np.all(weights[[0, -1], :] == 0) and np.all(weights[:, [0, -1]] == 0), (
+            "probe must be isolated against white background"
+        )
+        flux = weights.sum()
+        assert flux > 0
+        yy, xx = np.indices(weights.shape)
+        centroid = np.array([(weights * xx).sum(), (weights * yy).sum()]) / flux
+        centroid = (centroid + [x-radius+0.5, y-radius+0.5]) / dpr
+        # Equivalent diameter at a consistent contrast threshold.
+        diameter = 2 * np.sqrt(np.count_nonzero(weights > 80) / np.pi) / dpr
+        return flux, centroid, diameter
+
+    def screenshot():
+        return np.asarray(Image.open(io.BytesIO(page.screenshot())).convert("RGB"))
+
+    try:
+        _open_rendered(page, svg)
+        assert page.locator("circle").count() == len(xs)
+        centers = []
+        for index in range(len(probe_x)):
+            box = _element_box(page, "circle", index)
+            assert box["w"] == pytest.approx(np.sqrt(2.0), abs=0.01)
+            centers.append({"x": box["x"] + box["w"] / 2, "y": box["y"] + box["h"] / 2})
+        source = screenshot()
+        expected = [measurements(source, point) for point in centers]
+
+        _open_rendered(page, html)
+        left, top = page.evaluate("""() => {
+          const gd = document.getElementById('starplot-chart');
+          window.received = [];
+          for (const kind of ['hover', 'click']) gd.on('plotly_'+kind, event => {
+              for (const p of event.points) window.received.push([kind, p.customdata[0]]);
+          });
+          return [gd._fullLayout.xaxis.range[0], gd._fullLayout.yaxis.range[1]];
+        }""")
+        positions = [(left + dx, top - dy)
+                     for dx, dy in (to_display(x, y) for x, y in zip(probe_x, probe_y))]
+        initial = [_client_point(page, *position) for position in positions]
+        for actual, native in zip(initial, centers):
+            assert np.linalg.norm([actual["x"] - native["x"], actual["y"] - native["y"]]) <= 1
+
+        for mode in ("initial", "pan"):
+            if mode == "pan":
+                drag = page.locator(".nsewdrag").bounding_box()
+                assert drag is not None
+                ox = round(drag["x"] + drag["width"] * 0.5)
+                oy = round(drag["y"] + drag["height"] * 0.5)
+                page.mouse.move(ox, oy)
+                page.mouse.down()
+                page.mouse.move(ox + 8, oy, steps=6)
+                page.mouse.up()
+                page.wait_for_function("""([x, before]) => {
+                  const xa = document.getElementById('starplot-chart')._fullLayout.xaxis;
+                  return xa._offset + xa.l2p(x) > before + 5;
+                }""", arg=[float(positions[0][0]), initial[0]["x"]])
+            page.mouse.move(1, 1)
+            page.wait_for_timeout(350)
+            rendered = screenshot()
+            points = [_client_point(page, *position) for position in positions]
+            for i, point in enumerate(points):
+                flux, centroid, diameter = measurements(rendered, point)
+                source_flux, source_centroid, source_diameter = expected[i]
+                translation = np.array([point["x"] - initial[i]["x"], point["y"] - initial[i]["y"]])
+                if mode == "pan":
+                    assert translation == pytest.approx([8, 0], abs=0.5)
+                # The former compound-path rasterizer lost almost half the
+                # DPR1 flux on this style; allow only phase/AA rounding error.
+                assert flux / source_flux == pytest.approx(1, abs=0.12), (mode, dpr, i, flux, source_flux)
+                assert np.linalg.norm(centroid - source_centroid - translation) <= 1
+                assert abs(diameter - source_diameter) <= 1
+
+            page.evaluate("window.received.length = 0")
+            page.mouse.move(points[0]["x"], points[0]["y"])
+            page.wait_for_timeout(150)
+            page.mouse.click(points[0]["x"], points[0]["y"])
+            page.wait_for_timeout(150)
+            assert {tuple(event) for event in page.evaluate("window.received")} == {
+                ("hover", "star:0"), ("click", "star:0")
+            }
+    finally:
+        page.close()
+
+
+@pytest.mark.parametrize("dpr", [1, 2])
 def test_catalog_atlas_retains_overlap_group_and_navigation(browser, tmp_path, dpr):
     def draw(c):
         count = 100_002

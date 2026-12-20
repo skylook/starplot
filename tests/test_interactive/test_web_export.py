@@ -548,6 +548,67 @@ def test_directory_libraries_are_written_inside_the_owned_bundle(tmp_path):
     assert (result.bundle_path / "assets" / "apache-arrow-21.1.0.min.js").is_file()
 
 
+@pytest.mark.parametrize("failure", ["none", "manifest", "font", "selection-runtime"])
+def test_directory_startup_waits_for_ordered_deferred_scripts_and_overlaps_manifest_fonts(tmp_path, failure):
+    result = export_scene_html(_scene(), "chart.html", library_mode=LibraryMode.DIRECTORY)
+    html = result.html_path.read_text(encoding="utf-8")
+    scripts = list(re.finditer(r"<script\b(?P<attrs>[^>]*)>(?P<content>.*?)</script>", html, re.DOTALL))
+    external = [m["attrs"] for m in scripts if 'src="' in m["attrs"]]
+    assert len(external) == 5
+    assert all(re.search(r"\bdefer\b", attrs) and 'integrity="sha384-' in attrs for attrs in external)
+    bootstrap = next(m["content"] for m in scripts if "window.__starplotRenderPromise" in m["content"])
+    script = r"""
+const vm = require('node:vm');
+const fs = require('node:fs');
+const events = [];
+let start, doneManifest, failManifest, doneFont;
+const failure = process.argv[1];
+const document = {
+  body: {dataset:{}}, getElementById: () => ({}),
+  addEventListener(name, handler, options) {
+    if (name !== 'DOMContentLoaded' || !options.once) throw Error('invalid startup gate');
+    start = handler;
+  },
+  fonts: {load: () => {events.push('font'); return new Promise(r => {doneFont = r;});}},
+};
+const window = {};
+const context = vm.createContext({window, document, console});
+vm.runInContext(fs.readFileSync(0, 'utf8'), context);
+if (!window.__starplotRenderPromise || !start || events.length) throw Error('startup was not deferred');
+context.Plotly = {react() {}};
+context.Arrow = {tableFromIPC() {}};
+context.StarplotScene = {
+  StaticSceneSource: class {loadManifest() {events.push('manifest'); return new Promise((r,j) => {doneManifest=r; failManifest=j;});}},
+  installNativeSelection() {},
+  renderScene: async () => {events.push('render');},
+};
+(async () => {
+  if (failure === 'selection-runtime') delete context.StarplotScene.installNativeSelection;
+  start(); await Promise.resolve();
+  if (failure === 'selection-runtime') {
+    let failed = false;
+    try {await window.__starplotRenderPromise;} catch (_) {failed = true;}
+    if (!failed || events.length || !document.body.dataset.starplotError || document.body.dataset.starplotRendered) throw Error('missing runtime was not rejected');
+    return;
+  }
+  if (!events.includes('manifest') || !events.includes('font') || events.includes('render')) throw Error('manifest/font concurrency');
+  if (failure === 'manifest') failManifest(Error('manifest rejected')); else doneManifest({});
+  await Promise.resolve();
+  if (events.includes('render')) throw Error('render before font');
+  doneFont(failure === 'font' ? [] : [{}]);
+  if (failure !== 'none') {
+    let failed = false;
+    try {await window.__starplotRenderPromise;} catch (_) {failed = true;}
+    if (!failed || events.includes('render') || !document.body.dataset.starplotError || document.body.dataset.starplotRendered) throw Error('failed startup rendered or hid error');
+    return;
+  }
+  await window.__starplotRenderPromise;
+  if (events.at(-1)!=='render' || document.body.dataset.starplotRendered!=='true') throw Error('missing completion');
+})().catch(error => {console.error(error); process.exitCode=1;});
+"""
+    subprocess.run(["node", "-e", script, failure], input=bootstrap, text=True, check=True, capture_output=True)
+
+
 def test_offline_modes_use_the_reviewed_custom_plotly_bundle(monkeypatch, tmp_path):
     monkeypatch.setattr(
         "plotly.offline.get_plotlyjs",

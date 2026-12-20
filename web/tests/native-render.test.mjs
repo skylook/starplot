@@ -525,6 +525,35 @@ test("dashed basic marker decode keeps finite source rows at 1001 rows", async (
   assert.equal(spec.glyphs, undefined);
 });
 
+test("moderate translucent circles use exact primitives within a scene-wide row budget", async () => {
+  const runtime = await nativeRuntime();
+  const count = 5071;
+  const fixture = await nativeManifestFixture((m) => {
+    const attrs = m.extensions.native_display.nodes[5].attrs;
+    Object.assign(attrs, {"stroke-opacity": 0.8, "fill-opacity": 0.8});
+    m.styles.find(item => item.id === "style-stars").value.native_attrs = {...attrs};
+  }, {
+    x: new Float64Array(count).fill(40), y: new Float64Array(count).fill(50),
+    size: new Float32Array(count).fill(Math.sqrt(2)), color_index: new Uint8Array(count),
+    opacity: new Float32Array(count).fill(1),
+  });
+  const source = new runtime.InlineSceneSource({manifest: fixture.manifest, manifestJson: fixture.manifestJson, layers: fixture.inlineLayers});
+  const leaf = runtime.preflightNativeManifest(fixture.manifest).leaves.find(item => item.kind === "markers");
+  const table = await runtime.collectLayerTable(source, leaf.layer);
+  const spec = runtime.nativeLeafData(leaf, table, fixture.manifest);
+  assert.equal(spec.kind, "markers-basic");
+  assert.equal(spec.rows.length, count);
+  assert.equal(spec.size[0], Math.fround(Math.sqrt(2)));
+  assert.equal(spec.fillOpacity, 0.8);
+  assert.equal(spec.attrs["stroke-opacity"], 0.8);
+  const largerScene = {...fixture.manifest, layers: [...fixture.manifest.layers, {kind:"scatter", row_count:count}]};
+  assert.equal(runtime.nativeLeafData(leaf, table, largerScene).kind, "markers-dense");
+  // API viewport responses can decode more rows than the manifest declares.
+  // They must not bypass the aggregate budget for actual DOM primitives.
+  const underdeclared = {...leaf, layer: {...leaf.layer, row_count: 1001}};
+  assert.equal(runtime.nativeLeafData(underdeclared, table, fixture.manifest).kind, "markers-dense");
+});
+
 test("dashed basic primitive budget counts each row and its wrapper exactly", async () => {
   const runtime = await nativeRuntime();
   const boundary = runtime.NATIVE_MAX_DENSE_PATHS;
