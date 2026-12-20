@@ -82,6 +82,8 @@ def test_native_exact_face_is_delivered_and_awaited(tmp_path, local_regular_font
     html = exported.html_path.read_text()
     assert "font-family:'DejaVu Serif'" in html
     assert "normal 400 12px 'DejaVu Serif'" in html
+    assert '.starplot-native-leaf text[font-family="DejaVu Serif"]' in html
+    assert '{text-rendering:geometricPrecision}' in html
     assert license_file.read_text() in html
     assert html.index("document.fonts.load") < html.index("StarplotScene.renderScene(")
     if mode == "external":

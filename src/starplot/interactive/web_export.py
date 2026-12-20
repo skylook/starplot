@@ -645,6 +645,19 @@ def _font_assets(
             f"@font-face{{font-family:{css_family};src:url('{url}') format('truetype');"
             f"font-weight:{weight};font-style:{style};font-display:block}}"
         )
+        if family == "DejaVu Serif":
+            # Native SVG paints unhinted glyph outlines. Chromium's default
+            # hinting of this exact local face increases text coverage at
+            # small sizes despite matching font bytes, weight and opacity.
+            # Preserve outline geometry without altering other bundled faces
+            # or Plotly's ordinary (non-native) text.
+            css.append(
+                '.starplot-native-leaf text[font-family="DejaVu Serif"],'
+                '.starplot-native-leaf text[font-family^="DejaVu Serif,"],'
+                '.starplot-native-leaf text[font-family^="\'DejaVu Serif\'"],'
+                '.starplot-native-leaf text[font-family^=\'"DejaVu Serif"\']'
+                '{text-rendering:geometricPrecision}'
+            )
         loads.append(f"{style} {weight} 12px {css_family}")
     # The full OFL travels with both standalone pages and copied font assets.
     for filename, license_text in licenses.items():
