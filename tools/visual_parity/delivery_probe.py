@@ -16,11 +16,15 @@ bundle artifact the page fetched.
 
 from __future__ import annotations
 
+import argparse
+import base64
 import functools
 import hashlib
 import http.server
 import json
 import math
+import os
+import re
 import subprocess
 import sys
 import threading
@@ -44,14 +48,24 @@ from tools.visual_parity.transformed_browser import (
     probe_click_wait_ms,
     probe_navigation_errors,
 )
+from tools.visual_parity.transformed_svg_reference import (
+    IDENTITY,
+    multiply,
+    parse_transform,
+    point,
+)
 
 _DELIVERY_SUFFIX = "-external-directory"
-_RUNNER = """import runpy, sys
+_RUNNER = """import random, runpy, sys
 from pathlib import Path
+import numpy as np
 
 script = Path(sys.argv[1]).resolve()
 delivery_dir = Path(sys.argv[2])
 suffix = sys.argv[3]
+seed = int(sys.argv[4])
+random.seed(seed)
+np.random.seed(seed)
 # run_path does not add the script's directory to sys.path; sibling imports
 # need it (same role as import_root in the harness run_script runner).
 sys.path.insert(0, str(script.parent))
@@ -107,6 +121,8 @@ def run_delivery_export(
     *,
     env: dict | None = None,
     log: Path | None = None,
+    expected_scene_hashes: dict[str, str] | None = None,
+    seed: int = 0,
 ) -> dict:
     """Execute ``interactive_script`` with cwd=``delivery_dir``; additionally
     write the same scene's ``external+directory`` export beside the script's
@@ -120,11 +136,13 @@ def run_delivery_export(
     delivery_dir.mkdir(parents=True, exist_ok=True)
     runner = delivery_dir / "_delivery_runner.py"
     runner.write_text(_RUNNER)
+    process_env = os.environ.copy() if env is None else dict(env)
+    process_env["PYTHONHASHSEED"] = str(seed)
     out = subprocess.run(
         [sys.executable, str(runner), str(interactive_script),
-         str(delivery_dir), _DELIVERY_SUFFIX],
+         str(delivery_dir), _DELIVERY_SUFFIX, str(seed)],
         cwd=str(delivery_dir), capture_output=True, text=True,
-        env=env, timeout=1200, check=False,
+        env=process_env, timeout=1200, check=False,
     )
     if log is not None:
         log.write_text(out.stdout + "\n" + out.stderr)
@@ -148,6 +166,13 @@ def run_delivery_export(
     hashes = (
         json.loads(hashes_file.read_text()) if hashes_file.exists() else {}
     )
+    paired_same = bool(hashes) and all(
+        h["script_export_scene_hash"] == h["delivery_export_scene_hash"]
+        for h in hashes.values()
+    )
+    original_same = expected_scene_hashes is not None and expected_scene_hashes == {
+        stem: h["script_export_scene_hash"] for stem, h in hashes.items()
+    }
     return {
         "runner_rc": out.returncode,
         "stderr_tail": out.stderr[-2000:],
@@ -158,11 +183,11 @@ def run_delivery_export(
             delivery_error.read_text().strip() if delivery_error.exists() else None
         ),
         "scene_hashes": hashes,
-        "same_scene": bool(hashes)
-        and all(
-            h["script_export_scene_hash"] == h["delivery_export_scene_hash"]
-            for h in hashes.values()
-        ),
+        "paired_same_scene": paired_same,
+        "original_same_scene": original_same,
+        "expected_scene_hashes": expected_scene_hashes,
+        "same_scene": paired_same and original_same,
+        "seed": seed,
         "log": str(log) if log else None,
     }
 
@@ -195,6 +220,49 @@ def _probe_screen_point(capture, layout, anchor):
         "x_range": layout["x_range"], "y_range": layout["y_range"],
     }, *anchor)
     return [x, y]
+
+
+def _absolute_source_anchor(node, nodes):
+    """Convert a typed marker call's local anchor to the source figure frame.
+
+    Canvas glyph anchors are local to the nested axes SVG (and may sit under
+    another transformed group). The delivery axes mapping expects absolute
+    figure coordinates, as does ``world_motion`` in the SVG reference.
+    """
+    anchor = browser_policies._anchor(node)
+    if anchor is None:
+        return None
+    ctm = IDENTITY
+    for depth in range(len(node.route) + 1):
+        ancestor = nodes.get(tuple(node.route[:depth]))
+        if ancestor is None:
+            raise ValueError(f"missing source ancestor: {node.route[:depth]}")
+        attrs = ancestor.attrs or {}
+        local = parse_transform(attrs.get("transform", ""))
+        if ancestor.kind == "svg":
+            props = ancestor.properties
+            width, height = props["width"], props["height"]
+            if (attrs.get("viewBox") != f"0 0 {width} {height}"
+                    or attrs.get("preserveAspectRatio") is not None
+                    or attrs.get("overflow") not in (None, "hidden")):
+                raise ValueError("unsupported source viewport in delivery anchor")
+            local = multiply(local, (1, 0, 0, 1, props.get("x") or 0, props.get("y") or 0))
+        ctm = multiply(ctm, local)
+    return point(ctm, anchor)
+
+
+def _target_source_anchor(target, nodes):
+    # The actual visible native reference hit is preferred, even on ordinary
+    # markers; do not replace it with a center which may be partly occluded.
+    reference_point = target.get("reference_source_point")
+    if reference_point is not None:
+        return reference_point
+    route = target.get("route_tuple")
+    node = nodes.get(tuple(route)) if route is not None else None
+    if node is None:
+        node = next((n for route, n in nodes.items()
+                     if str(route) == target["source_route"]), None)
+    return _absolute_source_anchor(node, nodes) if node is not None else None
 
 
 def _delivery_identity_probe(target, point, kind, emitted, raw_physical):
@@ -346,16 +414,10 @@ def verify_delivery_initial(
             if observed:
                 last_click = page.evaluate("performance.now()")
                 probe_event_start = page.evaluate("window.__h3Plotly.length")
+                source_nodes = {tuple(n.route): n for n in capture.nodes}
                 for target in targets:
                     sroute = target["source_route"]
-                    node = None
-                    for n in capture.nodes:
-                        if str(tuple(n.route)) == sroute:
-                            node = n
-                            break
-                    anchor = browser_policies._anchor(node) if node else None
-                    if anchor is None and node is not None:
-                        anchor = target.get("reference_source_point")
+                    anchor = _target_source_anchor(target, source_nodes)
                     if anchor is None:
                         errors.append(f"probe anchor unresolved: {sroute}")
                         continue
@@ -477,3 +539,193 @@ def verify_delivery_initial(
     }
     (out_dir / "delivery-evidence.json").write_text(json.dumps(record, indent=1))
     return record
+
+
+def _inline_manifest(path):
+    data = Path(path).read_bytes()
+    found = re.findall(
+        rb'<script[^>]*id="starplot-manifest"[^>]*>([^<]+)</script>', data
+    )
+    if len(found) != 1:
+        raise ValueError("missing or duplicate inline manifest")
+    return json.loads(base64.b64decode(found[0], validate=True))
+
+
+def inline_scene_hashes(bindings):
+    """Extract scene IDs only from hash-verified bound original HTML files."""
+    result = {}
+    for binding in bindings:
+        path = Path(binding.html_path)
+        if _sha_bytes(path.read_bytes()) != binding.html_sha256 or path.stem in result:
+            raise ValueError("original inline candidate hash/output mismatch")
+        result[path.stem] = _inline_manifest(path)["content_hash"]
+    return result
+
+
+def _verified_bundle_file(directory, name, receipt):
+    path = (directory / name).resolve(strict=True)
+    if not path.is_relative_to(directory.resolve()) or not path.is_file():
+        raise ValueError(f"delivery bundle path escaped: {name}")
+    if path.stat().st_size != receipt["byte_length"] or _sha_bytes(path.read_bytes()) != receipt["sha256"]:
+        raise ValueError(f"delivery bundle hash mismatch: {name}")
+    return path
+
+
+def reexport_bound_delivery(evidence_dir, output_dir):
+    """Re-export only the saved example using the original capture seed."""
+    from tools.visual_parity.harness import bind_outputs
+    from tools.visual_parity.source_svg_reference import load_native_captures
+
+    evidence_dir, output_dir = Path(evidence_dir).resolve(), Path(output_dir).resolve()
+    if output_dir.is_relative_to(evidence_dir):
+        raise ValueError("re-export output must be separate from immutable evidence")
+    gen = json.loads((evidence_dir / "generation.json").read_text())
+    captures = load_native_captures(ROOT / gen["source"]["original"], evidence_dir / "native", seed=gen["generator_random_seed"])
+    bindings = bind_outputs(captures, evidence_dir / "candidate")
+    if [b.html_sha256 for b in bindings] != [item["html_sha256"] for item in gen["bindings"]]:
+        raise ValueError("saved candidate hash mismatch")
+    output_dir.mkdir(parents=True, exist_ok=False)
+    env = os.environ.copy()
+    env["STARPLOT_DATA_PATH"] = gen["environment"]["bound_data_locator"]
+    env["PYTHONPATH"] = os.pathsep.join((str(ROOT), str(ROOT / "src"), env.get("PYTHONPATH", "")))
+    export = run_delivery_export(ROOT / gen["source"]["interactive"], output_dir, env=env,
+                                 log=output_dir / "delivery-export.log", expected_scene_hashes=inline_scene_hashes(bindings), seed=gen["generator_random_seed"])
+    (output_dir / "delivery-export-receipt.json").write_text(json.dumps(export, indent=2))
+    return export
+
+
+def replay_delivery(evidence_dir, output_dir, *, delivery_dir=None):
+    """Recheck an immutable single-output delivery bundle without regenerating it.
+
+    Bind its exact external bundle and sibling inline scene to the saved export
+    receipt, and the original source/browser matrix separately. A rerun scene
+    may differ from the original inline scene (e.g. label layout); disclose
+    that difference rather than conflating the two scene hashes.
+    """
+    from tools.visual_parity.harness import (
+        _BROWSER_POLICIES,
+        bind_delivery_reference_points,
+        bind_outputs,
+    )
+    from tools.visual_parity.source_svg_reference import load_native_captures
+    from tools.visual_parity.transformed_browser import _extract_source_targets
+
+    evidence_dir, output_dir = Path(evidence_dir).resolve(), Path(output_dir).resolve()
+    if output_dir.is_relative_to(evidence_dir):
+        raise ValueError("replay output must be separate from immutable evidence")
+    gen_file = evidence_dir / "generation.json"
+    browser_file = evidence_dir / "browser/browser-evidence.json"
+    gen, matrix = (json.loads(p.read_text()) for p in (gen_file, browser_file))
+    source = ROOT / gen["source"]["original"]
+    captures = load_native_captures(source, evidence_dir / "native", seed=gen["generator_random_seed"])
+    (capture,) = captures
+    (binding,) = bind_outputs(captures, evidence_dir / "candidate")
+    (original_binding,) = gen["bindings"]
+    if (binding.html_sha256 != original_binding["html_sha256"]
+            or binding.source_snapshot_sha256 != original_binding["source_snapshot_sha256"]
+            or capture.svg_sha256 != original_binding["source_svg_sha256"]
+            or not gen["source_files_unchanged"]
+            or gen["actual_read_provenance"]["status"] != "OBSERVED_READER_INPUTS_V1:PASS"):
+        raise ValueError("saved source/inline provenance mismatch")
+    for cell in matrix["records"]["cells"]:
+        if (cell["source_svg_sha256"] != capture.svg_sha256
+                or cell["source_snapshot_sha256"] != binding.source_snapshot_sha256
+                or cell["html_sha256"] != binding.html_sha256):
+            raise ValueError("inline browser cell provenance mismatch")
+    if not matrix["status"]["scope_complete"]:
+        raise ValueError("inline browser matrix is not complete")
+    directory = evidence_dir / "delivery" if delivery_dir is None else Path(delivery_dir).resolve()
+    export = (gen["browser"]["delivery"]["export"] if delivery_dir is None
+              else json.loads((directory / "delivery-export-receipt.json").read_text()))
+    if export["runner_rc"] != 0 or export["delivery_error"] or not export["same_scene"]:
+        raise ValueError("saved delivery export is not a successful same-scene pair")
+    files = {name: _verified_bundle_file(directory, name, item)
+             for name, item in export["bundle_files"].items()}
+    (html_name,) = export["html"]
+    html = files[html_name]
+    (bundle_name,) = export["bundles"]
+    manifest_file = files[bundle_name + "manifest.json"]
+    external = json.loads(manifest_file.read_text())
+    stem = html.stem.removesuffix(_DELIVERY_SUFFIX)
+    sibling_path = directory / f"{stem}.html"
+    sibling = _inline_manifest(sibling_path)
+    expected = export["scene_hashes"][stem]
+    if (external["content_hash"] != expected["delivery_export_scene_hash"]
+            or sibling["content_hash"] != expected["script_export_scene_hash"]
+            or external != sibling):
+        raise ValueError("saved paired inline/external manifests disagree")
+    assets = ROOT / "src/starplot/interactive/assets"
+    runtime_hashes = {}
+    for name in ("starplot-scene-loader.js", "starplot-selection.js", "plotly-scene-adapter.js",
+                 "apache-arrow-21.1.0.min.js", "plotly-starplot-3.3.1-starplot-color-v2.min.js"):
+        current = (assets / name if not name.startswith(("apache-", "plotly-starplot")) else assets / "vendor" / ("apache-arrow.min.js" if name.startswith("apache-") else name))
+        bundled = files[bundle_name + "assets/" + name]
+        runtime_hashes[name] = _sha_bytes(current.read_bytes())
+        if runtime_hashes[name] != _sha_bytes(bundled.read_bytes()):
+            raise ValueError(f"delivery uses stale runtime asset: {name}")
+    original = _inline_manifest(binding.html_path)
+    policy = _BROWSER_POLICIES[gen["browser"]["policy"]]
+    selector = getattr(browser_policies, policy["identity_selector"])
+    targets = bind_delivery_reference_points(capture, matrix["records"]["cells"], selector(capture, _extract_source_targets(capture)))
+    if any("reference_source_point" not in target for target in targets):
+        raise ValueError("inline source reference hit missing for delivery replay")
+    # Verify original and paired delivery marker layer identity payloads. The
+    # original matrix may have other changed layers; retain the exact list.
+    original_layers = {l["id"]: l for l in original["layers"]}
+    external_layers = {l["id"]: l for l in external["layers"]}
+    changed = sorted(k for k in original_layers.keys() | external_layers.keys()
+                     if original_layers.get(k) != external_layers.get(k))
+    if any((original_layers.get(k) or external_layers[k])["interactive"] for k in changed):
+        raise ValueError("delivery differs from original interactive layer data")
+    viewport = (max(1100, math.ceil(capture.width)+240, matrix["policies"]["resize_targets"]["resize_target"][0]+240),
+                max(1000, math.ceil(capture.height)+240, matrix["policies"]["resize_targets"]["resize_target"][1]+240))
+    output_dir.mkdir(parents=True, exist_ok=False)
+    source_input_sha = _sha_bytes((evidence_dir / "native/source-input-data.json").read_bytes())
+    candidate_input_sha = _sha_bytes((evidence_dir / "candidate/candidate-input-data.json").read_bytes())
+    input_binding = gen["actual_read_provenance"]
+    if (source_input_sha != input_binding["source_manifest_sha256"]
+            or candidate_input_sha != input_binding["candidate_manifest_sha256"]):
+        raise ValueError("source/candidate reader-input receipt mismatch")
+    provenance = {
+        "generation_sha256": _sha_bytes(gen_file.read_bytes()),
+        "browser_evidence_sha256": _sha_bytes(browser_file.read_bytes()),
+        "source_svg_sha256": capture.svg_sha256,
+        "source_snapshot_sha256": binding.source_snapshot_sha256,
+        "source_input_sha256": source_input_sha,
+        "candidate_input_sha256": candidate_input_sha,
+        "original_matrix_html_sha256": binding.html_sha256,
+        "paired_inline_html_sha256": _sha_bytes(sibling_path.read_bytes()),
+        "external_html_sha256": _sha_bytes(html.read_bytes()),
+        "bundle_files_verified": len(files), "runtime_sha256": runtime_hashes,
+        "delivery_export_receipt_sha256": (_sha_bytes((directory / "delivery-export-receipt.json").read_bytes()) if delivery_dir else None),
+        "original_matrix_scene_hash": original["content_hash"],
+        "paired_delivery_scene_hash": external["content_hash"],
+        "original_matrix_scene_equal": original == external,
+        "changed_layers_vs_original_matrix": changed,
+    }
+    (output_dir / "replay-provenance.json").write_text(json.dumps(provenance, indent=2))
+    record = verify_delivery_initial(html, capture, targets, output_dir, viewport=viewport)
+    record["replay_provenance"] = provenance
+    if not provenance["original_matrix_scene_equal"]:
+        record["scoped_probe_status"] = record["status"]
+        record["errors"].append("paired delivery scene differs from original matrix scene")
+        if record["status"] == "PASS":
+            record["status"] = "UNVERIFIED"
+    (output_dir / "delivery-evidence.json").write_text(json.dumps(record, indent=2))
+    return record
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="Replay a preserved external delivery browser probe")
+    parser.add_argument("evidence_dir", type=Path)
+    parser.add_argument("output_dir", type=Path)
+    parser.add_argument("--reexport-only", action="store_true")
+    parser.add_argument("--delivery-dir", type=Path)
+    args = parser.parse_args()
+    if args.reexport_only:
+        export = reexport_bound_delivery(args.evidence_dir, args.output_dir)
+        print(f"seeded delivery same_scene={export['same_scene']}")
+        raise SystemExit(not export["same_scene"])
+    result = replay_delivery(args.evidence_dir, args.output_dir, delivery_dir=args.delivery_dir)
+    print(f"{result['status']}: {result['probes_exact']}/{result['probes']} probes")
+    raise SystemExit(result["status"] != "PASS")

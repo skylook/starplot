@@ -6,6 +6,7 @@ import os
 import random
 from dataclasses import replace
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -16,6 +17,28 @@ from tools.visual_parity.source_svg_reference import capture_native_exports
 
 def sha(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def test_delivery_points_reuse_serialized_independent_reference_hit():
+    capture = SimpleNamespace(ordinal=0, height=250)
+    target = {"source_route": "(1, 2)"}
+    cells = [
+        {
+            "key": ["example", 0, "inline", 1, "initial"],
+            "frame": {"axes_box_source_css": [60, 50, 200, 100]},
+            "observation": {"x_range": [10, 110], "y_range": [70, 170]},
+            "identity": [
+                {
+                    "source_route": "(1, 2)",
+                    "observed_event": {"type": "hover"},
+                    "expected_css": [160, 100],
+                }
+            ],
+        }
+    ]
+    result = harness.bind_delivery_reference_points(capture, cells, [target])
+    assert result[0]["reference_source_point"] == pytest.approx([60, 130])
+    assert "reference_source_point" not in target
 
 
 def test_candidate_runner_preserves_explicit_environment_and_original_import_root(

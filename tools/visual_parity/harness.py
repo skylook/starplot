@@ -297,6 +297,38 @@ _BROWSER_POLICIES["h5-celestial-path-v1"] = {
 }
 
 
+def bind_delivery_reference_points(capture, cells, targets):
+    """Carry independently measured inline reference hits into delivery probes."""
+    import browser_policies
+
+    initial = next(
+        (
+            cell
+            for cell in cells
+            if tuple(cell["key"][1:]) == (capture.ordinal, "inline", 1, "initial")
+        ),
+        None,
+    )
+    if initial is None:
+        return targets
+    visible = {
+        probe["source_route"]: probe["expected_css"]
+        for probe in initial["identity"]
+        if probe["observed_event"]["type"] == "hover"
+    }
+    return [
+        {
+            **target,
+            "reference_source_point": browser_policies.source_point_from_reference(
+                capture, initial, visible[target["source_route"]]
+            ),
+        }
+        if target["source_route"] in visible
+        else target
+        for target in targets
+    ]
+
+
 def _run_transformed_example(
     stem: str,
     evidence_root: Path,
@@ -509,6 +541,8 @@ def _run_transformed_example(
                     delivery_dir,
                     env=env,
                     log=delivery_dir / "delivery-export.log",
+                    expected_scene_hashes=delivery_probe.inline_scene_hashes(bindings),
+                    seed=GENERATOR_RANDOM_SEED,
                 )
                 deliv_targets = list(
                     getattr(browser_policies, policy["identity_selector"])(
@@ -516,20 +550,9 @@ def _run_transformed_example(
                         transformed_browser._extract_source_targets(captures[0]),
                     )
                 ) if policy.get("identity_selector") else []
-                # Non-anchor paths (e.g. a partially eclipsed Sun) need
-                # the independent reference's visible probe, not a bbox
-                # center drawn from the candidate.
-                initial_cell = next((c for c in matrix["records"]["cells"]
-                                     if c["key"][1:] == (captures[0].ordinal, "inline", 1, "initial")), None) if (
-                    policy.get("identity_selector") == "celestial_path_selector"
-                ) else None
-                if initial_cell:
-                    visible = {p["source_route"]: p["expected_css"] for p in initial_cell["identity"]
-                               if p["observed_event"]["type"] == "hover"}
-                    for target in deliv_targets:
-                        if target["source_route"] in visible:
-                            target["reference_source_point"] = browser_policies.source_point_from_reference(
-                                captures[0], initial_cell, visible[target["source_route"]])
+                deliv_targets = bind_delivery_reference_points(
+                    captures[0], matrix["records"]["cells"], deliv_targets
+                )
                 delivery_evidence = {}
                 if export["runner_rc"] == 0 and export["html"]:
                     delivery_evidence = delivery_probe.verify_delivery_initial(

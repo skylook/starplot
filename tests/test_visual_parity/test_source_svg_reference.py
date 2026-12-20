@@ -284,6 +284,7 @@ def test_actual_native_exports_metadata_attachments_and_immutable_snapshots(tmp_
     assert first.ordinal == 0 and first.seed == 17
     assert first.svg_bytes == (tmp_path / "evidence/first-1.svg").read_bytes()
     assert first.svg_sha256 == hashlib.sha256(first.svg_bytes).hexdigest()
+    assert api().load_native_captures(source, tmp_path / "evidence", seed=17) == captures
     assert (tmp_path / "evidence/postprocessed.png").exists()
     metadata = [n.metadata for n in first.nodes if n.metadata is not None]
     assert [m["object_id"] for m in metadata] == [0, "a", "b", "polygon"]
@@ -298,6 +299,13 @@ def test_actual_native_exports_metadata_attachments_and_immutable_snapshots(tmp_
         metadata[0]["object_id"] = "candidate mutation"
     assert source.read_bytes() == before
     assert first.svg_bytes == (tmp_path / "evidence/first-1.svg").read_bytes()
+
+    with pytest.raises(ValueError, match="snapshot/provenance mismatch"):
+        api().load_native_captures(source, tmp_path / "evidence", seed=0)
+    snapshot = tmp_path / "evidence/source-capture.json"
+    snapshot.write_bytes(snapshot.read_bytes() + b" ")
+    with pytest.raises(ValueError, match="snapshot/provenance mismatch"):
+        api().load_native_captures(source, tmp_path / "evidence", seed=17)
 
 
 def test_exception_and_duplicate_exports_fail_without_parent_patch_leak(tmp_path):

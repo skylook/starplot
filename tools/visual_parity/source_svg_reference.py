@@ -268,6 +268,27 @@ def discover_examples(root: Path) -> ExampleInventory:
     return ExampleInventory(tuple(cases), tuple(excluded))
 
 
+def _capture_case(script: Path):
+    script = Path(script).resolve()
+    root = next((p.parent for p in script.parents if p.name == "examples"), None)
+    if root is None:
+        raise ValueError("script must be inside a repository examples directory")
+    case = next(
+        (c for c in discover_examples(root).cases if root / c.original == script), None
+    )
+    if case is None:
+        raise ValueError("script is not an inventoried original")
+    return root, case
+
+
+def load_native_captures(
+    script: Path, evidence: Path, seed: int = 0
+) -> tuple[SourceCapture, ...]:
+    """Reopen authenticated prior snapshots without running the drawing script."""
+    root, case = _capture_case(script)
+    return _read_native_captures(root, case, Path(evidence).resolve(strict=True), seed)
+
+
 def capture_native_exports(
     script: Path, evidence: Path, seed: int = 0, *, record_inputs: bool = False
 ) -> tuple[SourceCapture, ...]:
@@ -279,14 +300,7 @@ def capture_native_exports(
     requires a completed ``source-input-data.json`` sidecar.
     """
     script, evidence = Path(script).resolve(), Path(evidence).resolve()
-    root = next((p.parent for p in script.parents if p.name == "examples"), None)
-    if root is None:
-        raise ValueError("script must be inside a repository examples directory")
-    case = next(
-        (c for c in discover_examples(root).cases if root / c.original == script), None
-    )
-    if case is None:
-        raise ValueError("script is not an inventoried original")
+    root, case = _capture_case(script)
     evidence.mkdir(parents=True, exist_ok=False)
     project = Path(__file__).resolve().parents[2]
     env = os.environ.copy()
@@ -322,18 +336,35 @@ def capture_native_exports(
             raise ValueError("record_inputs source manifest missing")
         if not json.loads(manifest_path.read_text()).get("completed"):
             raise ValueError("source input-provenance manifest incomplete")
-    rows = json.loads((evidence / "source-capture.json").read_text())
+    with (evidence / "source-capture.json").open("rb") as snapshot:
+        snapshot_sha256 = hashlib.file_digest(snapshot, "sha256").hexdigest()
     provenance = {
         "source": asdict(case),
         "seed": seed,
-        "snapshot_sha256": _sha((evidence / "source-capture.json").read_bytes()),
+        "snapshot_sha256": snapshot_sha256,
     }
     (evidence / "source-provenance.json").write_text(json.dumps(provenance, indent=2))
+    return _read_native_captures(root, case, evidence, seed)
+
+
+def _read_native_captures(root, case, evidence, seed):
+    provenance = json.loads((evidence / "source-provenance.json").read_text())
+    snapshot = (evidence / "source-capture.json").read_bytes()
+    if (
+        provenance.get("snapshot_sha256") != _sha(snapshot)
+        or provenance.get("source") != json.loads(json.dumps(asdict(case)))
+        or provenance.get("seed") != seed
+    ):
+        raise ValueError("source snapshot/provenance mismatch")
+    rows = json.loads(snapshot)
+    del snapshot
     if len(rows) != len(case.outputs):
         raise ValueError("runtime export count differs from paired source outputs")
     captures = []
-    for row in rows:
+    for index, row in enumerate(rows):
         svg = (evidence / row.pop("svg_path")).resolve()
+        if row["ordinal"] != index or not svg.is_relative_to(evidence):
+            raise ValueError("source snapshot export identity/containment mismatch")
         payload = svg.read_bytes()
         if _sha(payload) != row["svg_sha256"]:
             raise ValueError("captured SVG hash mismatch")
@@ -364,7 +395,7 @@ def capture_native_exports(
             )
         )
     if (
-        _sha(script.read_bytes()) != case.original_sha256
+        _sha((root / case.original).read_bytes()) != case.original_sha256
         or _sha((root / case.interactive).read_bytes()) != case.interactive_sha256
     ):
         raise ValueError("source inputs mutated during capture")
