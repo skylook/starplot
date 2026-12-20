@@ -17,6 +17,7 @@ Usage:
     python tools/visual_parity/harness.py <stem> [<stem> ...]
         [--evidence-root DIR] [--dpr 1] [--no-browser] [--no-svgref]
         [--contract=legacy-v1|source-transformed-v1]
+        [--reuse-native-from=PRIOR_CASE_DIR] [--source-revision=LEGACY_LAUNCH_SHA]
 
 The opt-in source-transformed-v1 contract binds unchanged original native
 exports to unchanged paired inline HTML. It is generation-only B1 evidence;
@@ -62,6 +63,7 @@ from source_svg_reference import (
     SourceCapture,
     capture_native_exports,
     discover_examples,
+    load_native_captures,
 )
 
 
@@ -134,21 +136,25 @@ def _sha_file(path: Path) -> str:
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
+def _product_git(*args):
+    project = Path(__file__).resolve().parents[2]
+    return subprocess.check_output(["git", *args], cwd=project, text=True).strip()
+
+
+def _product_trees(revision):
+    return {
+        path: _product_git("rev-parse", f"{revision}:{path}")
+        for path in ("src", "examples")
+    }
+
+
 def product_source_provenance() -> dict:
     """Bind product bytes independently of evidence-only/docs commits."""
-    project = Path(__file__).resolve().parents[2]
-
-    def git(*args):
-        return subprocess.check_output(["git", *args], cwd=project, text=True).strip()
-
-    revision = git("rev-parse", "HEAD")
-    trees = {
-        path: git("rev-parse", f"{revision}:{path}") for path in ("src", "examples")
-    }
-    dirty = git(
+    revision = _product_git("rev-parse", "HEAD")
+    dirty = _product_git(
         "status", "--porcelain=v1", "--untracked-files=all", "--", "src", "examples"
     )
-    return {"revision": revision, "trees": trees, "product_dirty": bool(dirty)}
+    return {"revision": revision, "trees": _product_trees(revision), "product_dirty": bool(dirty)}
 
 
 def _plain(value):
@@ -329,6 +335,184 @@ def bind_delivery_reference_points(capture, cells, targets):
     ]
 
 
+def _reuse_product_origin(generation, current, source_revision):
+    """Only committed changes confined to the interactive package are reusable."""
+    if current["product_dirty"]:
+        raise ValueError("native reuse requires clean committed product source")
+    if "product_source_start" in generation or "product_source_end" in generation:
+        start = generation.get("product_source_start", {})
+        end = generation.get("product_source_end", {})
+        if (
+            generation.get("product_source_clean_stable") is not True
+            or start.get("product_dirty") is not False
+            or end.get("product_dirty") is not False
+            or start.get("trees") != end.get("trees")
+            or start.get("trees") != _product_trees(start["revision"])
+            or end.get("trees") != _product_trees(end["revision"])
+        ):
+            raise ValueError("original native generation lacks clean stable product trees")
+        if source_revision is not None:
+            raise ValueError("source-revision is only permitted for legacy generation")
+        recorded = end
+    elif source_revision is not None:
+        if not re.fullmatch(r"[0-9a-f]{7,40}", source_revision):
+            raise ValueError("legacy source-revision must be a Git commit SHA")
+        revision = _product_git("rev-parse", "--verify", "--end-of-options", f"{source_revision}^{{commit}}")
+        recorded = {
+            "revision": revision,
+            "trees": _product_trees(revision),
+            "legacy_revision_supplied": True,
+        }
+    else:
+        raise ValueError("legacy native generation requires an explicit source-revision")
+    if current["trees"] != _product_trees(current["revision"]):
+        raise ValueError("current product tree receipt does not match its revision")
+    changed = list(filter(None, _product_git(
+        "diff", "--name-only", "--no-renames", "-z",
+        recorded["revision"], current["revision"], "--", "src", "examples",
+    ).split("\0")))
+    if (
+        recorded["trees"]["examples"] != current["trees"]["examples"]
+        or any(not path.startswith("src/starplot/interactive/") for path in changed)
+        or (recorded["trees"] != current["trees"] and not changed)
+    ):
+        raise ValueError("native reuse refused: noninteractive product or example source changed")
+    return recorded, changed
+
+
+def _verify_reader_identity(manifest, role, script, digest, seed):
+    if (
+        manifest.get("role") != role
+        or type(manifest.get("seed")) is not int
+        or manifest["seed"] != seed
+        or manifest.get("script") != {"path": str(script.resolve()), "sha256": digest}
+    ):
+        raise ValueError(f"{role} input record is not bound to the expected source and seed")
+
+
+def _prepare_native_reuse(prior, case, current, source_revision):
+    """Validate an immutable original capture; never rerun or write into it."""
+    generation_path = prior / "generation.json"
+    generation_bytes = generation_path.read_bytes()
+    generation = json.loads(generation_bytes)
+    generation_sha = hashlib.sha256(generation_bytes).hexdigest()
+    seed = GENERATOR_RANDOM_SEED
+    if (
+        generation.get("contract") != "source-transformed-v1"
+        or generation.get("native_reuse") is not None
+        or generation.get("generator_rc") != {"native": 0, "interactive": 0}
+        or generation.get("source_files_unchanged") is not True
+        or generation.get("generation_error")
+        or generation.get("source") != _plain(case)
+        or type(generation.get("generator_random_seed")) is not int
+        or generation["generator_random_seed"] != seed
+    ):
+        raise ValueError("original native generation/source binding does not verify")
+    recorded, changed = _reuse_product_origin(generation, current, source_revision)
+    native, candidate = prior / "native", prior / "candidate"
+    if any(
+        p.is_symlink() or not p.resolve(strict=True).is_relative_to(prior)
+        for p in (native, candidate, generation_path)
+    ):
+        raise ValueError("original native evidence must be contained and not reused")
+    native_manifest = native / "source-input-data.json"
+    candidate_manifest = candidate / "candidate-input-data.json"
+    if any(p.is_symlink() or not p.resolve(strict=True).is_relative_to(prior)
+            for p in (native_manifest, candidate_manifest,
+                      native / "source-capture.json", native / "source-provenance.json")):
+        raise ValueError("original native manifest or snapshot is not contained")
+    proof = generation["actual_read_provenance"]
+    source_sha = _sha_file(native_manifest)
+    candidate_sha = _sha_file(candidate_manifest)
+    if (
+        proof.get("status") != "OBSERVED_READER_INPUTS_V1:PASS"
+        or proof.get("source_manifest_sha256") != source_sha
+        or proof.get("candidate_manifest_sha256") != candidate_sha
+        or compare_input_records(native_manifest, candidate_manifest)["status"] != "PASS"
+    ):
+        raise ValueError("original reader-input evidence does not verify")
+    source_inputs = json.loads(native_manifest.read_text())
+    _verify_reader_identity(
+        source_inputs, "source", ROOT / case.original, case.original_sha256, seed
+    )
+    _verify_reader_identity(
+        json.loads(candidate_manifest.read_text()), "candidate",
+        ROOT / case.interactive, case.interactive_sha256, seed
+    )
+    captures = load_native_captures(ROOT / case.original, native, seed)
+    snapshot_sha = _sha_file(native / "source-capture.json")
+    expected_html = set()
+    for capture, saved in zip(captures, generation["bindings"], strict=True):
+        filename = Path(capture.runtime_filename)
+        relative = filename.with_suffix(".html")
+        if filename.is_absolute() or ".." in filename.parts or relative in expected_html:
+            raise ValueError("original native output path is unsafe or duplicate")
+        expected_html.add(relative)
+        html = candidate / relative
+        if (
+            not html.resolve(strict=True).is_relative_to(candidate)
+            or Path(saved["html_path"]).resolve(strict=True) != html.resolve()
+            or Path(saved["source_svg"]).resolve(strict=True) != Path(capture.svg_path)
+            or saved["ordinal"] != capture.ordinal
+            or saved["receiver_ordinal"] != capture.receiver_ordinal
+            or saved["receiver_names"] != list(capture.receiver_names)
+            or saved["runtime_filename"] != capture.runtime_filename
+            or saved["source_svg_sha256"] != capture.svg_sha256
+            or saved["source_snapshot_sha256"] != snapshot_sha
+            or saved["html_sha256"] != _sha_file(html)
+        ):
+            raise ValueError("original native output binding mismatch")
+    if expected_html != {
+        p.relative_to(candidate) for p in candidate.rglob("*")
+        if p.suffix.lower() == ".html"
+    }:
+        raise ValueError("original candidate output inventory differs")
+    if _sha_file(generation_path) != generation_sha:
+        raise ValueError("original generation changed during validation")
+    return captures, {
+        "original_evidence": str(prior),
+        "native_directory": str(native),
+        "generation_sha256": generation_sha,
+        "source_provenance_sha256": _sha_file(native / "source-provenance.json"),
+        "source_snapshot_sha256": snapshot_sha,
+        "source_manifest_sha256": source_sha,
+        "prior_candidate_manifest_sha256": candidate_sha,
+        "source_svg_sha256": [capture.svg_sha256 for capture in captures],
+        "original_product": recorded,
+        "current_product": current,
+        "changed_interactive_paths": changed,
+        "seed": seed,
+        "original_source_data_locator": source_inputs.get("settings_context", {}).get("STARPLOT_DATA_PATH"),
+        "mode": "reused-read-only-native-capture",
+    }
+
+
+def _compare_reused_inputs(source_manifest, candidate_manifest, case, proof):
+    if _sha_file(source_manifest) != proof["source_manifest_sha256"]:
+        raise ValueError("original source input manifest changed during reuse")
+    source = json.loads(source_manifest.read_text())
+    candidate = json.loads(candidate_manifest.read_text())
+    _verify_reader_identity(
+        candidate, "candidate", ROOT / case.interactive,
+        case.interactive_sha256, proof["seed"],
+    )
+    comparison = compare_input_records(source, candidate)
+    # A past native render is only a reference in the same execution context.
+    # Prior source and new candidate work directories necessarily differ; the
+    # observer's ambient search list records those paths separately.
+    for key in ("settings_context", "runtime"):
+        if source.get(key) != candidate.get(key):
+            comparison["differences"].append(f"reused native {key} differs")
+    def ambient(manifest):
+        return [{key: value for key, value in row.items() if key != "searched"}
+                for row in manifest.get("ambient_context", [])]
+    if ambient(source) != ambient(candidate):
+        comparison["differences"].append("reused native ambient context differs")
+    if comparison["differences"] and comparison["status"] == "PASS":
+        comparison["status"] = "FAIL"
+    return comparison
+
+
 def _run_transformed_example(
     stem: str,
     evidence_root: Path,
@@ -336,6 +520,8 @@ def _run_transformed_example(
     transport: str,
     browser: bool,
     browser_policy: str | None = None,
+    reuse_native_from: Path | None = None,
+    source_revision: str | None = None,
 ) -> dict:
     """B1 generation + provenance; optional browser matrix; C/D remain missing."""
     if transport != "inline":
@@ -353,6 +539,11 @@ def _run_transformed_example(
     if not locator.is_dir() or not os.access(locator, os.R_OK | os.X_OK):
         raise ValueError(f"invalid Starplot data locator: {locator}")
     evidence = (Path(evidence_root) / f"{stem}-source-transformed-v1").resolve()
+    prior = Path(reuse_native_from).resolve(strict=True) if reuse_native_from is not None else None
+    if source_revision is not None and prior is None:
+        raise ValueError("source-revision requires native reuse")
+    if prior is not None and (evidence.is_relative_to(prior) or prior.is_relative_to(evidence)):
+        raise ValueError("native reuse output must be separate from immutable evidence")
     evidence.mkdir(parents=True, exist_ok=False)
     original, paired = ROOT / case.original, ROOT / case.interactive
     record = {
@@ -388,13 +579,23 @@ def _run_transformed_example(
     try:
         os.environ["STARPLOT_DATA_PATH"] = str(locator)
         os.environ["PYTHONHASHSEED"] = str(GENERATOR_RANDOM_SEED)
-        captures = capture_native_exports(
-            original,
-            evidence / "native",
-            seed=GENERATOR_RANDOM_SEED,
-            record_inputs=True,
-        )
-        record["generator_rc"]["native"] = 0
+        if prior is None:
+            captures = capture_native_exports(
+                original,
+                evidence / "native",
+                seed=GENERATOR_RANDOM_SEED,
+                record_inputs=True,
+            )
+            record["generator_rc"]["native"] = 0
+        else:
+            captures, reuse = _prepare_native_reuse(
+                prior, case, record["product_source_start"], source_revision
+            )
+            # Preserve downstream native/ lookups without copying gigabytes or
+            # pretending the original generator ran in this receipt.
+            (evidence / "native").symlink_to(prior / "native", target_is_directory=True)
+            record["native_reuse"] = reuse
+            record["environment"]["source_data_locator"] = reuse["original_source_data_locator"]
         candidate = evidence / "candidate"
         candidate.mkdir(exist_ok=False)
         env = os.environ.copy()
@@ -416,6 +617,15 @@ def _run_transformed_example(
         if rc:
             raise RuntimeError(f"interactive generator failed: {rc}")
         bindings = bind_outputs(captures, candidate)
+        after_candidate = product_source_provenance() if prior is not None else None
+        if prior is not None and (
+            any(b.source_snapshot_sha256 != reuse["source_snapshot_sha256"] for b in bindings)
+            or _sha_file(prior / "generation.json") != reuse["generation_sha256"]
+            or _sha_file(prior / "native/source-provenance.json") != reuse["source_provenance_sha256"]
+            or after_candidate["product_dirty"]
+            or after_candidate["trees"] != record["product_source_start"]["trees"]
+        ):
+            raise ValueError("native reuse source or product changed during generation")
         record["bindings"] = [
             {
                 "ordinal": b.capture.ordinal,
@@ -432,8 +642,11 @@ def _run_transformed_example(
         ]
     except Exception as exc:  # noqa: BLE001
         record["generation_error"] = f"{type(exc).__name__}: {exc}"
-        if record["generator_rc"]["native"] is None:
-            record["native_failure_rc_status"] = "not exposed by capture_native_exports"
+        if record["generator_rc"]["native"] is None and "native_reuse" not in record:
+            record["native_failure_rc_status"] = (
+                "native reuse refused before candidate generation" if prior is not None
+                else "not exposed by capture_native_exports"
+            )
     finally:
         for key, value in previous.items():
             if value is None:
@@ -456,7 +669,10 @@ def _run_transformed_example(
         try:
             source_manifest = evidence / "native" / "source-input-data.json"
             candidate_manifest = candidate / "candidate-input-data.json"
-            comparison = compare_input_records(source_manifest, candidate_manifest)
+            comparison = (
+                _compare_reused_inputs(source_manifest, candidate_manifest, case, reuse)
+                if prior is not None else compare_input_records(source_manifest, candidate_manifest)
+            )
             provenance = {
                 "status": f"OBSERVED_READER_INPUTS_V1:{comparison['status']}",
                 "source_manifest_sha256": _sha_file(source_manifest),
@@ -595,6 +811,31 @@ def _run_transformed_example(
         and not end["product_dirty"]
         and start["trees"] == end["trees"]
     )
+    reuse_error = None
+    if prior is not None:
+        if not record["product_source_clean_stable"]:
+            reuse_error = "native reuse product source changed or was dirty"
+        elif "native_reuse" in record:
+            try:
+                if (
+                    (evidence / "native").resolve(strict=True) != prior / "native"
+                    or _sha_file(prior / "generation.json") != reuse["generation_sha256"]
+                    or _sha_file(prior / "native/source-provenance.json") != reuse["source_provenance_sha256"]
+                    or _sha_file(prior / "native/source-input-data.json") != reuse["source_manifest_sha256"]
+                    or _sha_file(prior / "native/source-capture.json") != reuse["source_snapshot_sha256"]
+                    or any(_sha_file(Path(capture.svg_path)) != capture.svg_sha256 for capture in captures)
+                ):
+                    raise ValueError("original native evidence changed")
+                reuse["verified_at_end"] = True
+            except (OSError, ValueError) as exc:
+                reuse_error = f"native reuse evidence no longer verifies: {exc}"
+                reuse["verified_at_end"] = False
+    if reuse_error:
+        record["generation_error"] = reuse_error
+        provenance["status"] = "OBSERVED_READER_INPUTS_V1:BLOCKED"
+        provenance["reason"] = record["generation_error"]
+        if isinstance(browser_result, dict) and browser_result["status"] != "FAIL":
+            browser_result["status"] = "UNVERIFIED"
     record["browser"] = browser_result if browser_result is not None else "NOT_RUN"
     record["missing_obligations"] = (
         ["B2", "C", "D"] if provenance["status"].endswith(":BLOCKED") else ["C", "D"]
@@ -1575,6 +1816,8 @@ def run_example(
     *,
     contract: str = "legacy-v1",
     browser_policy: str | None = None,
+    reuse_native_from: Path | None = None,
+    source_revision: str | None = None,
 ) -> dict:
     if contract == "source-transformed-v1":
         return _run_transformed_example(
@@ -1583,9 +1826,13 @@ def run_example(
             transport=transport,
             browser=browser,
             browser_policy=browser_policy,
+            reuse_native_from=reuse_native_from,
+            source_revision=source_revision,
         )
     if contract != "legacy-v1":
         raise ValueError(f"unknown evidence contract: {contract}")
+    if reuse_native_from is not None or source_revision is not None:
+        raise ValueError("native reuse requires source-transformed-v1")
     evidence = evidence_root / stem
     suffix = ""
     if transport != "inline":
@@ -1756,6 +2003,12 @@ def main():
     browser_policy = opt("browser-policy", None)
     browser = "--no-browser" not in opts
     svgref = "--no-svgref" not in opts
+    reuse_native_from = opt("reuse-native-from", None)
+    source_revision = opt("source-revision", None)
+    if reuse_native_from is not None and (len(args) != 1 or contract != "source-transformed-v1"):
+        raise ValueError("native reuse requires exactly one source-transformed-v1 example")
+    if source_revision is not None and reuse_native_from is None:
+        raise ValueError("source-revision requires native reuse")
 
     summary = []
     for stem in args:
@@ -1769,6 +2022,8 @@ def main():
                 transport=transport,
                 contract=contract,
                 browser_policy=browser_policy,
+                reuse_native_from=Path(reuse_native_from) if reuse_native_from is not None else None,
+                source_revision=source_revision,
             ).get("verdict")
         )
     for stem, verdict in zip(args, summary):

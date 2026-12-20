@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 import random
+import subprocess
 from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
@@ -375,6 +376,158 @@ def test_transformed_generation_binds_input_manifests_and_records_provenance(
     assert record["missing_obligations"] == ["C", "D"]
     assert record["verdict"]["missing_obligations"] == ["C", "D"]
     assert result["verdict"]["verdict"] == "UNVERIFIED"
+
+
+def _git_fixture(root, monkeypatch):
+    """Use a real temporary Git repository to exercise source tree boundaries."""
+    def git(*args):
+        return subprocess.check_output(["git", *args], cwd=root, text=True).strip()
+
+    git("init", "-q")
+    git("config", "user.email", "fixture@example.invalid")
+    git("config", "user.name", "Fixture")
+    interactive = root / "src/starplot/interactive/runtime.js"
+    interactive.parent.mkdir(parents=True)
+    interactive.write_text("old runtime")
+    native = root / "src/starplot/native.py"
+    native.write_text("old native")
+    git("add", ".")
+    git("commit", "-qm", "original")
+    monkeypatch.setattr(harness, "_product_git", git)
+    return git, interactive, native
+
+
+def test_native_reuse_admits_only_committed_interactive_changes(tmp_path, monkeypatch):
+    root = tmp_path / "repo"
+    make_pair(root)
+    git, interactive, native = _git_fixture(root, monkeypatch)
+    before = harness.product_source_provenance()
+    generation = {
+        "product_source_start": before,
+        "product_source_end": before,
+        "product_source_clean_stable": True,
+    }
+    interactive.write_text("updated runtime")
+    with pytest.raises(ValueError, match="clean committed"):
+        harness._reuse_product_origin(generation, harness.product_source_provenance(), None)
+    git("add", ".")
+    git("commit", "-qm", "interactive change")
+    current = harness.product_source_provenance()
+    recorded, changed = harness._reuse_product_origin(generation, current, None)
+    assert recorded == before
+    assert changed == ["src/starplot/interactive/runtime.js"]
+    recorded, changed = harness._reuse_product_origin({}, current, before["revision"])
+    assert recorded["legacy_revision_supplied"] is True
+    assert recorded["trees"] == before["trees"]
+    assert changed == ["src/starplot/interactive/runtime.js"]
+    with pytest.raises(ValueError, match="explicit source-revision"):
+        harness._reuse_product_origin({}, current, None)
+    with pytest.raises(ValueError, match="legacy generation"):
+        harness._reuse_product_origin(generation, current, before["revision"])
+    bad = dict(generation, product_source_end=dict(before, product_dirty=True))
+    with pytest.raises(ValueError, match="clean stable"):
+        harness._reuse_product_origin(bad, current, before["revision"])
+    bad = dict(generation, product_source_end=dict(before, trees=current["trees"]))
+    with pytest.raises(ValueError, match="clean stable"):
+        harness._reuse_product_origin(bad, current, None)
+    native.write_text("changed native")
+    git("add", ".")
+    git("commit", "-qm", "noninteractive change")
+    with pytest.raises(ValueError, match="noninteractive"):
+        harness._reuse_product_origin(generation, harness.product_source_provenance(), None)
+    original = root / "examples/nested/fixture.py"
+    original.write_text(original.read_text() + "\n# changed source\n")
+    git("add", ".")
+    git("commit", "-qm", "example change")
+    with pytest.raises(ValueError, match="noninteractive"):
+        harness._reuse_product_origin(generation, harness.product_source_provenance(), None)
+
+
+def test_native_reuse_reexports_candidate_without_mutating_original_evidence(
+    tmp_path, monkeypatch, configured_data
+):
+    root = tmp_path / "repo"
+    name, _, paired = make_pair(root)
+    monkeypatch.setattr(harness, "ROOT", root)
+    git, interactive, _ = _git_fixture(root, monkeypatch)
+    result = harness.run_example(
+        name, tmp_path / "prior", browser=False, contract="source-transformed-v1"
+    )
+    prior = Path(result["record_path"]).parent
+    old = json.loads((prior / "generation.json").read_text())
+    assert old["actual_read_provenance"]["status"] == "OBSERVED_READER_INPUTS_V1:PASS"
+    assert old["product_source_clean_stable"] is True
+    previous = {p.relative_to(prior): sha(p) for p in prior.rglob("*") if p.is_file()}
+    interactive.write_text("current runtime")
+    git("add", ".")
+    git("commit", "-qm", "updated product")
+    monkeypatch.setattr(
+        harness, "capture_native_exports", lambda *a, **kw: pytest.fail("native was rerun")
+    )
+    runner = harness.run_script
+    candidate_calls = []
+    def rerun(script, *args, **kwargs):
+        candidate_calls.append(script)
+        return runner(script, *args, **kwargs)
+    monkeypatch.setattr(harness, "run_script", rerun)
+    result = harness.run_example(
+        name, tmp_path / "current", browser=False, contract="source-transformed-v1",
+        reuse_native_from=prior,
+    )
+    current = Path(result["record_path"]).parent
+    record = json.loads((current / "generation.json").read_text())
+    assert record["actual_read_provenance"]["status"] == "OBSERVED_READER_INPUTS_V1:PASS", record.get("actual_read_provenance")
+    assert record["generator_rc"] == {"native": None, "interactive": 0}
+    assert record["product_source_clean_stable"] is True
+    assert candidate_calls == [paired]
+    assert (current / "native").is_symlink()
+    assert (current / "native").resolve() == prior / "native"
+    reuse = record["native_reuse"]
+    assert reuse["generation_sha256"] == previous[Path("generation.json")]
+    assert reuse["source_manifest_sha256"] == old["actual_read_provenance"]["source_manifest_sha256"]
+    assert reuse["changed_interactive_paths"] == ["src/starplot/interactive/runtime.js"]
+    assert reuse["original_product"] == old["product_source_end"]
+    assert reuse["current_product"] == record["product_source_end"]
+    assert [b["source_svg_sha256"] for b in record["bindings"]] == [
+        b["source_svg_sha256"] for b in old["bindings"]
+    ]
+    assert all(Path(b["html_path"]).is_relative_to(current) for b in record["bindings"])
+    assert record["browser"] == "NOT_RUN"
+    assert record["verdict"]["verdict"] == "UNVERIFIED"
+    assert previous == {p.relative_to(prior): sha(p) for p in prior.rglob("*") if p.is_file()}
+
+    with pytest.raises(ValueError, match="separate"):
+        harness.run_example(name, prior / "new", browser=False,
+            contract="source-transformed-v1", reuse_native_from=prior)
+
+    case = harness.discover_examples(root).cases[0]
+    product = harness.product_source_provenance()
+    for damage in ("source", "manifest_hash", "svg_binding", "dirty"):
+        broken = json.loads(json.dumps(old))
+        if damage == "source":
+            broken["source"]["original_sha256"] = "0" * 64
+        elif damage == "manifest_hash":
+            broken["actual_read_provenance"]["source_manifest_sha256"] = "0" * 64
+        elif damage == "svg_binding":
+            broken["bindings"][0]["source_svg_sha256"] = "0" * 64
+        elif damage == "dirty":
+            broken["product_source_end"]["product_dirty"] = True
+        (prior / "generation.json").write_text(json.dumps(broken))
+        with pytest.raises(ValueError):
+            harness._prepare_native_reuse(prior, case, product, None)
+    (prior / "generation.json").write_text(json.dumps(old))
+
+    # Actual input and execution-context drift in a newly generated candidate
+    # is never allowed to inherit the old reader-input PASS.
+    manifest = current / "candidate/candidate-input-data.json"
+    candidate_input = json.loads(manifest.read_text())
+    candidate_input["settings_context"]["STARPLOT_LANGUAGE"] = "other"
+    manifest.write_text(json.dumps(candidate_input))
+    comparison = harness._compare_reused_inputs(
+        prior / "native/source-input-data.json", manifest, case, reuse
+    )
+    assert comparison["status"] == "FAIL"
+    assert "reused native settings_context differs" in comparison["differences"]
 
 
 @pytest.mark.parametrize("failure", ["native", "candidate", "mutation"])
