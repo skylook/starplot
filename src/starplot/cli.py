@@ -167,6 +167,7 @@ def create_server(
         if (
             not hasattr(os, "O_NOFOLLOW")
             or not hasattr(os, "O_DIRECTORY")
+            or not hasattr(os, "O_NONBLOCK")
             or os.open not in os.supports_dir_fd
         ):
             raise NotImplementedError(

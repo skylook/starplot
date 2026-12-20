@@ -356,14 +356,18 @@ class TestServe:
         with pytest.raises(ValueError, match="no matching HTML page"):
             cli.serve(scene_dir, open_browser=False)
 
+    @pytest.mark.parametrize("missing", ["dir_fd", "O_NONBLOCK"])
     def test_restricted_scene_requires_secure_descriptor_support(
-        self, tmp_path, monkeypatch,
+        self, tmp_path, monkeypatch, missing,
     ):
         scene_dir = tmp_path / "chart.scene"
         scene_dir.mkdir()
         page = tmp_path / "chart.html"
         page.write_text("chart")
-        monkeypatch.setattr(cli.os, "supports_dir_fd", set())
+        if missing == "dir_fd":
+            monkeypatch.setattr(cli.os, "supports_dir_fd", set())
+        else:
+            monkeypatch.delattr(cli.os, missing, raising=False)
         with pytest.raises(NotImplementedError, match="POSIX no-follow"):
             cli.create_server(
                 tmp_path, port=0, allowed_page=page, allowed_bundle=scene_dir,
