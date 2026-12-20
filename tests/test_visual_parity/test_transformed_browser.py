@@ -37,6 +37,54 @@ ROOT = Path(__file__).resolve().parents[2]
 EPHEMERIS = ROOT / "de440s.bsp"
 
 
+def test_checkpoint_strict_json_and_atomic_replacement(tmp_path, monkeypatch):
+    path = tmp_path / "receipt.json"
+    tb.write_checkpoint(path, {"key": ("example", 0, "inline", 1, "initial")})
+    original = path.read_bytes()
+    with pytest.raises(ValueError):
+        tb.write_checkpoint(path, {"measurement": float("nan")})
+    assert path.read_bytes() == original
+
+    def interrupted(*args):
+        raise OSError("interrupted publication")
+
+    monkeypatch.setattr(tb.os, "replace", interrupted)
+    with pytest.raises(OSError, match="interrupted"):
+        tb.write_checkpoint(path, {"stage": "replacement"})
+    assert path.read_bytes() == original
+    assert list(tmp_path.iterdir()) == [path]
+
+
+def test_checkpoint_write_failure_does_not_prevent_cleanup():
+    cleaned = []
+
+    def fail():
+        raise OSError("receipt write failed")
+
+    with pytest.raises(OSError, match="receipt write failed"):
+        tb._cleanup_with_checkpoint(fail, lambda: cleaned.append(True))
+    assert cleaned == [True]
+
+
+def test_interrupted_checkpoint_keeps_full_required_inventory(tmp_path):
+    captures = [SimpleNamespace(ordinal=0), SimpleNamespace(ordinal=1)]
+    required = tb._required_matrix_cells(captures, "example.py", (1, 2))
+    assert len(required) == 32 and len(set(required)) == 32
+    assert required[0][-1] == "initial" and required[-1][-1] == "final_reset"
+    inventory = "a" * 64
+    tb.write_checkpoint(tmp_path / "header.json", {"required_cells": required})
+    tb.write_checkpoint(tmp_path / "first.json", {"key": required[0]})
+    # The actual judge still receives the complete required inventory, not a
+    # prefix inferred from a partial or interrupted cell receipt.
+    saved = json.loads((tmp_path / "header.json").read_text())
+    keys = tuple(tuple(key) for key in saved["required_cells"])
+    records = {"scope_kind": "local", "inventory_sha256": inventory, "cells": []}
+    verdict = judge.transformed_evidence_status(records, keys, inventory_sha256=inventory)
+    assert verdict == judge.transformed_evidence_status(records, required, inventory_sha256=inventory)
+    assert len(verdict["missing"]) == len(required)
+    assert verdict["status"] != "PASS"
+
+
 def _png_bytes(width: int, height: int, color=(240, 240, 240, 255)) -> bytes:
     buf = io.BytesIO()
     Image.new("RGBA", (width, height), color).save(buf, format="PNG")

@@ -68,11 +68,12 @@ def load_replay(
         non_runtime = sorted(set(changed) - allowed)
         if non_runtime:
             # Narrow opt-in for the independently reviewed publication and
-            # local-serving fixes. Native geometry, source readers, fonts,
+            # local-serving fixes and external-only export defaults. Native geometry, source readers, fonts,
             # manifests and all example changes remain outside this exception.
             export_boundary = {
                 "src/starplot/cli.py",
                 "src/starplot/interactive/web_export.py",
+                "src/starplot/interactive/plots.py",
             }
             if not reviewed_export_delta_sha256 or not set(non_runtime) <= export_boundary:
                 raise ValueError("saved product differs beyond inline runtime scripts")
@@ -196,6 +197,18 @@ def replay(
     policy = harness._BROWSER_POLICIES[policy_name]
     stem = Path(captures[0].source.original).stem
     rt, ort = getattr(browser_policies, policy["resize_target_fn"])(captures[0])
+    record = {
+        "policy": policy_name,
+        "provenance": provenance,
+        "matrix_status": None,
+        "browser_evidence_sha256": None,
+        "unmodified_doubleclick_reset": None,
+        "visual_review": "pending independent review",
+        "scope_complete": False,
+        "stage": "matrix-running",
+    }
+    provisional = output / "replay-progress.json"
+    transformed_browser.write_checkpoint(provisional, record)
     matrix = transformed_browser.run_matrix(
         captures,
         bindings,
@@ -206,7 +219,14 @@ def replay(
         offline_gate=bool(policy["offline_gate"]),
         identity_selector=getattr(browser_policies, policy["identity_selector"]),
         crop_box_provider=getattr(browser_policies, policy["crop_box_provider"]),
+        checkpoint_provenance=provenance,
     )
+    record.update(
+        matrix_status=matrix["status"],
+        browser_evidence_sha256=harness._sha_file(output / "browser/browser-evidence.json"),
+        stage="reset-running",
+    )
+    transformed_browser.write_checkpoint(provisional, record)
     vp = (
         max(1100, math.ceil(captures[0].width) + 240, rt[0] + 240),
         max(1000, math.ceil(captures[0].height) + 240, rt[1] + 240),
@@ -215,19 +235,11 @@ def replay(
         Path(bindings[0].html_path),
         viewport=vp,
         offline_gate=bool(policy["offline_gate"]),
+        checkpoint_directory=output / "reset-checkpoints",
     )
-    record = {
-        "policy": policy_name,
-        "provenance": provenance,
-        "matrix_status": matrix["status"],
-        "browser_evidence_sha256": harness._sha_file(
-            output / "browser/browser-evidence.json"
-        ),
-        "unmodified_doubleclick_reset": reset,
-        "visual_review": "pending independent review",
-        "scope_complete": False,
-    }
-    (output / "replay.json").write_text(json.dumps(record, indent=2))
+    record.update(unmodified_doubleclick_reset=reset, stage="observations-written")
+    transformed_browser.write_checkpoint(output / "replay.json", record)
+    transformed_browser.write_checkpoint(provisional, record)
     return record
 
 

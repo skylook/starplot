@@ -18,7 +18,9 @@ import http.server
 import io
 import json
 import math
+import os
 import re
+import tempfile
 import threading
 from collections import deque
 from collections.abc import Mapping
@@ -80,6 +82,42 @@ def _local_or_nonnetwork(url: str, port: int) -> bool:
 
 def _sha_bytes(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
+
+
+def write_checkpoint(path: Path, payload) -> None:
+    """Publish a complete, JSON-safe receipt before potentially blocking I/O."""
+    data = json.dumps(payload, indent=2, allow_nan=False).encode("utf-8")
+    fd, temporary = tempfile.mkstemp(prefix=f".{path.name}.", dir=path.parent)
+    try:
+        with os.fdopen(fd, "wb") as stream:
+            stream.write(data)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary, path)
+    finally:
+        Path(temporary).unlink(missing_ok=True)
+
+
+def _required_matrix_cells(captures, stem, dprs):
+    return tuple(
+        (stem, cap.ordinal, "inline", dpr, state)
+        for cap in captures for dpr in dprs for state in STATES_ORDER
+    )
+
+
+def _cleanup_with_checkpoint(mark, cleanup):
+    # A receipt I/O failure must still fail the run, but cannot prevent cleanup.
+    try:
+        mark()
+    finally:
+        cleanup()
+
+
+def _shutdown_server(server):
+    try:
+        server.shutdown()
+    finally:
+        server.server_close()
 
 
 def _rel_posix(root: Path, target: Path) -> str:
@@ -1129,6 +1167,7 @@ def run_matrix(
     identity_selector=None,
     crop_box_provider=None,
     offline_gate: bool = False,
+    checkpoint_provenance=None,
 ) -> dict:
     """Execute the full H3 8-state × DPR matrix in real Chrome and write browser-evidence.json.
 
@@ -1170,6 +1209,42 @@ def run_matrix(
     staged_snapshot.write_bytes((native_parent / "source-capture.json").read_bytes())
     snapshot_receipt = build_file_receipt(out_dir, staged_snapshot)
 
+    # The required inventory must never shrink to the prefix that happened
+    # to finish before a browser/driver interruption.
+    required_tuple = _required_matrix_cells(captures, stem, dprs)
+    checkpoint_dir = out_dir / "checkpoints"
+    checkpoint_dir.mkdir(exist_ok=False)
+    header = {
+        "schema": "transformed-browser-checkpoint-v1",
+        "inventory_sha256": inventory_sha256,
+        "required_cells": required_tuple,
+        "required_controls": [
+            "post_resize_wheel_zoom", "opposite_figure_resize",
+            "rectangular_zoom_not_applicable",
+        ] if 1 in dprs and any(cap.ordinal == 0 for cap in captures) else [],
+        "source_snapshot": snapshot_receipt,
+        "bindings": [
+            {
+                "ordinal": cap.ordinal,
+                "source_svg_sha256": cap.svg_sha256,
+                "source_snapshot_sha256": binding.source_snapshot_sha256,
+                "html_sha256": binding.html_sha256,
+            }
+            for cap, binding in zip(captures, bindings, strict=True)
+        ],
+        "policies": {
+            "identity_selector": getattr(identity_selector, "policy_name", "all-source-targets-v1"),
+            "crop_box_provider": getattr(crop_box_provider, "policy_name", "fixed-fraction-v1"),
+            "resize_target": resize_target,
+            "opposite_resize_target": opposite_resize_target,
+            "dprs": dprs,
+            "offline_gate": bool(offline_gate),
+        },
+        "provenance": checkpoint_provenance,
+        "browser_version": None,
+    }
+    write_checkpoint(checkpoint_dir / "header.json", header)
+
     handler = functools.partial(_QuietHandler, directory=str(out_dir))
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
     port = server.server_port
@@ -1177,15 +1252,26 @@ def run_matrix(
     server_thread.start()
 
     cells: list[dict] = []
-    required_cells: list[tuple] = []
     controls: list[dict] = []
     policy_stats: dict[str, dict] = {}
 
+    def stage(name, **details):
+        # This receipt is a progress marker, never an acceptance verdict.
+        write_checkpoint(checkpoint_dir / "stage.json", {
+            "stage": name, "completed_cells": len(cells),
+            "required_cell_count": len(required_tuple),
+            "completed_controls": len(controls), **details,
+        })
+
     try:
+        stage("browser-launch")
         with sync_playwright() as pw:
             browser = _launch_browser(pw)
             browser_version = browser.version
             try:
+                header["browser_version"] = browser_version
+                write_checkpoint(checkpoint_dir / "header.json", header)
+                stage("browser-running")
                 for cap, binding in zip(captures, bindings, strict=True):
                     validate_resize_target((cap.width, cap.height), resize_target)
                     validate_resize_target((cap.width, cap.height), opposite_resize_target)
@@ -1288,7 +1374,7 @@ def run_matrix(
 
                         for state in STATES_ORDER:
                             key = (stem, cap.ordinal, "inline", dpr, state)
-                            required_cells.append(key)
+                            stage("cell-running", key=key)
                             cell_dir = (
                                 out_dir
                                 / f"ord{cap.ordinal}-dpr{dpr}"
@@ -1951,6 +2037,10 @@ def run_matrix(
                                 "external_requests": list(external_requests),
                                 "error": "; ".join(driver_errors) if driver_errors else None,
                             }
+                            write_checkpoint(
+                                checkpoint_dir / f"ord{cap.ordinal}-dpr{dpr}-{state}.json",
+                                cell,
+                            )
                             cells.append(cell)
 
                         # Supplementary controls (contract §3) on ordinal 0, DPR 1.
@@ -1970,6 +2060,7 @@ def run_matrix(
                                     "y_range": pw_obs["y_range"],
                                 }
                             )
+                            write_checkpoint(checkpoint_dir / "controls.json", controls)
                             # 2) opposite-target nonuniform resize control
                             otw, oth = opposite_resize_target
                             cand_page.evaluate(
@@ -1984,6 +2075,7 @@ def run_matrix(
                                     "layout_css": opp_obs["layout_css"],
                                 }
                             )
+                            write_checkpoint(checkpoint_dir / "controls.json", controls)
                             # 3) rectangular zoom not_applicable proof
                             dragmode_info = cand_page.evaluate(
                                 """() => ({
@@ -1998,12 +2090,20 @@ def run_matrix(
                                     "evidence": dragmode_info,
                                 }
                             )
+                            write_checkpoint(checkpoint_dir / "controls.json", controls)
 
-                        ctx.close()
+                        _cleanup_with_checkpoint(
+                            functools.partial(stage, "context-close", ordinal=cap.ordinal, dpr=dpr),
+                            ctx.close,
+                        )
+                        stage("context-closed", ordinal=cap.ordinal, dpr=dpr)
             finally:
-                browser.close()
+                _cleanup_with_checkpoint(lambda: stage("browser-close"), browser.close)
+                stage("playwright-stop")
+        stage("playwright-stopped")
     finally:
-        server.shutdown()
+        _cleanup_with_checkpoint(lambda: stage("server-shutdown"), lambda: _shutdown_server(server))
+        stage("server-stopped")
 
     records = {
         "inventory_sha256": inventory_sha256,
@@ -2012,7 +2112,6 @@ def run_matrix(
         "scope_kind": "local",
         "cells": cells,
     }
-    required_tuple = tuple(required_cells)
     status = judge.transformed_evidence_status(
         records, required_tuple, inventory_sha256=inventory_sha256,
         source_snapshot_bytes=(
@@ -2047,7 +2146,8 @@ def run_matrix(
         },
         "records": records,
     }
-    (out_dir / "browser-evidence.json").write_text(json.dumps(payload, indent=2))
+    write_checkpoint(out_dir / "browser-evidence.json", payload)
+    stage("matrix-receipt-written")
     return {
         "browser_version": browser_version,
         "inventory_sha256": inventory_sha256,
@@ -2063,20 +2163,34 @@ def verify_unmodified_doubleclick_reset(
     *,
     viewport: tuple[int, int] = (1000, 900),
     offline_gate: bool = False,
+    checkpoint_directory: Path | None = None,
 ) -> dict:
     """Prove physical double-click resets axes on an unmodified candidate page (zero DOM hooks)."""
     from playwright.sync_api import sync_playwright
 
     html_path = Path(html_path).resolve()
+    if checkpoint_directory is not None:
+        checkpoint_directory.mkdir(exist_ok=False)
+        write_checkpoint(checkpoint_directory / "header.json", {
+            "html_sha256": _sha_bytes(html_path.read_bytes()),
+            "viewport": viewport, "offline_gate": bool(offline_gate),
+        })
+
+    def reset_stage(name):
+        if checkpoint_directory is not None:
+            write_checkpoint(checkpoint_directory / "stage.json", {"stage": name})
+
     handler = functools.partial(_QuietHandler, directory=str(html_path.parent))
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
     port = server.server_port
     threading.Thread(target=server.serve_forever, daemon=True).start()
     external_requests: list[str] = []
     try:
+        reset_stage("browser-launch")
         with sync_playwright() as pw:
             browser = _launch_browser(pw)
             try:
+                reset_stage("browser-running")
                 ctx = browser.new_context(
                     viewport={"width": int(viewport[0]), "height": int(viewport[1])}
                 )
@@ -2131,17 +2245,23 @@ def verify_unmodified_doubleclick_reset(
                     "document.getElementById('starplot-chart')._fullLayout.xaxis.range.slice()"
                 )
                 fired = bool(page.evaluate("window.__unmodDbl"))
-                return {
+                observation = {
                     "initial_x": initial_x,
                     "dragged_x": dragged_x,
                     "reset_x": reset_x,
                     "plotly_doubleclick": fired,
                     "external_requests": list(external_requests),
                 }
+                if checkpoint_directory is not None:
+                    write_checkpoint(checkpoint_directory / "observation.json", observation)
             finally:
-                browser.close()
+                _cleanup_with_checkpoint(lambda: reset_stage("browser-close"), browser.close)
+                reset_stage("playwright-stop")
+        reset_stage("playwright-stopped")
     finally:
-        server.shutdown()
+        _cleanup_with_checkpoint(lambda: reset_stage("server-shutdown"), lambda: _shutdown_server(server))
+        reset_stage("server-stopped")
+    return observation
 
 
 def evaluate_chrome_counterexample(
