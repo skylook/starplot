@@ -157,7 +157,7 @@ Scalar markers and custom-symbol batches may use separate HTML-only pick carrier
 | Feature | Behavior |
 |---|---|
 | Circle/square marker batches | Supported — sparse batches become Plotly traces; dense batches preserve source draw order through vector chunks or the bounded native-circle raster compositor |
-| Public complex symbols (`star`, `plus`, `ellipse`, `satellite`, `circle_cross`, …) | Paint through native leaves; supplied supported metadata uses a separate pick carrier. Other scene restrictions still apply. |
+| Public complex symbols (`star`, `plus`, `ellipse`, `satellite`, `circle_cross`, …) | Paint through native leaves at fixed screen-pixel dimensions during navigation, including compound child offsets. Supplied supported metadata uses a separate pick carrier. Other scene restrictions still apply. |
 | Direct native marker nodes other than circle/square | Refused — `compound/unsupported symbol`; public symbol conversion normally avoids these nodes |
 | Dashed scalar markers and complex-symbol leaf paint | Supported through native leaves, subject to the other scene limits |
 | Dashed circle/square batches in the data plane | Native basic-shape paint plus grid picking; original butt/round/square caps supported. Budget: visible rows plus wrapper and referenced gradient-definition overhead must not exceed 65,536. This does not extend `to_plotly()` support. |
@@ -190,7 +190,8 @@ The listed unsupported combinations are rejected explicitly. Passing preflight e
 
 An internal finalized `Composition` may explicitly select
 `native_paint_surface="unified-leaf"` before `compile_composition()`. This emits
-native descriptor version 3 (loader 1.4) and paints admitted vector leaves in
+native descriptor version 3 (loader 1.4), or version 4 when fixed marker
+anchors are present, and paints admitted vector leaves in
 source order on one figure-screen host, including interleaved clipped data,
 fixed content and attached text within isolated opacity groups. The default
 remains unchanged. This mode refuses visible sparse Plotly marker traces,
@@ -214,6 +215,14 @@ broadphase scales use those same exact coefficients; final per-point picking
 still uses Plotly's converters. Nonlinear, degenerate, nonfinite or range-break
 axes refuse explicitly. Bundle upgrades must revalidate this private contract
 with fractional zoom/pan, reversed axes, fixed-size dense glyphs and real picks.
+
+For public marker symbols represented by native paths or compound leaves, the
+recorder stores the original marker's explicit world anchor. Native descriptor
+version 4 (loader 1.7) keeps all child geometry screen-fixed around that anchor
+while retaining data-plane clipping, paint order and identity carriers. True-size
+celestial objects and ordinary data polygons continue to scale with the axes.
+This feature is available through `export_html()`; the standard Figure adapter
+refuses fixed-anchor descriptors rather than changing their geometry.
 
 ## Internal typed business metadata
 

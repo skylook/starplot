@@ -1835,6 +1835,7 @@
       && effective["stroke-dasharray"] !== "none";
   }
   const NATIVE_PATH_KINDS = new Set(["line", "polyline", "polygon", "rect"]);
+  const NATIVE_FIXED_GLYPH_KINDS = new Set([...NATIVE_PATH_KINDS, "circle", "ellipse"]);
   const NATIVE_GLYPH_KINDS = new Set(["text", "circle", "ellipse"]);
   // Kinds whose flip*rotation matrix still renders exactly: paths bake the
   // rotation into wire points, text/ellipse rotate the glyph about its own
@@ -1961,20 +1962,26 @@
     const display = manifest.extensions && manifest.extensions.native_display;
     if (!display) throw new Error("native-display descriptor is required");
     const envelope = ["version", "nodes", "definitions",
-      ...(display.version === 3 ? ["paint_surface"] : [])];
+      ...(display.version >= 3 ? ["paint_surface"] : [])];
     if (typeof display !== "object" || Array.isArray(display)
-        || ![1, 2, 3].includes(display.version) || !Number.isInteger(display.version)
+        || ![1, 2, 3, 4].includes(display.version) || !Number.isInteger(display.version)
         || Object.keys(display).length !== envelope.length
         || !envelope.every(key => Object.prototype.hasOwnProperty.call(display, key))
-        || (display.version === 3 && display.paint_surface !== "unified-leaf")) {
+        || (display.version === 3 && display.paint_surface !== "unified-leaf")
+        || (display.version === 4 && !["classic", "unified-leaf"].includes(display.paint_surface))) {
       throw new Error("invalid native-display envelope/paint surface");
     }
-    const unified = display.version === 3;
+    const fixedLane = display.version === 4;
+    const unified = display.paint_surface === "unified-leaf";
     const images = (display.nodes || []).filter(node => node.kind === "image");
-    if (images.length && (images.length > 4 || manifest.minimum_loader_version !== "1.6")) {
+    if (images.length && (images.length > 4 || (!fixedLane && manifest.minimum_loader_version !== "1.6"))) {
       throw new Error("native-display image overlay budget or minimum loader version 1.6");
     }
-    if (unified) {
+    if (fixedLane) {
+      if (manifest.minimum_loader_version !== "1.7") {
+        throw new Error("native-display version 4 requires minimum loader version 1.7");
+      }
+    } else if (unified) {
       const minimum = /^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/.exec(manifest.minimum_loader_version);
       const expectedFloor = images.length ? 6 : manifest.extensions.business_metadata ? 5 : 4;
       if (!minimum || Number(minimum[1]) !== 1 || Number(minimum[2]) !== expectedFloor) {
@@ -2088,6 +2095,13 @@
         resolved = ref;
       }
       clips.set(node.id, resolved);
+      const hasFixedAnchor = Object.prototype.hasOwnProperty.call(node.geometry || {}, "fixed_anchor");
+      if (hasFixedAnchor && (!fixedLane || !NATIVE_FIXED_GLYPH_KINDS.has(node.kind)
+          || resolved === null || node.layer === null || node.layer === undefined
+          || !Array.isArray(node.geometry.fixed_anchor) || node.geometry.fixed_anchor.length !== 2
+          || !node.geometry.fixed_anchor.every(Number.isFinite))) {
+        fail("invalid fixed glyph anchor/version/plane");
+      }
       const inheritedAncestor = opacityGroups.get(node.parent);
       let opacityAncestor = inheritedAncestor;
       if (node.kind === "group" && attrs.opacity !== undefined && attrs.opacity !== 1) {
@@ -2158,7 +2172,7 @@
       const clipIsBoundsRect = resolved !== null
         && _nativeIsRectangle(clipDefs.get(resolved) || [], rootRect);
       let retainedAxesBacking = false;
-      if (NATIVE_BACKGROUND_KINDS.has(node.kind)
+      if (!hasFixedAnchor && NATIVE_BACKGROUND_KINDS.has(node.kind)
           && layer.interaction === "none" && strokeWidth === 0 && !seenPaint
           && attrs.opacity === undefined && opacityGroups.get(node.id) === null) {
         const points = _nativePoints(node);
@@ -2290,6 +2304,7 @@
       }
       leaves.push({
         node, layer, kind: node.kind, plane, clip: resolved, effective, order,
+        ...(hasFixedAnchor ? { fixedAnchor: node.geometry.fixed_anchor.slice() } : {}),
         rotation: nodeRotation,
         localOpacity: attrs.opacity === undefined ? null : Number(attrs.opacity),
         opacityGroup: opacityGroups.get(node.id),
@@ -3761,8 +3776,8 @@
         if (!equal) fail(`interactive path mixes ${fields[field]} values`);
       }
     }
-    const bounds = nativePathBounds(leaf);
-    if (!bounds) return null;
+    const indexGeometry = nativePathIndexGeometry(leaf);
+    if (!indexGeometry) return null;
     const attrs = leaf.effective;
     const stroke = (attrs.stroke || "none") !== "none"
       && Number(attrs["stroke-width"] === undefined ? 1 : attrs["stroke-width"]) > 0;
@@ -3775,7 +3790,7 @@
       kind: "path", layerId: layer.id, nodeId: node.id, leaf,
       paintOrder: leaf.order, names: fields, fieldColumns, row: 0,
       x: null, y: null, size: null, rows: null,
-      bounds, strokeExtentPx,
+      ...indexGeometry, strokeExtentPx,
       trace: {
         type: "starplot-native-path",
         meta: { starplot_layer_id: layer.id, starplot_native_node: node.id },
@@ -3792,6 +3807,21 @@
     }
     const bounds = [minX, minY, maxX, maxY];
     return bounds.every(Number.isFinite) ? bounds : null;
+  }
+
+  // Fixed glyph vertices are stored at their original source positions, but
+  // their offsets from the shared world anchor are *screen pixels*, not data
+  // distances after navigation. Index the anchor and expand conservatively
+  // by the largest offset before asking the actual SVG fill/stroke APIs.
+  function nativePathIndexGeometry(leaf) {
+    const bounds = nativePathBounds(leaf);
+    if (!bounds) return null;
+    if (!leaf.fixedAnchor) return { bounds, fixedExtentPx: 0 };
+    const [x, y] = leaf.fixedAnchor;
+    const fixedExtentPx = Math.max(Math.abs(bounds[0] - x), Math.abs(bounds[2] - x),
+      Math.abs(bounds[1] - y), Math.abs(bounds[3] - y));
+    if (!Number.isFinite(fixedExtentPx)) _nativeFail(leaf.node, "fixed glyph extent", leaf.clip);
+    return { bounds: [x, y, x, y], fixedExtentPx };
   }
 
   function nativeOpaqueFill(leaf, definitions) {
@@ -3822,6 +3852,7 @@
     const right = new Int32Array(capacity).fill(-1);
     const entryAt = new Int32Array(capacity).fill(-1);
     const maxOrder = new Float64Array(capacity);
+    const pixelExtent = new Float64Array(capacity);
     let next = 0;
     function build(start, end) {
       const id = next++;
@@ -3832,6 +3863,7 @@
         bounds[offset + 2] = entry.bounds[2]; bounds[offset + 3] = entry.bounds[3];
         entryAt[id] = entryIndex;
         maxOrder[id] = entry.paintOrder;
+        pixelExtent[id] = (entry.fixedExtentPx || 0) + entry.strokeExtentPx;
         return id;
       }
       const middle = start + ((end - start) >> 1);
@@ -3842,6 +3874,7 @@
       bounds[offset + 2] = Math.max(bounds[l * 4 + 2], bounds[r * 4 + 2]);
       bounds[offset + 3] = Math.max(bounds[l * 4 + 3], bounds[r * 4 + 3]);
       maxOrder[id] = Math.max(maxOrder[l], maxOrder[r]);
+      pixelExtent[id] = Math.max(pixelExtent[l], pixelExtent[r]);
       return id;
     }
     build(0, ordered.length);
@@ -3849,7 +3882,7 @@
     for (const entry of ordered) {
       maxStrokeExtentPx = Math.max(maxStrokeExtentPx, entry.strokeExtentPx);
     }
-    return { entries: ordered, bounds, left, right, entryAt, maxOrder,
+    return { entries: ordered, bounds, left, right, entryAt, maxOrder, pixelExtent,
       maxStrokeExtentPx, nodeCount: next };
   }
 
@@ -4344,8 +4377,6 @@
     // cannot ask the rendered path whether it was actually painted here, so
     // do not let a marker candidate silently stand in for an unresolved path.
     if (clientX === undefined || clientY === undefined) return { unresolved: true };
-    const expandX = index.maxStrokeExtentPx / scaleX;
-    const expandY = index.maxStrokeExtentPx / scaleY;
     const heap = [0];
     const push = (value) => {
       let at = heap.length;
@@ -4374,6 +4405,8 @@
     };
     while (heap.length) {
       const node = pop(), offset = node * 4;
+      const expandX = index.pixelExtent[node] / scaleX;
+      const expandY = index.pixelExtent[node] / scaleY;
       if (x < index.bounds[offset] - expandX || x > index.bounds[offset + 2] + expandX
           || y < index.bounds[offset + 1] - expandY || y > index.bounds[offset + 3] + expandY) continue;
       const entryIndex = index.entryAt[node];
@@ -5244,6 +5277,17 @@
     return { m: axis._m, b: axis._b };
   }
 
+  function nativeFixedPathTransform(anchor, a, c) {
+    const [x, y] = anchor;
+    // Outer geometry uses y-up wire coordinates and the signed live axis
+    // scales. Their composition with this inner transform keeps the glyph's
+    // source orientation (x right, y up) and size, including reversed axes.
+    const sx = 1 / a, sy = -1 / c;
+    const tx = x * (1 - sx), ty = y * (1 - sy);
+    const values = [sx, 0, 0, sy, tx, ty];
+    return values.every(Number.isFinite) ? `matrix(${values.join(",")})` : null;
+  }
+
   // INVENTORY — undocumented Plotly internals this function depends on.
   // Pinned to the vendored plotly-starplot bundle (byte-verified by
   // tests/test_interactive/test_plotly_bundle_provenance.py); if the bundle
@@ -5302,7 +5346,7 @@
       const xaxis = full.xaxis, yaxis = full.yaxis, size = full._size;
       const unified = plan.paintSurface === "unified-leaf";
       const affineLeaf = unified ? (plan.leaves[0] || { node: { id: "root" }, clip: null }) : plan.leaves.find(leaf => leaf.plane === "data" && leaf.spec
-        && (leaf.spec.paths || leaf.spec.image || leaf.spec.kind === "markers-dense"));
+        && (leaf.spec.paths || leaf.spec.image || leaf.spec.kind === "markers-dense" || leaf.fixedAnchor));
       // Validate both axes before rebuilding or changing any paint transforms.
       // Ordinary per-point glyph/paper scenes need no affine private fields.
       const affine = affineLeaf ? {
@@ -5327,6 +5371,15 @@
       // Validate every live attachment before rebuilding or changing DOM, so
       // an invalid axis/resize state cannot leave partially positioned paint.
       for (const leaf of plan.leaves) {
+        if (leaf.fixedAnchor && leaf.spec) {
+          const [x, y] = leaf.fixedAnchor;
+          const baseX = affine.x.m * x + affine.x.b, baseY = affine.y.m * y + affine.y.b;
+          if (![baseX, baseY].every(Number.isFinite)
+              || (leaf.spec.paths && !nativeFixedPathTransform(leaf.fixedAnchor, affine.x.m, affine.y.m))
+              || (leaf.spec.glyphs || []).some(g => ![baseX + g.x - x, baseY - g.y + y].every(Number.isFinite))) {
+            _nativeFail(leaf.node, "fixed glyph live coordinates", leaf.clip);
+          }
+        }
         if (!leaf.node.geometry || leaf.node.geometry.attachment === undefined) continue;
         for (const glyph of (leaf.spec && leaf.spec.glyphs) || []) {
           if (!glyph.attachment) continue;
@@ -5448,6 +5501,10 @@
           if (item.leaf.plane !== "data") continue;
           if (item.leaf.spec.paths || item.leaf.spec.image) {
             item.el.setAttribute("transform", map);
+            if (item.leaf.fixedAnchor && item.pathElement) {
+              item.pathElement.setAttribute("transform",
+                nativeFixedPathTransform(item.leaf.fixedAnchor, a, c));
+            }
             continue;
           }
           if (item.leaf.spec.kind === "markers-dense") {
@@ -5490,8 +5547,11 @@
             continue;
           }
           for (const { el, glyph } of item.glyphEls) {
-            const px = mapX(glyph.x) + (unified ? xaxis._offset : 0) + (glyph.dx || 0) * fontPixelScale;
-            const py = mapY(glyph.y) + (unified ? yaxis._offset : 0) - (glyph.dy || 0) * fontPixelScale;
+            const anchor = item.leaf.fixedAnchor;
+            const px = (anchor ? affine.x.m * anchor[0] + affine.x.b + glyph.x - anchor[0]
+              : mapX(glyph.x)) + (unified ? xaxis._offset : 0) + (glyph.dx || 0) * fontPixelScale;
+            const py = (anchor ? affine.y.m * anchor[1] + affine.y.b - glyph.y + anchor[1]
+              : mapY(glyph.y)) + (unified ? yaxis._offset : 0) - (glyph.dy || 0) * fontPixelScale;
             // Subplot px space is y-down just like the native SVG document, so
             // the recorded rotate() angle applies unchanged.
             const rot = glyph.rotation ? ` rotate(${glyph.rotation})` : "";
@@ -5811,8 +5871,8 @@
           leaf.pathEntry = nativeInteractivePathEntry(leaf, tables[index]);
         }
         if (occluders.has(leaf)) {
-          const bounds = nativePathBounds(leaf);
-          if (bounds) leaf.occluder = { leaf, bounds, paintOrder: leaf.order, strokeExtentPx: 0, occludes: true };
+          const indexGeometry = nativePathIndexGeometry(leaf);
+          if (indexGeometry) leaf.occluder = { leaf, ...indexGeometry, paintOrder: leaf.order, strokeExtentPx: 0, occludes: true };
         }
       }
     }
@@ -6036,6 +6096,7 @@
     nativeDensePickTrace,
     nativeLeafData,
     nativeInteractivePathEntry,
+    nativePathIndexGeometry,
     nativePathIndex,
     nativePathData,
     nativeLocalizePaint,

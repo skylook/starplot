@@ -1063,7 +1063,7 @@ def preflight_native_html(scene):
     display = validate_native_display(
         scene.native_display, [layer.id for layer in scene.layers]
     )
-    unified = display["version"] == 3
+    unified = display.get("paint_surface") == "unified-leaf"
     nodes = display["nodes"]
     if not nodes:
         raise ValueError("native HTML requires a root viewport")
@@ -1239,6 +1239,9 @@ def preflight_native_html(scene):
             or _LAYER_KIND_FOR_NODE.get(node["kind"]) != layer.kind.value
         ):
             _fail(node, "inconsistent native layer/style/clip", clip)
+        fixed_glyph = "fixed_anchor" in node["geometry"]
+        if fixed_glyph and resolved is None:
+            _fail(node, "fixed glyph requires a clipped data glyph leaf", clip)
         if node["kind"] == "image":
             from starplot.interactive.native_image import validate_png
 
@@ -1259,6 +1262,7 @@ def preflight_native_html(scene):
         )
         if (
             node["kind"] in _BACKGROUND_KINDS
+            and not fixed_glyph
             and layer.interaction is InteractionPolicy.NONE
             and stroke_width == 0
             and not seen_paint

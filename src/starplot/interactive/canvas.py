@@ -129,6 +129,9 @@ class RecordingCanvas(Canvas):
         self._pending_picks = {}
         self._marker_paint_depth = 0
         self._marker_display_capture = None
+        # Record native symbol roots separately from the SVG tree. Keep the
+        # elements alive so an id() cannot be reused for unrelated paint.
+        self._fixed_glyph_roots = {}
 
     def _to_display(self, *args, **kwargs):
         result = super()._to_display(*args, **kwargs)
@@ -178,14 +181,18 @@ class RecordingCanvas(Canvas):
                 self._flush_picks(id(frame))
 
     def marker(self, x, y, style, metadata=None):
-        if metadata is None:
+        needs_anchor = style.symbol not in {"circle", "ellipse"}
+        if metadata is None and not needs_anchor:
             super().marker(x, y, style, metadata=None)
             return
         pick_symbol = (
             style.symbol if style.symbol in INTERACTIVE_MARKER_SYMBOLS else "circle"
         )
-        attrs = style.css(self.scale)
-        self._prepare_pick_run(pick_symbol, style.symbol, style.zorder, attrs)
+        if metadata is not None:
+            attrs = style.css(self.scale)
+            self._prepare_pick_run(pick_symbol, style.symbol, style.zorder, attrs)
+        else:
+            self._flush_picks(id(self._active_frame()))
         capture = {"display": None, "element": None}
         self._marker_display_capture = capture
         self._marker_paint_depth += 1
@@ -197,6 +204,10 @@ class RecordingCanvas(Canvas):
         if capture["display"] is None or capture["element"] is None:
             raise RuntimeError("interactive marker paint capture missed its native element")
         dx, dy = capture["display"]
+        if needs_anchor:
+            self._record_fixed_glyph(capture["element"], dx, dy)
+        if metadata is None:
+            return
         attrs = capture["element"].attrs
         colors = (attrs.get("fill", "none"),)
         # Scalar MarkerStyle opacity already appears in both fill-opacity and
@@ -213,6 +224,9 @@ class RecordingCanvas(Canvas):
             (metadata,),
             attrs,
         )
+
+    def _record_fixed_glyph(self, element, x, y):
+        self._fixed_glyph_roots[id(element)] = (element, (float(x), float(y)))
 
     @staticmethod
     def _pick_style_key(symbol, zorder, attrs):
@@ -317,16 +331,31 @@ class RecordingCanvas(Canvas):
             return
         # Other marker symbols have no Plotly trace equivalent, so expand to
         # native leaf elements for paint and add a pick-only batch for identity.
-        if not metadata:
+        needs_anchor = style.symbol != "ellipse"
+        if not metadata and not needs_anchor:
             super()._emit_marker_batch(xs, ys, sizes, colors, opacity_values, style, gid)
             return
-        attrs = style.css(self.scale)
-        self._prepare_pick_run("circle", style.symbol, style.zorder, attrs)
+        if metadata:
+            attrs = style.css(self.scale)
+            self._prepare_pick_run("circle", style.symbol, style.zorder, attrs)
+        else:
+            self._flush_picks(id(self._active_frame()))
+        capture = {"display": None, "element": None} if needs_anchor else None
+        self._marker_display_capture = capture
         self._marker_paint_depth += 1
         try:
             super()._emit_marker_batch(xs, ys, sizes, colors, opacity_values, style, gid)
         finally:
             self._marker_paint_depth -= 1
+            self._marker_display_capture = None
+        if needs_anchor:
+            group = capture["element"]
+            if type(group) is not Group:
+                raise RuntimeError("interactive marker batch capture missed its native group")
+            for element, dx, dy in zip(group.children, xs, ys, strict=True):
+                self._record_fixed_glyph(element, dx, dy)
+        if not metadata:
+            return
         self._accumulate_pick(
             "circle", style.symbol, style.zorder, xs, ys, sizes,
             colors, opacity_values, metadata, attrs,

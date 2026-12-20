@@ -97,7 +97,9 @@ def render_native_figure(scene):
     for node in nodes:
         if node["kind"] == "image":
             _fail(node, "image overlay requires native HTML")
-    if display["version"] == 3:
+        if "fixed_anchor" in node["geometry"]:
+            _fail(node, "fixed glyph anchor requires native HTML")
+    if display.get("paint_surface") == "unified-leaf":
         _fail(nodes[0], "unified-leaf paint surface requires native HTML")
     import plotly.graph_objects as go
     for node in nodes:

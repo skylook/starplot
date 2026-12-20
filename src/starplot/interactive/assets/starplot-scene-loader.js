@@ -1,7 +1,7 @@
 (function (global) {
   "use strict";
 
-  const CURRENT_LOADER_VERSION = [1, 6];
+  const CURRENT_LOADER_VERSION = [1, 7];
   const VALIDATED_MANIFEST_CONTRACTS = new WeakMap();
   const HASH_PATTERN = /^sha256:[0-9a-f]{64}$/;
   const STREAM_PREFIX = [255, 255, 255, 255];
@@ -23,6 +23,7 @@
     text: ["x", "y", "text"], markers: ["symbol", "precision"],
     image: ["x", "y", "width", "height"],
   });
+  const FIXED_GLYPH_KINDS = new Set(["line", "polyline", "polygon", "rect", "circle", "ellipse"]);
   const NATIVE_SYMBOLS = new Set(["plus", "circle", "square", "star", "diamond", "triangle", "circle_cross", "circle_crosshair", "circle_line", "comet", "star_4", "star_8", "ellipse", "satellite"]);
   const NATIVE_NUMERIC_ATTRS = new Set(["opacity", "fill-opacity", "stroke-opacity", "stroke-width", "font-size", "stroke-miterlimit", "pathLength", "letter-spacing"]);
   const NATIVE_TEXT_ATTRS = new Set(["font-family", "font-weight", "font-style", "text-anchor", "dominant-baseline", "alignment-baseline", "stroke-linecap", "stroke-linejoin", "fill-rule", "paint-order", "stroke-dasharray"]);
@@ -74,7 +75,7 @@
     if (extension === undefined) return;
     if (!isPlainObject(extension)) throw new Error("business metadata must be an object");
     requireExactFields(extension, ["version", "layers"], "business metadata");
-    if (extension.version !== 1 || !isPlainObject(extension.layers) || !Object.keys(extension.layers).length || !["1.5", "1.6"].includes(manifest.minimum_loader_version)) throw new Error("business metadata requires version 1 and minimum loader 1.5");
+    if (extension.version !== 1 || !isPlainObject(extension.layers) || !Object.keys(extension.layers).length || !["1.5", "1.6", "1.7"].includes(manifest.minimum_loader_version)) throw new Error("business metadata requires version 1 and minimum loader 1.5");
     const known = new Map(manifest.layers.map(layer => [layer.id, layer]));
     for (const [id, schema] of Object.entries(extension.layers)) {
       const layer = known.get(id);
@@ -224,8 +225,10 @@
     const expected = kind === "markers"
       ? [...NATIVE_GEOMETRY[kind], "pick_only", "dense"]
           .filter((key) => NATIVE_GEOMETRY[kind].includes(key) || geometry[key] === true)
-      : [...NATIVE_GEOMETRY[kind], ...([2, 3].includes(version) && kind === "text"
-          && Object.hasOwn(geometry, "attachment") ? ["attachment"] : [])];
+      : [...NATIVE_GEOMETRY[kind], ...([2, 3, 4].includes(version) && kind === "text"
+          && Object.hasOwn(geometry, "attachment") ? ["attachment"] : []),
+        ...(version === 4 && FIXED_GLYPH_KINDS.has(kind)
+          && Object.hasOwn(geometry, "fixed_anchor") ? ["fixed_anchor"] : [])];
     requireExactFields(geometry, expected, "native geometry");
     for (const [key, value] of Object.entries(geometry)) {
       if (key === "attachment") {
@@ -234,6 +237,7 @@
         if (value.kind !== "data") throw new Error("invalid native text attachment kind");
         nativePoints([value.anchor]);
       }
+      else if (key === "fixed_anchor") nativePoints([value]);
       else if (key === "points") nativePoints(value);
       else if (key === "pick_only" || key === "dense") { if (value !== true) throw new Error(`native ${key} flag must be true`); }
       else if (key === "symbol") { if (!NATIVE_SYMBOLS.has(value)) throw new Error("unknown native marker symbol"); }
@@ -246,12 +250,13 @@
     }
   }
 
-  function validateNativeDisplay(display, layerIds) {
+  function validateNativeDisplay(display, layers) {
     if (!isPlainObject(display)) throw new Error("invalid native display envelope");
-    if (![1, 2, 3].includes(display.version) || !Number.isInteger(display.version)) throw new Error("unsupported native display version");
+    if (![1, 2, 3, 4].includes(display.version) || !Number.isInteger(display.version)) throw new Error("unsupported native display version");
     requireExactFields(display, ["version", "nodes", "definitions",
-      ...(display.version === 3 ? ["paint_surface"] : [])], "native display envelope");
+      ...([3, 4].includes(display.version) ? ["paint_surface"] : [])], "native display envelope");
     if (display.version === 3 && display.paint_surface !== "unified-leaf") throw new Error("unsupported native paint surface");
+    if (display.version === 4 && !["classic", "unified-leaf"].includes(display.paint_surface)) throw new Error("unsupported native paint surface");
     if (!isPlainObject(display.definitions) || !Array.isArray(display.nodes)) throw new Error("invalid native display definitions or nodes");
     for (const [id, definition] of Object.entries(display.definitions)) {
       if (!NATIVE_ID.test(id) || PROTOTYPE_KEYS.has(id) || !isPlainObject(definition)) throw new Error("invalid native definition id");
@@ -276,6 +281,8 @@
     }
     const seen = new Set();
     const parents = new Map();
+    const clips = new Map();
+    const layerById = new Map(layers.map(layer => [layer.id, layer]));
     const ancestry = [];
     const leaves = [];
     for (const node of display.nodes) {
@@ -299,13 +306,22 @@
       node.matrix.forEach(nativeNumber);
       validateNativeAttrs(node.attrs, display.definitions);
       validateNativeGeometry(node.kind, node.geometry, display.version);
+      const clip = node.attrs["clip-path"]
+        ? NATIVE_REF.exec(node.attrs["clip-path"])[1] : clips.get(node.parent);
+      clips.set(node.id, clip);
+      if (Object.hasOwn(node.geometry, "fixed_anchor")) {
+        const layer = layerById.get(node.layer);
+        if (!clip || !layer || layer.coordinate_space !== "data" || layer.clip_id !== clip) {
+          throw new Error("fixed glyph requires a clipped data glyph leaf");
+        }
+      }
       if (node.kind === "svg" || node.kind === "group") {
         if (node.layer !== null) throw new Error("native container cannot reference a layer");
       } else leaves.push(node.layer);
       seen.add(node.id);
       parents.set(node.id, node.kind);
     }
-    if (leaves.length !== layerIds.length || leaves.some((id, index) => id !== layerIds[index])) throw new Error("native leaves must match Scene layers in paint order");
+    if (leaves.length !== layers.length || leaves.some((id, index) => id !== layers[index].id)) throw new Error("native leaves must match Scene layers in paint order");
   }
 
   function requireNativeReady(manifest) {
@@ -510,7 +526,7 @@
         && minimum[1] > CURRENT_LOADER_VERSION[1])
     ) {
       throw new Error(
-        `minimum loader version ${manifest.minimum_loader_version} exceeds current loader 1.6`,
+        `minimum loader version ${manifest.minimum_loader_version} exceeds current loader 1.7`,
       );
     }
     if (!HASH_PATTERN.test(manifest.content_hash)) {
@@ -560,7 +576,7 @@
     }
     const hasNative = Object.prototype.hasOwnProperty.call(manifest.extensions, "native_display");
     const images = manifest.layers.filter(layer => layer.kind === "image");
-    if (images.length && (!hasNative || manifest.minimum_loader_version !== "1.6")) {
+    if (images.length && (!hasNative || minimum[0] !== 1 || minimum[1] < 6)) {
       throw new Error("image overlays require native display and minimum loader version 1.6");
     }
     if (images.length > 4 || images.some(layer => layer.interactive || !layer.required
@@ -574,13 +590,14 @@
     if (hasNative) {
       if (minimum[0] !== 1 || minimum[1] < 1) throw new Error("native display requires minimum loader version 1.1");
       const display = manifest.extensions.native_display;
-      validateNativeDisplay(display, manifest.layers.map((layer) => layer.id));
+      validateNativeDisplay(display, manifest.layers);
       const imageIds = new Set(images.map(layer => layer.id));
       if (display.nodes.some(node => (node.kind === "image") !== imageIds.has(node.layer))) {
         throw new Error("image overlay layer mismatch");
       }
       if (display.version === 2 && (minimum[0] !== 1 || minimum[1] < 3)) throw new Error("native display version 2 requires minimum loader version 1.3");
       if (display.version === 3 && (minimum[0] !== 1 || minimum[1] < 4)) throw new Error("native display version 3 requires minimum loader version 1.4");
+      if (display.version === 4 && (minimum[0] !== 1 || minimum[1] < 7)) throw new Error("native display version 4 requires minimum loader version 1.7");
       for (const style of manifest.styles) {
         validateNativeAttrs(Object.prototype.hasOwnProperty.call(style.value, "native_attrs")
           ? style.value.native_attrs : {}, display.definitions);

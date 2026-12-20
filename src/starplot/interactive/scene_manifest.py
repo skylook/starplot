@@ -30,7 +30,7 @@ from starplot.interactive.scene import (
 
 SCENE_SCHEMA_VERSION = "1.0"
 _SUPPORTED_SCHEMA_MAJOR = 1
-_CURRENT_LOADER_VERSION = (1, 6)
+_CURRENT_LOADER_VERSION = (1, 7)
 _VERSION_PATTERN = re.compile(r"^(?P<major>0|[1-9][0-9]*)\.(?P<minor>0|[1-9][0-9]*)$")
 _HASH_PATTERN = re.compile(r"^sha256:[0-9a-f]{64}$")
 _COMPATIBLE_EXTENSION_KEYS = frozenset({"description", "attribution", "native_display", "business_metadata"})
@@ -340,7 +340,7 @@ class SceneManifestModel(_WireModel):
         if images:
             from starplot.interactive.native_image import MAX_IMAGES, MAX_PNG_BYTES
 
-            if self.minimum_loader_version != "1.6" or "native_display" not in self.extensions:
+            if _parse_version(self.minimum_loader_version, "minimum_loader_version") < (1, 6) or "native_display" not in self.extensions:
                 raise ValueError("image overlays require native display and minimum loader version 1.6")
             if len(images) > MAX_IMAGES or any(
                 layer.interactive or not layer.required or not 57 <= layer.row_count <= MAX_PNG_BYTES
@@ -375,13 +375,22 @@ class SceneManifestModel(_WireModel):
 
             if _parse_version(self.minimum_loader_version, "minimum_loader_version") < (1, 1):
                 raise ValueError("native display requires minimum loader version 1.1")
-            validate_native_display(self.extensions["native_display"], [layer.id for layer in self.layers])
+            validate_native_display(
+                self.extensions["native_display"],
+                [layer.id for layer in self.layers],
+                layer_planes={
+                    layer.id: (layer.coordinate_space, layer.clip_id)
+                    for layer in self.layers
+                },
+            )
             if images != {node["layer"] for node in self.extensions["native_display"]["nodes"] if node["kind"] == "image"}:
                 raise ValueError("image overlay layer mismatch")
             if self.extensions["native_display"]["version"] == 3 and _parse_version(self.minimum_loader_version, "minimum_loader_version") < (1, 4):
                 raise ValueError("native display version 3 requires minimum loader version 1.4")
             if self.extensions["native_display"]["version"] == 2 and _parse_version(self.minimum_loader_version, "minimum_loader_version") < (1, 3):
                 raise ValueError("native display version 2 requires minimum loader version 1.3")
+            if self.extensions["native_display"]["version"] == 4 and _parse_version(self.minimum_loader_version, "minimum_loader_version") < (1, 7):
+                raise ValueError("native display version 4 requires minimum loader version 1.7")
             definitions = self.extensions["native_display"]["definitions"]
             for asset in self.styles:
                 validate_attrs(asset.value.get("native_attrs", {}), definitions)
@@ -478,6 +487,8 @@ def build_scene_manifest(
         minimum_loader_version = "1.3"
     if native_display is not None and native_display["version"] == 3 and _parse_version(minimum_loader_version, "minimum_loader_version") < (1, 4):
         minimum_loader_version = "1.4"
+    if native_display is not None and native_display["version"] == 4 and _parse_version(minimum_loader_version, "minimum_loader_version") < (1, 7):
+        minimum_loader_version = "1.7"
     layer_ids = {layer.id for layer in layers}
     if set(layer_bytes) != layer_ids:
         raise ValueError("layer_bytes keys must exactly match Scene layer ids")

@@ -120,13 +120,14 @@ def _plain(value):
 
 
 class _Walker:
-    def __init__(self, composition):
+    def __init__(self, composition, fixed_glyph_roots=None):
         self.composition = composition
         self.recorder = DrawingRecorder()
         self.nodes = []
         self.definitions = {}
         self.clips = {}
         self.image_count = 0
+        self.fixed_glyph_roots = fixed_glyph_roots or {}
 
     def fail(self, element, path, reason):
         raise NotImplementedError(f"{type(element).__name__} at {path}: {reason}")
@@ -228,10 +229,22 @@ class _Walker:
         clip=None,
         path="figure",
         gid="",
+        fixed_anchor=None,
     ):
         if path.count("/") >= 64:
             self.fail(element, path, "native tree exceeds depth 64 or contains a cycle")
         attrs = dict(element.attrs)
+        root = self.fixed_glyph_roots.get(id(element))
+        if root is not None:
+            if root[0] is not element or fixed_anchor is not None:
+                self.fail(element, path, "inconsistent/nested fixed glyph root")
+            # Canvas supplied the marker center in its parent's display
+            # space. Apply the parent matrix, not the symbol's own transform;
+            # every descendant shares this world anchor, including children
+            # whose centers differ from the compound marker's center.
+            fixed_anchor = tuple(float(v) for v in _xy(matrix, *root[1]))
+            if not all(math.isfinite(v) for v in fixed_anchor):
+                self.fail(element, path, "nonfinite fixed glyph anchor")
         # Rounded-rect radii are baked into the polygon ring below, so they
         # must not survive as attrs (leaf paths have no corner-radius channel).
         corner_rx = attrs.pop("rx", None) if type(element) is e.Rectangle else None
@@ -303,6 +316,10 @@ class _Walker:
                 element.validate_data_anchor()
                 if element.data_anchor is not None:
                     geometry["attachment"] = {"kind": "data", "anchor": element.data_anchor}
+        if fixed_anchor is not None and kind not in {"svg", "g"}:
+            if kind not in {"line", "polyline", "polygon", "rect", "circle", "ellipse"} or clip is None:
+                self.fail(element, path, "fixed glyph requires a clipped data glyph leaf")
+            geometry["fixed_anchor"] = fixed_anchor
         node = {
             "id": f"node-{len(self.nodes)}",
             "parent": parent,
@@ -325,6 +342,7 @@ class _Walker:
                     clip,
                     f"{path}/{kind}[{index}]",
                     gid=gid,
+                    fixed_anchor=fixed_anchor,
                 )
             return
         index = len(self.recorder.commands)
@@ -429,10 +447,12 @@ class _Walker:
 
 def compile_canvas(canvas):
     composition = canvas.layout.compose(canvas.style, canvas.scale)
-    return compile_composition(composition)
+    return compile_composition(
+        composition, fixed_glyph_roots=getattr(canvas, "_fixed_glyph_roots", None)
+    )
 
 
-def compile_composition(composition):
+def compile_composition(composition, *, fixed_glyph_roots=None):
     """Compile a finalized source-display tree without composing or flushing picks."""
     if not isinstance(composition, Composition):
         raise TypeError("native compilation requires a Composition")
@@ -461,7 +481,7 @@ def compile_composition(composition):
     mode = composition.native_paint_surface
     if mode is not None and (type(mode) is not str or mode != "unified-leaf"):
         raise ValueError("native_paint_surface must be None or 'unified-leaf'")
-    walker = _Walker(composition)
+    walker = _Walker(composition, fixed_glyph_roots)
     # The one and only y inversion. All coordinates have already undergone
     # upstream projection/inversion/layout and must never revisit the catalog.
     walker.walk(
@@ -489,6 +509,8 @@ def compile_composition(composition):
     )
     if mode is not None:
         display.update(version=3, paint_surface=mode)
+    if any("fixed_anchor" in node["geometry"] for node in walker.nodes):
+        display.update(version=4, paint_surface=mode or "classic")
     return SceneCompiler().compile(
         walker.recorder.commands,
         projection,

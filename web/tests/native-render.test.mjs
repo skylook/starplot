@@ -2847,6 +2847,52 @@ test("native exact path scales reach the SVG test at expanded stroke bounds", as
   assert.equal(exactTests, 1, "native broadphase reaches the unchanged exact SVG boundary");
 });
 
+test("native4 classic surface decodes anchored path leaves without changing sparse marker paint", async () => {
+  const runtime=await nativeRuntime();
+  const fixture=await nativeManifestFixture(m=>{
+    m.minimum_loader_version="1.7";
+    m.extensions.native_display.version=4;
+    m.extensions.native_display.paint_surface="classic";
+    m.extensions.native_display.nodes.find(n=>n.layer==="axes-bg").geometry.fixed_anchor=[50,50];
+  });
+  const source=new runtime.InlineSceneSource({manifest:fixture.manifest,manifestJson:fixture.manifestJson,layers:fixture.inlineLayers});
+  const target={};
+  await runtime.renderScene(target,source,{Plotly:{react(){},restyle(){},relayout(){}}});
+  const plan=target._starplotNativePlan;
+  assert.equal(plan.paintSurface,null,"classic v4 keeps the historical two-plane host");
+  const fixed=plan.leaves.find(l=>l.layer.id==="axes-bg");
+  assert.deepEqual(Array.from(fixed.fixedAnchor),[50,50]);
+  assert.ok(fixed.spec.paths.length,"fixed anchored rectangle must not fold into paper background");
+  const marker=plan.leaves.find(l=>l.layer.id==="stars");
+  assert.equal(marker.traceIndex,0,"other classic markers retain native sparse Plotly paint");
+});
+
+test("fixed glyph BVH reaches its original pixel offsets at extreme zoom-out", async () => {
+  const runtime=await nativeRuntime();
+  const leaf={fixedAnchor:[100,200],spec:{paths:[{points:[[93,194],[113,204]],closed:true}]}};
+  const geometry=runtime.nativePathIndexGeometry(leaf);
+  assert.deepEqual(Array.from(geometry.bounds),[100,200,100,200]);
+  assert.equal(geometry.fixedExtentPx,13);
+  const moving=runtime.nativePathIndexGeometry({...leaf,fixedAnchor:undefined});
+  assert.deepEqual(Array.from(moving.bounds),[93,194,113,204]);
+  assert.equal(moving.fixedExtentPx,0,"true-size paths remain affine and use actual world bounds");
+  const style={visibility:"visible",display:"inline",opacity:"1",fill:"blue",fillOpacity:"1",stroke:"none",strokeOpacity:"1"};
+  const view={getComputedStyle:()=>style,DOMPoint:class{constructor(x,y){this.x=x;this.y=y;}matrixTransform(){return this;}}};
+  let exact=0;
+  const path={nodeType:1,isConnected:true,parentElement:null,ownerDocument:{defaultView:view},getScreenCTM:()=>({inverse:()=>({})}),isPointInFill:()=>{exact++;return true;}};
+  const entry={...geometry,kind:"path",paintOrder:3,strokeExtentPx:0,pathElement:path};
+  const entries=[];entries.pathIndex=runtime.nativePathIndex([entry]);
+  const x=affineAxis(.01,.01),y=affineAxis();
+  const hit=runtime._gridPickHit(entries,x,y,null,13,200,13,200,[.01,1]);
+  assert.equal(hit?.entry,entry);
+  assert.equal(exact,1,"zoom-out must reach actual DOM fill test");
+  assert.equal(runtime._gridPickHit(entries,x,y,null,15,200,15,200,[.01,1]),null);
+  assert.equal(exact,1,"outside conservative glyph extent must prune");
+  const occluder={...entry,occludes:true};entries.pathIndex=runtime.nativePathIndex([occluder]);
+  assert.equal(runtime._gridPickHit(entries,x,y,null,13,200,13,200,[.01,1]),null);
+  assert.equal(exact,2,"opaque fixed glyph remains a candidate occluder at zoom-out");
+});
+
 test("path dispatch normalizes before earlier consumers and keeps the old origin on reentry", async () => {
   const runtime = await nativeRuntime();
   const { xaxis, yaxis } = gridAxes();

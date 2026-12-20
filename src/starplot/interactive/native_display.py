@@ -24,6 +24,7 @@ KINDS = {
     "text",
     "markers",
 }
+FIXED_GLYPH_KINDS = {"line", "polyline", "polygon", "rect", "circle", "ellipse"}
 SYMBOLS = {
     "plus",
     "circle",
@@ -114,20 +115,22 @@ def validate_attrs(attrs, definitions=None):
             raise ValueError("unsafe native text attribute")
 
 
-def validate_native_display(value, layer_ids):
+def validate_native_display(value, layer_ids, *, layer_planes=None):
     if not isinstance(value, Mapping):
         raise ValueError("invalid native display envelope")  # noqa: TRY004 - wire validation contract
     version = value.get("version")
-    if type(version) is not int or version not in (1, 2, 3):
+    if type(version) is not int or version not in (1, 2, 3, 4):
         raise ValueError("unsupported native display version")
     keys = {"version", "nodes", "definitions"}
-    if version == 3:
+    if version in (3, 4):
         keys.add("paint_surface")
     if set(value) != keys:
         raise ValueError("invalid native display envelope")
-    if version == 3 and (
+    if version in (3, 4) and (
         type(value["paint_surface"]) is not str
-        or value["paint_surface"] != "unified-leaf"
+        or value["paint_surface"] not in (
+            ("unified-leaf",) if version == 3 else ("unified-leaf", "classic")
+        )
     ):
         raise ValueError("unsupported native paint surface")
     definitions = value["definitions"]
@@ -176,6 +179,7 @@ def validate_native_display(value, layer_ids):
     seen = set()
     leaves = []
     parents = {}
+    clips = {}
     ancestry = []
     _sequence(value["nodes"])
     for node in value["nodes"]:
@@ -224,6 +228,16 @@ def validate_native_display(value, layer_ids):
             _finite(number)
         validate_attrs(node["attrs"], definitions)
         _geometry(node["kind"], node["geometry"], value["version"])
+        local_clip = node["attrs"].get("clip-path")
+        clip = REF.fullmatch(local_clip)[1] if local_clip else clips.get(parent)
+        clips[identity] = clip
+        if "fixed_anchor" in node["geometry"] and (
+            not isinstance(node["layer"], str) or clip is None or (
+                layer_planes is not None
+                and layer_planes.get(node["layer"]) != ("data", clip)
+            )
+        ):
+            raise ValueError("fixed glyph requires a clipped data glyph leaf")
         if node["kind"] in {"group", "svg"}:
             if node["layer"] is not None:
                 raise ValueError("native container cannot reference a layer")
@@ -262,8 +276,10 @@ def _geometry(kind, geometry, version=1):
         "text": {"x", "y", "text"},
         "markers": {"symbol", "precision"},
     }[kind]
-    if version in (2, 3) and kind == "text" and isinstance(geometry, Mapping) and "attachment" in geometry:
+    if version in (2, 3, 4) and kind == "text" and isinstance(geometry, Mapping) and "attachment" in geometry:
         keys = keys | {"attachment"}
+    if version == 4 and kind in FIXED_GLYPH_KINDS and isinstance(geometry, Mapping) and "fixed_anchor" in geometry:
+        keys = keys | {"fixed_anchor"}
     # pick_only marks identity-carrying batches that paint nothing; dense marks
     # batches that paint through the leaf plane regardless of row count.
     if kind == "markers" and isinstance(geometry, Mapping):
@@ -275,6 +291,9 @@ def _geometry(kind, geometry, version=1):
             if not isinstance(value, Mapping) or set(value) != {"kind", "anchor"} or value["kind"] != "data":
                 raise ValueError("invalid native text attachment")
             _points([value["anchor"]])
+            continue
+        if key == "fixed_anchor":
+            _points([value])
             continue
         if key in ("pick_only", "dense"):
             if value is not True:
