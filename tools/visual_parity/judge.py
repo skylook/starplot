@@ -430,11 +430,10 @@ def _gesture(events, groups):
     return all(kinds.intersection(group) for group in groups)
 
 
-def ground_occlusion_valid(record):
-    """Require independent evidence that Horizon Gradient's ground hides M83."""
-    if (not isinstance(record, dict) or record.get("target_id") != "m:83"
-            or record.get("source_route") != [1, 1, 5, 0]
-            or record.get("hit_stack") != [[1, 1, 16], [1, 1, 5, 0]]
+def _ground_negative_valid(record, target_id, route):
+    if (not isinstance(record, dict) or record.get("target_id") != target_id
+            or record.get("source_route") != route
+            or record.get("hit_stack") != [[1, 1, 16], route]
             or not _vector(record.get("point"), 2)):
         return False
     for kind in ("hover", "click"):
@@ -452,6 +451,16 @@ def ground_occlusion_valid(record):
         ):
             return False
     return True
+
+
+def ground_occlusion_valid(record):
+    """Require independent evidence that Horizon Gradient's ground hides M83."""
+    return _ground_negative_valid(record, "m:83", [1, 1, 5, 0])
+
+
+def ground_star_occlusion_valid(record):
+    """V3's newly eligible fixed-source kappa Pav must also remain silent."""
+    return _ground_negative_valid(record, "hip:93015", [1, 1, 10, 658])
 
 
 def _selection_drag(events):
@@ -522,7 +531,7 @@ def _cell_key_valid(key):
     )
 
 
-def _transformed_cell_errors(cell, *, marker_selection=False):
+def _transformed_cell_errors(cell, *, marker_selection=False, require_ground_star=False):
     """Validate only receipt structure/bindings; never claim file authenticity."""
     errors = []
     key = cell["key"]
@@ -824,6 +833,10 @@ def _transformed_cell_errors(cell, *, marker_selection=False):
         cell.get("ground_occlusion")
     ):
         errors.append("Horizon Gradient ground occlusion not independently confirmed")
+    if cell["key"][0] == "examples/horizon_gradient.py" and (
+        require_ground_star or "ground_star_occlusion" in cell
+    ) and not ground_star_occlusion_valid(cell.get("ground_star_occlusion")):
+        errors.append("Horizon Gradient ground star occlusion not independently confirmed")
     if not isinstance(identity, list) or (
         not identity and not source_absent("identity")
     ):
@@ -1060,6 +1073,16 @@ def transformed_evidence_status(
     marker_selection = contract == "source-marker-gestures-v1"
     if contract is not None and not marker_selection:
         failed.append("unknown selection contract")
+    # Older v2 receipts had only the separately pinned M83 control and no
+    # selector field. Never retroactively invalidate those. For v3, either
+    # the selector declaration or recorded sparse metadata requires kappa
+    # Pav's additional no-event evidence in every Horizon state.
+    require_ground_star = isinstance(records, dict) and records.get("identity_selector") == "bounded-stratified-v3"
+    require_ground_star |= any(
+        isinstance(cell, dict) and isinstance(cell.get("identity"), list)
+        and any(isinstance(probe, dict) and probe.get("source_optional_fields") for probe in cell["identity"])
+        for cell in cells
+    )
     marker_counts = {}
     by_key = {}
     bindings = {}
@@ -1083,7 +1106,7 @@ def transformed_evidence_status(
             count = selection["source_markers"]
             if marker_counts.setdefault(key[:2], count) != count:
                 failed.append(f"{key}: source marker inventory changed")
-        failed.extend(f"{key}: {reason}" for reason in _transformed_cell_errors(cell, marker_selection=marker_selection))
+        failed.extend(f"{key}: {reason}" for reason in _transformed_cell_errors(cell, marker_selection=marker_selection, require_ground_star=require_ground_star))
         for field, group in (
             ("source_svg_sha256", key[:2]),
             ("source_snapshot_sha256", key[:2]),

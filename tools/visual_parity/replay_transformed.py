@@ -4,14 +4,15 @@ import argparse
 import json
 import math
 import subprocess
+from dataclasses import replace
 from pathlib import Path
 
 from tools.visual_parity import browser_policies, harness, transformed_browser
 from tools.visual_parity.source_svg_reference import load_native_captures
 
 
-def load_replay(evidence, *, source_revision=None):
-    """Reopen only hash-bound artifacts from the same clean product tree."""
+def load_replay(evidence, *, source_revision=None, refresh_directory=None):
+    """Reopen artifacts; optionally refresh only verified changed runtime scripts."""
     evidence = Path(evidence).resolve(strict=True)
     gen = json.loads((evidence / "generation.json").read_text())
     current = harness.product_source_provenance()
@@ -36,8 +37,31 @@ def load_replay(evidence, *, source_revision=None):
         }
     else:
         raise ValueError("no clean stable product source receipt")
+    changed = []
     if recorded["trees"] != current["trees"]:
-        raise ValueError("saved product trees differ from current product")
+        if refresh_directory is None:
+            raise ValueError("saved product trees differ from current product")
+        from starplot.interactive.web_export import _RUNTIME_SCRIPTS
+
+        changed = subprocess.check_output(
+            [
+                "git",
+                "diff",
+                "--name-only",
+                recorded["revision"],
+                current["revision"],
+                "--",
+                "src",
+                "examples",
+            ],
+            cwd=harness.ROOT,
+            text=True,
+        ).splitlines()
+        allowed = {
+            f"src/starplot/interactive/assets/{name}" for name in _RUNTIME_SCRIPTS
+        }
+        if not changed or not set(changed) <= allowed:
+            raise ValueError("saved product differs beyond inline runtime scripts")
     if not gen["source_files_unchanged"]:
         raise ValueError("example sources changed during original generation")
     prior = gen["actual_read_provenance"]
@@ -73,11 +97,44 @@ def load_replay(evidence, *, source_revision=None):
     for binding in bindings:
         html = Path(binding.html_path).read_bytes()
         for script in _RUNTIME_SCRIPTS:
-            expected = _escape_inline_script(
-                (_ASSETS / script).read_text(encoding="utf-8")
-            ).encode()
+            asset = f"src/starplot/interactive/assets/{script}"
+            if asset in changed:
+                old = subprocess.check_output(
+                    ["git", "show", f"{recorded['revision']}:{asset}"], cwd=harness.ROOT
+                ).decode("utf-8")
+                expected = _escape_inline_script(old).encode()
+            else:
+                expected = _escape_inline_script(
+                    (_ASSETS / script).read_text(encoding="utf-8")
+                ).encode()
             if html.count(expected) != 1:
-                raise ValueError(f"saved inline runtime differs from current: {script}")
+                raise ValueError(
+                    f"saved inline runtime differs from recorded product: {script}"
+                )
+    refreshed = []
+    if changed:
+        from tools.visual_parity.dense_catalog_browser import refresh_runtime
+
+        directory = Path(refresh_directory)
+        directory.mkdir(parents=True, exist_ok=False)
+        updated = []
+        for binding in bindings:
+            destination = directory / Path(binding.html_path).relative_to(
+                evidence / "candidate"
+            )
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            receipt = refresh_runtime(
+                binding.html_path, destination, binding.html_sha256
+            )
+            updated.append(
+                replace(
+                    binding,
+                    html_path=str(destination),
+                    html_sha256=receipt["current_sha256"],
+                )
+            )
+            refreshed.append(receipt)
+        bindings = tuple(updated)
     return (
         captures,
         bindings,
@@ -87,21 +144,29 @@ def load_replay(evidence, *, source_revision=None):
             "current_product": current,
             "source_input_sha256": prior["source_manifest_sha256"],
             "candidate_input_sha256": prior["candidate_manifest_sha256"],
+            "changed_product_runtime_scripts": changed,
+            "runtime_refresh": refreshed,
         },
     )
 
 
-def replay(evidence, output, policy_name, *, source_revision=None):
+def replay(
+    evidence, output, policy_name, *, source_revision=None, refresh_runtime_only=False
+):
     evidence, output = Path(evidence).resolve(), Path(output).resolve()
     if output.is_relative_to(evidence):
         raise ValueError("replay must not overwrite original evidence")
+    output.mkdir(parents=True, exist_ok=False)
     captures, bindings, provenance = load_replay(
-        evidence, source_revision=source_revision
+        evidence,
+        source_revision=source_revision,
+        refresh_directory=output / "refreshed-candidate"
+        if refresh_runtime_only
+        else None,
     )
     policy = harness._BROWSER_POLICIES[policy_name]
     stem = Path(captures[0].source.original).stem
     rt, ort = getattr(browser_policies, policy["resize_target_fn"])(captures[0])
-    output.mkdir(parents=True, exist_ok=False)
     matrix = transformed_browser.run_matrix(
         captures,
         bindings,
@@ -151,8 +216,13 @@ if __name__ == "__main__":
         ],
     )
     parser.add_argument("--source-revision")
+    parser.add_argument("--refresh-runtime-only", action="store_true")
     args = parser.parse_args()
     result = replay(
-        args.evidence, args.output, args.policy, source_revision=args.source_revision
+        args.evidence,
+        args.output,
+        args.policy,
+        source_revision=args.source_revision,
+        refresh_runtime_only=args.refresh_runtime_only,
     )
     print(result["matrix_status"]["status"], flush=True)

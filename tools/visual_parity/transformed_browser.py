@@ -847,17 +847,36 @@ _REF_LOCATE_TARGETS_JS = """(targets) => {
 }"""
 
 
-_REF_GROUND_HIT_JS = """() => {
+_REF_GROUND_HIT_JS = r"""({route, tag}) => {
   const svg = document.querySelector('svg');
   const at = route => route.reduce((el, index) => el?.children[index], svg);
-  const ground = at([1, 0, 1, 1, 16]), m83 = at([1, 0, 1, 1, 5, 0]);
-  if (ground?.tagName !== 'polygon' || m83?.tagName !== 'ellipse'
+  const ground = at([1, 0, 1, 1, 16]), target = at([1, 0, ...route]);
+  if (ground?.tagName !== 'polygon' || target?.tagName !== tag
       || !getComputedStyle(ground).fill.startsWith('url(')) return null;
-  const r = m83.getBoundingClientRect();
+  const fill = /^url\(#([^()]+)\)$/.exec(ground.getAttribute('fill') || '');
+  const gradient = fill && document.getElementById(fill[1]);
+  const stops = [...(gradient?.querySelectorAll('stop') || [])];
+  const paint = getComputedStyle(ground);
+  if (gradient?.tagName !== 'linearGradient' || !stops.length
+      || Number(paint.opacity) !== 1 || Number(paint.fillOpacity) !== 1
+      || stops.some(stop => {
+        const style = getComputedStyle(stop);
+        return Number(style.stopOpacity) !== 1 || !style.stopColor.startsWith('rgb(');
+      })) return null;
+  const r = target.getBoundingClientRect();
   const point = [r.left + r.width/2, r.top + r.height/2];
   const [top, next] = document.elementsFromPoint(...point);
-  return top === ground && next === m83 ? point : null;
+  return top === ground && next === target ? point : null;
 }"""
+
+
+# The native ground is painted above these two source objects. M83 is the
+# historical v2 negative control. V3's sparse star metadata additionally
+# admits kappa Pav, which must be tested for silence rather than discarded.
+_GROUND_PROBES = (
+    ("ground_occlusion", (1, 1, 5, 0), "m:83", "ellipse"),
+    ("ground_star_occlusion", (1, 1, 10, 658), "hip:93015", "circle"),
+)
 
 
 def _source_axes_box_for_state(
@@ -1452,20 +1471,25 @@ def run_matrix(
                             target_coords = ref_page.evaluate(
                                 _REF_LOCATE_TARGETS_JS, source_targets
                             )
-                            ground_occlusion = None
+                            ground_occlusions = {}
+                            negative_targets = {}
                             if key[0] == "examples/horizon_gradient.py":
                                 # An explicit negative control, not a fallback for arbitrary
                                 # unreachable targets. Positive source probes still remain.
-                                blocked = next((t for t in source_targets if
-                                    t["route_tuple"] == (1, 1, 5, 0)
-                                    and t["expected_metadata"].get("object_id") == "m:83"), None)
-                                if blocked and target_coords.get(blocked["source_route"]) is None:
-                                    point = ref_page.evaluate(_REF_GROUND_HIT_JS)
-                                    if point is not None:
-                                        ground_occlusion = {
-                                            "target_id": "m:83", "source_route": [1, 1, 5, 0],
-                                            "hit_stack": [[1, 1, 16], [1, 1, 5, 0]], "point": point,
-                                        }
+                                for field, source_route, object_id, tag in _GROUND_PROBES:
+                                    blocked = next((t for t in source_targets if
+                                        t["route_tuple"] == source_route
+                                        and t["expected_metadata"].get("object_id") == object_id), None)
+                                    if blocked and target_coords.get(blocked["source_route"]) is None:
+                                        point = ref_page.evaluate(_REF_GROUND_HIT_JS, {
+                                            "route": list(source_route), "tag": tag,
+                                        })
+                                        if point is not None:
+                                            ground_occlusions[field] = {
+                                                "target_id": object_id, "source_route": list(source_route),
+                                                "hit_stack": [[1, 1, 16], list(source_route)], "point": point,
+                                            }
+                                            negative_targets[blocked["source_route"]] = ground_occlusions[field]
 
                             # Screenshot candidate, reference, and source on the common integer canvas.
                             cand_png = cell_dir / "candidate.png"
@@ -1539,10 +1563,10 @@ def run_matrix(
                             last_click = op_end
                             for target in source_targets:
                                 sroute = target["source_route"]
-                                negative = ground_occlusion is not None and target is blocked
+                                negative = negative_targets.get(sroute)
                                 try:
                                     pt = require_reachable_probe_point(
-                                        ground_occlusion["point"] if negative else target_coords.get(sroute),
+                                        negative["point"] if negative is not None else target_coords.get(sroute),
                                         source_route=sroute,
                                     )
                                 except ValueError as exc:
@@ -1571,7 +1595,7 @@ def run_matrix(
                                         "window.__h3Physical.slice()"
                                     )
                                     hc_events = cand_page.evaluate(
-                                        "window.__h3HoverClick.slice()" if negative else
+                                        "window.__h3HoverClick.slice()" if negative is not None else
                                         f"window.__h3HoverClick.filter(e => e.type === {kind!r})"
                                     )
                                     phys_trusted, _ = filter_physical_events(phys_raw)
@@ -1580,8 +1604,8 @@ def run_matrix(
                                         for e in phys_trusted
                                         if math.hypot(e["clientX"] - px, e["clientY"] - py) <= 1.0
                                     ]
-                                    if negative:
-                                        ground_occlusion[kind] = {"emitted": hc_events, "physical": near_phys}
+                                    if negative is not None:
+                                        negative[kind] = {"emitted": hc_events, "physical": near_phys}
                                         continue
                                     observed_meta = (
                                         hc_events[-1]["metadata"] if hc_events else None
@@ -1613,7 +1637,7 @@ def run_matrix(
                             # Leave the plot area after identity probes so no hover tooltip carries into the next state.
                             cand_page.mouse.move(0, 0)
                             cand_page.wait_for_timeout(30)
-                            if identities or ground_occlusion:
+                            if identities or ground_occlusions:
                                 # Separate the next declared navigation
                                 # action (including genuine dblclick) too.
                                 wait_ms = probe_click_wait_ms(
@@ -1863,7 +1887,7 @@ def run_matrix(
                                 "artifacts": artifacts,
                                 "crops": crops,
                                 "identity": identities,
-                                **({"ground_occlusion": ground_occlusion} if ground_occlusion else {}),
+                                **ground_occlusions,
                                 "resources": all_resources,
                                 "fonts": font_records,
                                 "capability": capability,
@@ -1928,6 +1952,7 @@ def run_matrix(
     records = {
         "inventory_sha256": inventory_sha256,
         "selection_contract": "source-marker-gestures-v1",
+        "identity_selector": getattr(identity_selector, "policy_name", "all-source-targets-v1"),
         "scope_kind": "local",
         "cells": cells,
     }

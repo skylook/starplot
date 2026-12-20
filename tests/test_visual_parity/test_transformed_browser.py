@@ -405,6 +405,42 @@ def test_ground_occlusion_requires_topmost_ground_and_real_negative_gestures():
         assert not judge.ground_occlusion_valid(bad)
 
 
+def test_ground_occlusion_source_dom_probe_requires_opaque_ground_above_exact_marker():
+    node = shutil.which("node")
+    if node is None:
+        pytest.skip("node unavailable")
+    result = subprocess.run([node, "-e", f"""
+      const locate = ({tb._REF_GROUND_HIT_JS});
+      const svg = {{children: []}};
+      function place(route, e) {{
+        let cur = svg;
+        for (const i of route.slice(0, -1)) {{
+          cur.children[i] ||= {{children: []}};
+          cur = cur.children[i];
+        }}
+        cur.children[route.at(-1)] = e;
+      }}
+      const ground = {{tagName: 'polygon', getAttribute: () => 'url(#ground)'}};
+      const m83 = {{tagName: 'ellipse', getBoundingClientRect: () => ({{left: 40, top: 60, width: 20, height: 10}})}};
+      const star = {{tagName: 'circle', getBoundingClientRect: () => ({{left: 10, top: 20, width: 12, height: 12}})}};
+      const stop = {{}};
+      const gradient = {{tagName: 'linearGradient', querySelectorAll: () => [stop]}};
+      place([1,0,1,1,16], ground); place([1,0,1,1,5,0], m83); place([1,0,1,1,10,658], star);
+      let hit = [ground, m83], alpha = '1';
+      global.document = {{querySelector: () => svg, getElementById: () => gradient,
+        elementsFromPoint: () => hit}};
+      global.getComputedStyle = el => el === ground ? {{fill: 'url(#ground)', opacity:'1', fillOpacity:'1'}}
+        : {{stopColor:'rgb(26,16,11)', stopOpacity:alpha}};
+      const m = {{route:[1,1,5,0], tag:'ellipse'}}, k = {{route:[1,1,10,658], tag:'circle'}};
+      const out = [locate(m)];
+      hit = [ground, star]; out.push(locate(k), locate(m));
+      hit = [star, ground]; out.push(locate(k));
+      hit = [ground, star]; alpha = '0.5'; out.push(locate(k));
+      console.log(JSON.stringify(out));
+    """], check=True, capture_output=True, text=True)
+    assert json.loads(result.stdout) == [[50, 65], [16, 26], None, None, None]
+
+
 @pytest.mark.parametrize("case", ["actual", "unattested", "other-weight", "other-bytes", "ambiguous", "partial-range"])
 def test_font_fallback_requires_browser_selection_and_source_bytes(tmp_path, case):
     body = b"source face"

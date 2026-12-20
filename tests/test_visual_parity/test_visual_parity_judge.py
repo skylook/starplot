@@ -864,6 +864,45 @@ def test_malformed_scope_is_unverified(records, required, inventory):
     assert not _transformed(records, required, inventory)["scope_complete"]
 
 
+def test_horizon_v3_requires_both_pinned_ground_negatives_without_dropping_positives(tmp_path):
+    records, _, inventory = _complete_transformed(tmp_path)
+
+    def negative(target_id, route):
+        point = [12, 14]
+        return {"target_id": target_id, "source_route": route,
+                "hit_stack": [[1, 1, 16], route], "point": point,
+                "hover": {"emitted": [], "physical": [_physical("pointermove", point)]},
+                "click": {"emitted": [], "physical": [_physical("pointerdown", point), _physical("pointerup", point)]}}
+
+    for cell in records["cells"]:
+        cell["key"] = ("examples/horizon_gradient.py", *cell["key"][1:])
+        cell["ground_occlusion"] = negative("m:83", [1, 1, 5, 0])
+    required = tuple(cell["key"] for cell in records["cells"])
+    # Historical v2 receipts had no selector declaration and only M83.
+    assert _transformed(records, required, inventory)["scope_complete"]
+    records["identity_selector"] = "bounded-stratified-v2"
+    assert _transformed(records, required, inventory)["scope_complete"]
+    records["identity_selector"] = "bounded-stratified-v3"
+    assert not _transformed(records, required, inventory)["scope_complete"]
+    for cell in records["cells"]:
+        cell["ground_star_occlusion"] = negative("hip:93015", [1, 1, 10, 658])
+    assert _transformed(records, required, inventory)["scope_complete"]
+    for mutate in (
+        lambda p: p.update(target_id="hip:other"),
+        lambda p: p.update(source_route=[1, 1, 10, 659]),
+        lambda p: p.update(hit_stack=list(reversed(p["hit_stack"]))),
+        lambda p: p["hover"]["physical"][0].update(is_trusted=False),
+        lambda p: p["click"]["physical"].pop(),
+        lambda p: p["click"]["emitted"].append({"type": "hover", "metadata": {"object_id": "hip:93015"}}),
+    ):
+        altered = copy.deepcopy(records)
+        mutate(altered["cells"][0]["ground_star_occlusion"])
+        assert not _transformed(altered, required, inventory)["scope_complete"]
+    altered = copy.deepcopy(records)
+    altered["cells"][0]["identity"].clear()
+    assert not _transformed(altered, required, inventory)["scope_complete"]
+
+
 def test_marker_gestures_require_complete_trusted_source_bound_pair(tmp_path):
     records, required, inventory = _complete_transformed(tmp_path)
     records["selection_contract"] = "source-marker-gestures-v1"
