@@ -5,6 +5,7 @@ import io
 import json
 from dataclasses import replace
 
+import pyarrow as pa
 import pytest
 from PIL import Image
 
@@ -25,6 +26,19 @@ def overlay():
     output = io.BytesIO()
     image.save(output, format="PNG")
     return "data:image/png;base64," + base64.b64encode(output.getvalue()).decode()
+
+
+def test_native_export_does_not_change_callers_arrow_memory_pool(tmp_path, monkeypatch):
+    c = canvas(RecordingCanvas)
+    c.image(overlay(), 0, 0, 64, 48, zorder=2)
+    scene = c.compile_scene()
+    calls = []
+    monkeypatch.setattr(pa, "set_memory_pool", calls.append)
+    with pytest.raises(ValueError):
+        export_scene_html(scene, tmp_path / "invalid.json")
+    result = export_scene_html(scene, tmp_path / "valid.html", data_mode="inline")
+    assert result.manifest_bytes
+    assert calls == []
 
 
 @pytest.mark.parametrize("mode", ["inline", "external"])

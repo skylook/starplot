@@ -217,6 +217,12 @@ def _style_dictionary_layer(rows=2048, cardinality=4):
     return replace(layer, data=ColumnarData.from_mapping(columns))
 
 
+def test_explicit_memory_pool_preserves_canonical_ipc_bytes():
+    pool = pa.system_memory_pool()
+    for layer in (*_scene_layers(), _style_dictionary_layer()):
+        assert encode_layer_stream(layer, memory_pool=pool) == encode_layer_stream(layer)
+
+
 @pytest.mark.parametrize("cardinality,index_type", [(4, pa.int8()), (129, pa.int16())])
 def test_style_dictionaries_are_lossless_adaptive_and_versioned(
     cardinality, index_type

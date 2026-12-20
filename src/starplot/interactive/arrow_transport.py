@@ -125,7 +125,10 @@ _OPTIONAL_COLUMNS: Mapping[SceneKind, frozenset[str]] = {
 
 
 def layer_to_table(
-    layer: SceneLayer, *, enable_style_dictionaries: bool = True
+    layer: SceneLayer,
+    *,
+    enable_style_dictionaries: bool = True,
+    memory_pool: pa.MemoryPool | None = None,
 ) -> pa.Table:
     """Validate and convert one immutable Scene layer to a canonical table."""
     if not isinstance(layer, SceneLayer):
@@ -136,9 +139,15 @@ def layer_to_table(
     for name in _canonical_column_names(layer):
         values = layer.data[name]
         descriptor = None if layer.metadata_schema is None else layer.metadata_schema.field(name)
-        arrow_array = _business_column_to_arrow(layer.metadata_schema, descriptor, values) if descriptor is not None else _column_to_arrow(
-            name, values, enable_style_dictionaries=enable_style_dictionaries
-        )
+        if descriptor is not None:
+            arrow_array = _business_column_to_arrow(
+                layer.metadata_schema, descriptor, values, memory_pool=memory_pool
+            )
+        else:
+            arrow_array = _column_to_arrow(
+                name, values, enable_style_dictionaries=enable_style_dictionaries,
+                memory_pool=memory_pool,
+            )
         arrays.append(arrow_array)
         fields.append(
             pa.field(
@@ -174,9 +183,13 @@ def encode_layer_stream(
     max_chunksize: int = 250_000,
     *,
     enable_style_dictionaries: bool = True,
+    memory_pool: pa.MemoryPool | None = None,
 ) -> bytes:
     return encode_table_stream(
-        layer_to_table(layer, enable_style_dictionaries=enable_style_dictionaries),
+        layer_to_table(
+            layer, enable_style_dictionaries=enable_style_dictionaries,
+            memory_pool=memory_pool,
+        ),
         max_chunksize=max_chunksize,
     )
 
@@ -574,30 +587,38 @@ def _business_arrow_type(descriptor):
     return {"number": pa.float64(), "safe-integer": pa.int64(), "string": pa.string(), "boolean": pa.bool_()}[descriptor["kind"]]
 
 
-def _business_column_to_arrow(schema, descriptor, values):
+def _business_column_to_arrow(schema, descriptor, values, *, memory_pool=None):
     arrow_type = _business_arrow_type(descriptor)
     chunks = []
     for start in range(0, len(values), 65536):
         items = [schema.value(descriptor, value) for value in values[start:start + 65536]]
         if descriptor["kind"] == "boolean-map":
             items = [dict(value) for value in items]
-        chunks.append(pa.array(items, type=arrow_type))
-    return pa.concat_arrays(chunks) if chunks else pa.array([], type=arrow_type)
+        chunks.append(pa.array(items, type=arrow_type, memory_pool=memory_pool))
+    if chunks:
+        return pa.concat_arrays(chunks, memory_pool=memory_pool)
+    return pa.array([], type=arrow_type, memory_pool=memory_pool)
 
 
 def _column_to_arrow(
-    name: str, values: np.ndarray, *, enable_style_dictionaries: bool = True
+    name: str,
+    values: np.ndarray,
+    *,
+    enable_style_dictionaries: bool = True,
+    memory_pool: pa.MemoryPool | None = None,
 ) -> pa.Array:
     if name in _DICTIONARY_COLUMNS:
-        return _string_array(values, name).dictionary_encode()
+        return pc.dictionary_encode(
+            _string_array(values, name, memory_pool=memory_pool), memory_pool=memory_pool
+        )
     if name in _STRING_COLUMNS or values.dtype.kind in {"U", "S", "O"}:
-        plain = _string_array(values, name)
+        plain = _string_array(values, name, memory_pool=memory_pool)
         # Object identifiers are normally unique. Avoid constructing their
         # extra dictionary only to discard it; categorical hover columns
         # such as type/constellation can shrink without losing any strings.
         if name in _STRING_COLUMNS or len(plain) < 128:
             return plain
-        encoded = plain.dictionary_encode()
+        encoded = pc.dictionary_encode(plain, memory_pool=memory_pool)
         cardinality = len(encoded.dictionary)
         index_type = (
             pa.int8()
@@ -607,7 +628,7 @@ def _column_to_arrow(
             else pa.int32()
         )
         encoded = pa.DictionaryArray.from_arrays(
-            encoded.indices.cast(index_type), encoded.dictionary
+            encoded.indices.cast(index_type, memory_pool=memory_pool), encoded.dictionary
         )
         # Leave conservative room for the extra IPC dictionary framing.
         # High-cardinality columns retain the original Utf8 representation.
@@ -621,19 +642,22 @@ def _column_to_arrow(
     if arrow_type is None:
         if values.dtype.kind not in {"b", "i", "u", "f"}:
             raise ValueError(f"hover column {name!r} has an unsupported dtype")
-        return pa.array(values)
-    plain = pa.array(values, type=arrow_type)
+        return pa.array(values, memory_pool=memory_pool)
+    plain = pa.array(values, type=arrow_type, memory_pool=memory_pool)
     if (
         enable_style_dictionaries
         and name in _NUMERIC_DICTIONARY_COLUMNS
         and len(values) >= 128
         and np.isfinite(values).all()
     ):
-        encoded = plain.dictionary_encode()
+        encoded = pc.dictionary_encode(plain, memory_pool=memory_pool)
         cardinality = len(encoded.dictionary)
         if cardinality <= 32768:
             encoded = pa.DictionaryArray.from_arrays(
-                encoded.indices.cast(pa.int8() if cardinality <= 128 else pa.int16()),
+                encoded.indices.cast(
+                    pa.int8() if cardinality <= 128 else pa.int16(),
+                    memory_pool=memory_pool,
+                ),
                 encoded.dictionary,
             )
             if encoded.nbytes + 1024 < plain.nbytes:
@@ -641,7 +665,7 @@ def _column_to_arrow(
     return plain
 
 
-def _string_array(values: np.ndarray, name: str) -> pa.Array:
+def _string_array(values: np.ndarray, name: str, *, memory_pool=None) -> pa.Array:
     if values.dtype.kind == "U":
         # Genuine NumPy Unicode columns cannot contain non-string/null cells.
         # Arrow's direct NumPy Unicode conversion truncates embedded NULs.
@@ -651,17 +675,20 @@ def _string_array(values: np.ndarray, name: str) -> pa.Array:
             pa.array(
                 [str(value) for value in values[start : start + 65536]],
                 type=pa.string(),
+                memory_pool=memory_pool,
             )
             for start in range(0, len(values), 65536)
         ]
-        return pa.concat_arrays(chunks) if chunks else pa.array([], type=pa.string())
+        if chunks:
+            return pa.concat_arrays(chunks, memory_pool=memory_pool)
+        return pa.array([], type=pa.string(), memory_pool=memory_pool)
     items = values.tolist()
     if not all(value is None or isinstance(value, (str, bytes)) for value in items):
         raise ValueError(f"{name} must contain only strings or nulls")
     normalized = [
         value.decode("utf-8") if isinstance(value, bytes) else value for value in items
     ]
-    return pa.array(normalized, type=pa.string())
+    return pa.array(normalized, type=pa.string(), memory_pool=memory_pool)
 
 
 def _schema_metadata(layer: SceneLayer) -> Mapping[bytes, bytes]:

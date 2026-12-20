@@ -716,6 +716,7 @@ def export_scene_html(
         raise TypeError("scene must be a ScenePackage")
     from starplot.interactive.native_display import require_legacy_scene
 
+    memory_pool = None
     if scene.native_display is not None:
         import pyarrow as pa
 
@@ -725,7 +726,9 @@ def export_scene_html(
         # Preflight validates dense overlap graphs through NumPy's system
         # allocator; sharing that allocator avoids stacking a second mimalloc
         # arena on top of the freed preflight buffers during Arrow encoding.
-        pa.set_memory_pool(pa.system_memory_pool())
+        # Scope this choice to the conversion; never mutate the application's
+        # process-global default pool (including on validation failures).
+        memory_pool = pa.system_memory_pool()
     else:
         require_legacy_scene(scene)
     output = _safe_output_path(filename)
@@ -743,7 +746,10 @@ def export_scene_html(
         raise ValueError("data_url is required for remote export")
     remote_url = _data_url(data_url) if mode is DataMode.REMOTE else None
     origins = _allowed_origins(tuple(allowed_data_origins), remote_url)
-    layer_bytes = {layer.id: encode_layer_stream(layer) for layer in scene.layers}
+    layer_bytes = {
+        layer.id: encode_layer_stream(layer, memory_pool=memory_pool)
+        for layer in scene.layers
+    }
     bundle = output.with_suffix(".scene") if mode is DataMode.EXTERNAL else None
     # Data locations are transport-relative, never a delivery-mode input to the
     # canonical Scene.  A remote manifest resolves these same filenames against
