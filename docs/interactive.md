@@ -110,7 +110,10 @@ p.export_html("chart.html", data_mode="external", library_mode="directory",
 The generated HTML uses one sidecar for layers of up to 4 KiB when there are
 at least 32 qualifying layers and they total at most 4 MiB. Larger layers
 remain independent files. The loader still validates each original Arrow
-stream. Serve the HTML and bundle together: packed layer URIs do not have
+stream. Packing reduces HTTP request overhead rather than reducing the
+original Arrow data. It is particularly useful for detailed charts with
+many separately recorded labels and line segments. Serve the HTML and
+bundle together: packed layer URIs do not have
 individual files, so leave the option off for consumers that read the manifest
 and publish its layer files separately. Inline, remote, and API delivery
 retain their existing formats.
