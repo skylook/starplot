@@ -3115,6 +3115,218 @@
     return chunks;
   }
 
+  const DENSE_ATLAS_PHASES = 16;
+  const DENSE_ATLAS_BYTES = 32 * 1024 * 1024;
+  const DENSE_ATLAS_MAX_FRAME_PIXELS = 48_000_000;
+  const DENSE_ATLAS_ATTRS = new Set([
+    "stroke", "stroke-width", "stroke-opacity", "stroke-linecap",
+    "stroke-linejoin", "fill-rule", "paint-order",
+  ]);
+
+  // Native circles rasterize differently from equivalent SVG arc paths at
+  // subpixel sizes. Cache their actual raster samples at device-pixel phases
+  // rather than altering geometry, brightness or source rows. Only one
+  // bounded flat-stroked circle batch per plan uses this paint surface.
+  function _denseAtlasLayout(spec, dpr, cap = DENSE_ATLAS_BYTES) {
+    if (spec.symbol !== "circle" || spec.rows.length < 100_000
+        || ![1, 2].includes(dpr)
+        || Object.keys(spec.attrs).some(key => !DENSE_ATLAS_ATTRS.has(key))
+        || (spec.attrs["paint-order"] || "normal") !== "normal") return null;
+    const strokeWidth = Number(spec.attrs["stroke-width"] || 0);
+    const strokeOpacity = Number(spec.attrs["stroke-opacity"] ?? 1);
+    if (!(strokeWidth > 0 && strokeWidth <= 2)
+        || !(strokeOpacity >= 0 && strokeOpacity <= 1)) return null;
+    try {
+      if (!_nativePaint(spec.attrs.stroke)) return null;
+      for (const color of spec.palette) _nativePaint(color);
+    } catch (_) {
+      return null;
+    }
+    if (spec.rows.length >= cap) return null;
+    const styles = [], bySize = new Map(), bins = new Uint8Array(spec.rows.length);
+    const phases = DENSE_ATLAS_PHASES;
+    let width = 0, height = 0;
+    for (let i = 0; i < spec.rows.length; i += 1) {
+      const row = spec.rows[i], size = spec.size[row];
+      const colorIndex = spec.colorIndex[row];
+      const alpha = spec.opacity[row] === 1 ? Number(spec.fillOpacity) : spec.opacity[row];
+      if (!(size > 0 && size <= 32) || !(alpha >= 0 && alpha <= 1)
+          || colorIndex >= spec.palette.length || colorIndex < 0) return null;
+      let byColor = bySize.get(size);
+      if (!byColor) bySize.set(size, byColor = new Map());
+      let byAlpha = byColor.get(colorIndex);
+      if (!byAlpha) byColor.set(colorIndex, byAlpha = new Map());
+      let index = byAlpha.get(alpha);
+      if (index === undefined) {
+        if (styles.length >= 64) return null;
+        const radius = _quantize(size / 2, spec.precision);
+        const pad = Math.ceil((radius + strokeWidth / 2) * dpr) + 1;
+        const tile = 2 * pad + 1, side = phases * tile;
+        index = styles.length;
+        const style = {radius, pad, tile, offset: width, color: spec.palette[colorIndex], alpha};
+        width += side;
+        height = Math.max(height, side);
+        if (width > 8192 || height > 8192 || width * height * 4 + bins.byteLength > cap) return null;
+        byAlpha.set(alpha, index);
+        styles.push(style);
+      }
+      bins[i] = index;
+    }
+    return {width, height, styles, bins, dpr, phases, bytes: width * height * 4 + bins.byteLength};
+  }
+
+  async function _densePrepareAtlas(spec, document, budget) {
+    if (!document?.defaultView || !budget || budget.bytes) return null;
+    const view = document.defaultView;
+    let atlas;
+    try {
+      atlas = _denseAtlasLayout(spec, view.devicePixelRatio);
+      if (!atlas) return null;
+      // All colors passed the bounded CSS color parser above, so these
+      // generated SVG attributes cannot contain arbitrary markup or URLs.
+      const circles = [];
+      for (const {radius, pad, tile, offset, color, alpha} of atlas.styles) {
+        for (let y = 0; y < atlas.phases; y += 1) {
+          for (let x = 0; x < atlas.phases; x += 1) {
+            circles.push(`<circle cx="${offset + tile * x + pad + x / atlas.phases}" cy="${tile * y + pad + y / atlas.phases}" r="${radius * atlas.dpr}" fill="${color}" fill-opacity="${alpha}"/>`);
+          }
+        }
+      }
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${atlas.width}" height="${atlas.height}"><g stroke="${spec.attrs.stroke}" stroke-width="${Number(spec.attrs["stroke-width"]) * atlas.dpr}" stroke-opacity="${Number(spec.attrs["stroke-opacity"] ?? 1)}">${circles.join("")}</g></svg>`;
+      const url = view.URL.createObjectURL(new view.Blob([svg], {type: "image/svg+xml"}));
+      try {
+        const image = new view.Image();
+        image.src = url;
+        await image.decode();
+        const canvas = document.createElement("canvas");
+        canvas.width = atlas.width;
+        canvas.height = atlas.height;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return null;
+        ctx.drawImage(image, 0, 0);
+        atlas.source = ctx.getImageData(0, 0, atlas.width, atlas.height).data;
+        // Reuse readback as premultiplied pixels; source-over must occur in
+        // original row order, independently of the vector chunk planner.
+        for (let p = 0; p < atlas.source.length; p += 4) {
+          const alpha = atlas.source[p + 3] / 255;
+          for (let k = 0; k < 3; k += 1) atlas.source[p + k] = Math.round(atlas.source[p + k] * alpha);
+        }
+        canvas.width = canvas.height = 0;
+      } finally {
+        view.URL.revokeObjectURL(url);
+      }
+      budget.bytes = atlas.bytes;
+      return atlas;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function _denseAtlasCompose(spec, atlas, frame, matrix, originX, originY) {
+    const {width, height, data: dst} = frame;
+    const {phases, dpr, source, bins, styles} = atlas;
+    dst.fill(0);
+    for (let i = 0; i < spec.rows.length; i += 1) {
+      const row = spec.rows[i], style = styles[bins[i]], t = style.tile;
+      const xp = Math.round(((matrix.a * spec.x[row] + matrix.e) - originX) * dpr * phases);
+      const yp = Math.round(((matrix.d * spec.y[row] + matrix.f) - originY) * dpr * phases);
+      const x = Math.floor(xp / phases) - style.pad;
+      const y = Math.floor(yp / phases) - style.pad;
+      if (x + t <= 0 || y + t <= 0 || x >= width || y >= height) continue;
+      const tx = style.offset + t * ((xp % phases + phases) % phases);
+      const ty = t * ((yp % phases + phases) % phases);
+      const j0 = Math.max(0, -y), j1 = Math.min(t, height - y);
+      const i0 = Math.max(0, -x), i1 = Math.min(t, width - x);
+      for (let j = j0; j < j1; j += 1) {
+        let s = ((ty + j) * atlas.width + tx + i0) * 4;
+        let d = ((y + j) * width + x + i0) * 4;
+        for (let k = i0; k < i1; k += 1, s += 4, d += 4) {
+          const alpha = source[s + 3];
+          if (!alpha) continue;
+          const keep = (255 - alpha) / 255;
+          dst[d] = source[s] + dst[d] * keep;
+          dst[d + 1] = source[s + 1] + dst[d + 1] * keep;
+          dst[d + 2] = source[s + 2] + dst[d + 2] * keep;
+          dst[d + 3] = alpha + dst[d + 3] * keep;
+        }
+      }
+    }
+    // putImageData takes straight-alpha pixels, not premultiplied channels.
+    for (let d = 0; d < dst.length; d += 4) {
+      const alpha = dst[d + 3];
+      if (!alpha || alpha === 255) continue;
+      const inv = 255 / alpha;
+      dst[d] *= inv;
+      dst[d + 1] *= inv;
+      dst[d + 2] *= inv;
+    }
+  }
+
+  function _densePaintAtlas(item, root, document) {
+    const atlas = item.leaf.spec.atlas;
+    const fallback = () => {
+      if (item.atlasPaint) {
+        item.atlasPaint.canvas.width = item.atlasPaint.canvas.height = 0;
+        item.atlasPaint.host.remove();
+        item.atlasPaint = null;
+        item.plan = item.planScale = item.lastScale = null;
+      }
+      return false;
+    };
+    const view = document.defaultView;
+    if (!atlas || !view || view.devicePixelRatio !== atlas.dpr) return fallback();
+    try {
+      // Canvas glyphs use device-pixel samples. A CSS-scaled embedding or
+      // transformed SVG root would change the vector glyph's screen radius;
+      // retain vector paint rather than silently cancel that scale.
+      const outer = root.getScreenCTM();
+      if (!outer || Math.abs(outer.a - 1) > 1e-9 || Math.abs(outer.d - 1) > 1e-9
+          || outer.b !== 0 || outer.c !== 0) return fallback();
+      const m = item.el.getScreenCTM();
+      if (!m || m.b !== 0 || m.c !== 0 || m.a === 0 || m.d === 0
+          || ![m.a, m.d, m.e, m.f].every(Number.isFinite)) return fallback();
+      const rect = root.getBoundingClientRect(), dpr = atlas.dpr;
+      const originX = Math.floor(rect.left * dpr) / dpr;
+      const originY = Math.floor(rect.top * dpr) / dpr;
+      const width = Math.ceil(rect.right * dpr) - Math.floor(rect.left * dpr);
+      const height = Math.ceil(rect.bottom * dpr) - Math.floor(rect.top * dpr);
+      if (!(width > 0 && height > 0 && width <= 16384 && height <= 16384
+          && width * height <= DENSE_ATLAS_MAX_FRAME_PIXELS)) return fallback();
+      const key = [m.a, m.d, m.e - originX, m.f - originY, width, height, dpr].join("|");
+      let paint = item.atlasPaint;
+      if (!paint) {
+        const host = _nativeEl(document, "foreignObject", {"pointer-events": "none", x: 0, y: 0});
+        const canvas = document.createElementNS("http://www.w3.org/1999/xhtml", "canvas");
+        canvas.style.cssText = "display:block;pointer-events:none";
+        host.appendChild(canvas);
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return fallback();
+        item.el.replaceChildren(host);
+        item.atlasPaint = paint = {host, canvas, ctx, frame: null, key: null};
+        item.plan = item.planScale = item.lastScale = null;
+      }
+      // Cancel the leaf's data-space transform for the raster only. The
+      // leaf-local clip and every surrounding group/opacity remain SVG-native.
+      paint.host.setAttribute("transform", `matrix(${1/m.a},0,0,${1/m.d},${(originX-m.e)/m.a},${(originY-m.f)/m.d})`);
+      if (key === paint.key) return true;
+      if (!paint.frame || paint.canvas.width !== width || paint.canvas.height !== height) {
+        paint.canvas.width = width;
+        paint.canvas.height = height;
+        paint.canvas.style.width = `${width / dpr}px`;
+        paint.canvas.style.height = `${height / dpr}px`;
+        paint.host.setAttribute("width", width / dpr);
+        paint.host.setAttribute("height", height / dpr);
+        paint.frame = paint.ctx.createImageData(width, height);
+      }
+      _denseAtlasCompose(item.leaf.spec, atlas, paint.frame, m, originX, originY);
+      paint.ctx.putImageData(paint.frame, 0, 0);
+      paint.key = key;
+      return true;
+    } catch (_) {
+      return fallback();
+    }
+  }
+
   // Rebuild a dense leaf's chunk elements for the current px-per-data
   // scale: wipe the stale paths, emit one path per chunk (split at the
   // subpath bound), then fill every path's geometry.
@@ -5233,6 +5445,9 @@
           }
           if (item.leaf.spec.kind === "markers-dense") {
             item.el.setAttribute("transform", map);
+            if (item.leaf.spec.atlas && _densePaintAtlas(item, root, document)) {
+              continue;
+            }
             // Positions are data-space so pan needs no rebuild; marker size is
             // fixed screen px, so radii are compensated by the current scale
             // and the path string is rebuilt only when the scale changes.
@@ -5526,6 +5741,7 @@
     // other leaf becomes an injected SVG element in preorder.  Leaf specs are
     // decoded before react so a malformed table still fails closed.
     const traces = [];
+    const atlasBudget = { bytes: 0 };
     // traceIndex must match the DOM .trace element list, not the traces array:
     // scattergl pick traces render on the GL canvas and emit no .trace node,
     // so only SVG scatter traces advance the DOM index.
@@ -5558,6 +5774,10 @@
           // carries url() gradient fills a Plotly trace cannot express.
           leaf.dense = true;
           leaf.spec = nativeLeafData(leaf, table, manifest);
+          if (target.ownerDocument) {
+            leaf.spec.atlas = await _densePrepareAtlas(leaf.spec, target.ownerDocument, atlasBudget);
+            assertNotAborted(settings.signal);
+          }
           const pick = nativeDensePickTrace(leaf, table, manifest, pathIdentityMode);
           if (pick) traces.push(pick);
         } else {
@@ -5816,6 +6036,8 @@
     nativeClipGeometry,
     nativePointHidden,
     _denseMarkerPlan,
+    _denseAtlasLayout,
+    _denseAtlasCompose,
     _installNativeDecorations,
   });
 })(typeof window !== "undefined" ? window : globalThis);

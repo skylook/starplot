@@ -1056,3 +1056,125 @@ def test_dense_mixed_size_annulus_matches_native(browser, tmp_path, dpr):
     actual = [_pixel_at(page, point) for point in points]
     page.close()
     assert all(_close(a, b) for a, b in zip(actual, expected)), (actual, expected)
+
+
+@pytest.mark.parametrize("dpr", [1, 2])
+def test_catalog_atlas_retains_overlap_group_and_navigation(browser, tmp_path, dpr):
+    def draw(c):
+        count = 100_002
+        xx, yy = np.meshgrid(np.linspace(12, 30, 400), np.linspace(-30, 30, 250))
+        x = np.r_[xx.ravel(), 45.0, 45.0]
+        y = np.r_[yy.ravel(), 0.0, 0.0]
+        sizes = np.full(count, 0.45)
+        sizes[-2:] = 8.0
+        colors = np.full(count, "red", dtype="U5")
+        colors[-1] = "blue"
+        c.markers(
+            x,
+            y,
+            MarkerStyle(stroke="white", stroke_width=0.36),
+            sizes=sizes,
+            colors=colors,
+        )
+        zorder, child = c.layout.axes.elements[-1]
+        child = type(child)(
+            child.x,
+            child.y,
+            child.sizes,
+            child.colors,
+            child.opacity_values,
+            child.symbol,
+            gid=child.id,
+            dense=True,
+            attrs={**child.attrs, "fill-opacity": 0.6},
+        )
+        c.layout.axes.elements[-1] = (
+            zorder,
+            Group(attrs={"opacity": 0.5}, children=[child]),
+        )
+
+    svg, html, _ = _render_pair(tmp_path, "catalog-atlas", draw)
+    page = browser.new_page(
+        viewport={"width": 600, "height": 400}, device_scale_factor=dpr
+    )
+    _open_rendered(page, svg)
+    native = page.locator("circle").last.bounding_box()
+
+    def screen_pixel(x, y):
+        image = Image.open(io.BytesIO(page.screenshot())).convert("RGB")
+        return image.getpixel((int(x * dpr), int(y * dpr)))
+
+    source_x = native["x"] + native["width"] / 2
+    source_y = native["y"] + native["height"] / 2
+    expected = screen_pixel(source_x, source_y)
+    _open_rendered(page, html)
+    for mode in ("initial", "pan", "zoom", "resize"):
+        if mode == "resize":
+            page.evaluate(
+                "Plotly.relayout('starplot-chart', {width: 140, height: 120})"
+            )
+        elif mode != "initial":
+            page.evaluate(
+                """async mode => {
+              const gd = document.getElementById('starplot-chart');
+              const [lo, hi] = gd.layout.xaxis.range;
+              await Plotly.relayout(gd, {'xaxis.range': mode === 'pan'
+                ? [lo + 2, hi + 2] : [lo - 5, hi + 5]});
+            }""",
+                mode,
+            )
+        assert (
+            page.locator(".starplot-native-leaf foreignObject canvas").count() == 1
+        ), mode
+        point = page.evaluate("""() => {
+          const item = document.getElementById('starplot-chart')._starplotNativeState.leaves.find(i => i.atlasPaint);
+          const spec = item.leaf.spec, row = spec.rows.at(-1), m = item.el.getScreenCTM();
+          return [m.a * spec.x[row] + m.e, m.d * spec.y[row] + m.f];
+        }""")
+        if mode == "initial":
+            assert np.linalg.norm(np.asarray(point) - [source_x, source_y]) <= 1
+        actual = screen_pixel(*point)
+        assert _close(actual, expected), (mode, dpr, actual, expected)
+    page.close()
+
+
+def test_catalog_atlas_low_alpha_overlap_matches_browser_rounding(browser):
+    # Chromium's SVG paint target itself rounds to 8 bits after each blend.
+    # Check that repeated tiny coverage does not diverge from that behavior.
+    adapter = (
+        Path(__file__).parents[2]
+        / "src/starplot/interactive/assets/plotly-scene-adapter.js"
+    )
+    page = browser.new_page(viewport={"width": 40, "height": 40})
+    try:
+        for alpha in (1, 2, 3, 8):
+            circles = (
+                f'<circle cx="20" cy="20" r="3" fill="white" fill-opacity="{alpha / 255}"/>'
+                * 1000
+            )
+            page.set_content(
+                "<style>body{margin:0;background:#000}</style>"
+                f'<svg width="40" height="40">{circles}</svg>'
+            )
+            native = (
+                Image.open(io.BytesIO(page.screenshot()))
+                .convert("RGB")
+                .getpixel((20, 20))
+            )
+            page.add_script_tag(path=adapter)
+            observed = page.evaluate(
+                """alpha => {
+              const count = 1000;
+              const data = new Uint8ClampedArray(4);
+              window.StarplotScene._denseAtlasCompose({rows: Array.from({length: count}, (_, i) => i),
+                x: new Float64Array(count), y: new Float64Array(count)},
+                {phases: 1, dpr: 1, source: new Uint8ClampedArray([alpha, alpha, alpha, alpha]),
+                  width: 1, bins: new Uint8Array(count), styles: [{tile: 1, offset: 0, pad: 0}]},
+                {width: 1, height: 1, data}, {a: 1, d: 1, e: 0, f: 0}, 0, 0);
+              return Math.round(data[0] * data[3] / 255);
+            }""",
+                alpha,
+            )
+            assert abs(observed - native[0]) <= 1, (alpha, observed, native)
+    finally:
+        page.close()
