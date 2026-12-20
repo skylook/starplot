@@ -53,6 +53,32 @@ def finish(target, oracle):
     return scene, captured, oracle.bind_family_oracle(scene, captured)
 
 
+def test_fixed_compound_glyph_anchor_is_independently_bound_in_parent_space():
+    oracle = load_oracle()
+    target = canvas(RecordingCanvas)
+    # The marker's own transform and each child's differing center must not
+    # change the authored marker center in its parent's coordinate space.
+    glyph = e.Group(id="fixed-capture", attrs={"transform": "translate(5,7)"}, children=[
+        e.Circle(cx=12, cy=14, r=2, attrs={"fill": "red"}),
+        e.Rectangle(x=20, y=25, width=4, height=5, attrs={"fill": "red"}),
+    ])
+    target._record_fixed_glyph(glyph, 12, 14)
+    target.layout.axes.elements.extend([(2, e.Group(attrs={"transform": "translate(10,15)"}, children=[glyph])), (3, batch())])
+    scene, captured, bound = finish(target, oracle)
+    fixed = [node for node in captured.nodes if "fixed_anchor" in node["geometry"]]
+    assert {node["kind"] for node in fixed} == {"circle", "rect"}
+    expected = (captured.axes_bounds["x_min"] + 22, captured.axes_bounds["y_max"] - 29)
+    assert all(node["geometry"]["fixed_anchor"] == pytest.approx(expected) for node in fixed)
+    assert len(bound) == 1
+    display = dict(scene.native_display)
+    nodes = [dict(node) for node in display["nodes"]]
+    forged = next(node for node in nodes if "fixed_anchor" in node["geometry"])
+    forged["geometry"] = {**forged["geometry"], "fixed_anchor": (expected[0] + 1, expected[1])}
+    display["nodes"] = nodes
+    with pytest.raises(ValueError, match="source tree address/geometry/order drift"):
+        oracle.bind_family_oracle(replace(scene, native_display=display), captured)
+
+
 def test_repeated_gid_and_count_bind_by_source_address_and_entire_geometry():
     oracle = load_oracle()
     target = canvas(RecordingCanvas)

@@ -146,6 +146,7 @@ def capture_example_source(plot):
         address="figure",
         gid="",
         opacity=1.0,
+        fixed_anchor=None,
     ):
         nonlocal leaves
         if address.count("/") >= 64:
@@ -197,6 +198,15 @@ def capture_example_source(plot):
             raise ValueError(
                 f"unsupported source element at {address}: {type(element).__name__}"
             )
+        # Marker calls record their authored center in the parent's display
+        # space separately from the typed SVG tree. Recover it from that
+        # source record, not from the compiled geometry. A compound marker's
+        # own transform and off-center children must not move this anchor.
+        recorded_root = canvas._fixed_glyph_roots.get(id(element))
+        if recorded_root is not None:
+            if recorded_root[0] is not element or fixed_anchor is not None:
+                raise ValueError("inconsistent/nested source fixed glyph root")
+            fixed_anchor = tuple(float(v) for v in _points(matrix, [recorded_root[1]])[0])
         attrs = dict(element.attrs)
         # Rounded rectangles retain their authored rectangle geometry in the
         # descriptor; rx/ry are consumed only when compiling their paint ring.
@@ -248,6 +258,10 @@ def capture_example_source(plot):
                         "anchor": element.data_anchor,
                     }
         group = kind in {"svg", "g"}
+        if fixed_anchor is not None and not group:
+            if kind not in {"line", "polyline", "polygon", "rect", "circle", "ellipse"} or clip is None:
+                raise ValueError("source fixed glyph requires a clipped data leaf")
+            geometry["fixed_anchor"] = fixed_anchor
         layer_kind = {
             "markers": "scatter",
             "circle": "scatter",
@@ -286,6 +300,7 @@ def capture_example_source(plot):
                     f"{address}/{kind}[{index}]",
                     gid,
                     opacity,
+                    fixed_anchor,
                 )
             return
         order = leaves
