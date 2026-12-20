@@ -13,6 +13,8 @@ import argparse
 import hashlib
 import json
 import math
+import re
+import shutil
 import subprocess
 import tempfile
 import threading
@@ -27,7 +29,13 @@ from tools.visual_parity.dense_catalog_reference import (
     authenticate_dense_catalog,
     build_dense_catalog_reference,
 )
-from tools.visual_parity.transformed_svg_reference import ReferenceState, data_matrix
+from tools.visual_parity.transformed_svg_reference import (
+    ReferenceState,
+    data_matrix,
+    inverse,
+    multiply,
+    paper_matrix,
+)
 
 ROOT = Path(__file__).resolve().parents[2]
 COUNT = 2_081_146
@@ -269,6 +277,141 @@ def reference_state(source, name, obs, dpr):
     )
 
 
+def source_binding(source):
+    return {
+        "svg_sha256": source.svg_sha256,
+        "snapshot_sha256": source.snapshot_sha256,
+        "source_input_sha256": source.source_input_sha256,
+        "candidate_input_sha256": source.candidate_input_sha256,
+        "generation_sha256": source.generation_sha256,
+        "rows": source.rows,
+    }
+
+
+def _json_value(value):
+    return json.loads(json.dumps(value))
+
+
+class ReferenceReuse:
+    """Reuse only source reference evidence, never prior candidate or gestures."""
+
+    def __init__(self, evidence, source, browser_version):
+        path = Path(evidence).resolve(strict=True)
+        if path.is_dir():
+            path = path / "dense-browser-evidence.json"
+        raw = path.read_bytes()
+        prior = json.loads(raw)
+        self.provenance = {
+            "receipt": str(path),
+            "receipt_sha256": hashlib.sha256(raw).hexdigest(),
+        }
+        self.root = path.parent
+        self.source = source
+        if prior.get("source") != source_binding(source):
+            raise ValueError("prior reference source/input binding differs")
+        if prior.get("browser_version") != browser_version:
+            raise ValueError("prior reference browser version differs")
+        self.cells = {}
+        for cell in prior["cells"]:
+            key = (cell["dpr"], cell["state"])
+            if key in self.cells:
+                raise ValueError("duplicate prior reference cell")
+            self.cells[key] = cell
+
+    def reuse(self, state, target, cell_dir):
+        """Validate exact source, state, sidecar, pixel bytes and target first.
+
+        If validation fails the caller may generate the native reference from
+        scratch. A match copies only the source PNG plus sidecar; every
+        candidate screenshot, diff and physical event is taken afresh.
+        """
+        cell = self.cells.get((state.dpr, state.name))
+        if cell is None or cell.get("errors") != []:
+            raise ValueError("prior reference cell absent or failed")
+        state_value = _json_value(asdict(state))
+        if cell.get("reference_state") != state_value:
+            raise ValueError("prior reference state differs")
+        key_path = Path(f"dpr{state.dpr}") / state.name
+        prior_png = (self.root / key_path / "reference.png").resolve(strict=True)
+        sidecar_path = (self.root / key_path / "reference.json").resolve(strict=True)
+        if not prior_png.is_relative_to(self.root) or not sidecar_path.is_relative_to(
+            self.root
+        ):
+            raise ValueError("prior reference file escaped its evidence root")
+        old_receipt = cell["screenshots"]["reference"]
+        got_receipt = tb.build_png_receipt(
+            self.root, prior_png, state.canvas_css, state.dpr
+        )
+        if got_receipt != old_receipt:
+            raise ValueError("prior reference PNG receipt/hash differs")
+        sidecar_raw = sidecar_path.read_bytes()
+        sidecar = json.loads(sidecar_raw)
+        source = self.source
+        data = data_matrix(state, source.height)
+        paper = paper_matrix(state)
+        t = (1, 0, 0, 1, *source.axes_box[:2])
+        expected = {
+            "source_svg_sha256": source.svg_sha256,
+            "source_snapshot_sha256": source.snapshot_sha256,
+            "source_input_sha256": source.source_input_sha256,
+            "candidate_input_sha256": source.candidate_input_sha256,
+            "generation_sha256": source.generation_sha256,
+            "rows": source.rows,
+            "state": state_value,
+            "policy": "dense-source-circle-stream-v1",
+            "data_matrix": list(data),
+            "paper_matrix": list(paper),
+            "glyph_center_matrix": list(multiply(multiply(inverse(t), data), t)),
+            "fonts": [],
+            "transparent_padding_css": [
+                state.canvas_css[0] - state.figure_clip_css[2],
+                state.canvas_css[1] - state.figure_clip_css[3],
+            ],
+        }
+        if any(sidecar.get(k) != value for k, value in expected.items()):
+            raise ValueError(
+                "prior reference sidecar differs from independently computed state"
+            )
+        if any(
+            not re.fullmatch(r"[a-f0-9]{64}", str(sidecar.get(key)))
+            for key in ("svg_sha256", "html_sha256")
+        ):
+            raise ValueError("prior reference sidecar markup hashes missing")
+        old_target = cell.get("target", {})
+        if any(old_target.get(k) != v for k, v in target.items()):
+            raise ValueError("prior reference source target differs")
+        reference_center = old_target.get("reference_center")
+        if (
+            not isinstance(reference_center, list)
+            or len(reference_center) != 2
+            or not all(
+                isinstance(v, (int, float)) and math.isfinite(v)
+                for v in reference_center
+            )
+            or np.linalg.norm(np.asarray(reference_center) - target["center"]) > 1
+        ):
+            raise ValueError(
+                "prior reference DOM center differs from independent target"
+            )
+        # The old driver did not retain a sidecar byte receipt; validate its
+        # semantic fields above and bind its actual immutable bytes here. New
+        # receipts additionally bind this field for subsequent reuse.
+        sidecar_hash = hashlib.sha256(sidecar_raw).hexdigest()
+        if cell.get("reference_sidecar_sha256", sidecar_hash) != sidecar_hash:
+            raise ValueError("prior reference sidecar hash differs")
+        shutil.copyfile(prior_png, cell_dir / "reference.png")
+        if _hash(cell_dir / "reference.png") != got_receipt["sha256"]:
+            raise ValueError("prior reference PNG changed during copy")
+        (cell_dir / "reference.json").write_bytes(sidecar_raw)
+        target["reference_center"] = reference_center
+        return {
+            **self.provenance,
+            "prior_cell": [state.dpr, state.name],
+            "prior_reference_png_sha256": got_receipt["sha256"],
+            "prior_reference_sidecar_sha256": sidecar_hash,
+        }
+
+
 def _navigation(page, name, resize, viewport):
     if name in ("pan", "wheel_zoom", "reset", "resize_pan", "final_reset"):
         x, y = tb.select_unshielded_drag_origin(
@@ -298,7 +441,7 @@ def _navigation(page, name, resize, viewport):
         page.mouse.move(1, 1)
 
 
-def run(source_dir, out_dir):
+def run(source_dir, out_dir, *, reuse_reference_evidence=None):
     from playwright.sync_api import sync_playwright
 
     from starplot.cli import create_server
@@ -328,14 +471,7 @@ def run(source_dir, out_dir):
             original, out_dir / "candidate.html", binding["html_sha256"]
         )
         result.update(
-            source={
-                "svg_sha256": source.svg_sha256,
-                "snapshot_sha256": source.snapshot_sha256,
-                "source_input_sha256": source.source_input_sha256,
-                "candidate_input_sha256": source.candidate_input_sha256,
-                "generation_sha256": source.generation_sha256,
-                "rows": COUNT,
-            },
+            source=source_binding(source),
             optional_padding_witness={"row": 0, "metadata": rows.samples[0]},
             git_sha=subprocess.check_output(
                 ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True
@@ -356,6 +492,15 @@ def run(source_dir, out_dir):
             with sync_playwright() as pw:
                 browser = tb._launch_browser(pw)
                 result["browser_version"] = browser.version
+                reuse = None
+                if reuse_reference_evidence is not None:
+                    try:
+                        reuse = ReferenceReuse(
+                            reuse_reference_evidence, source, browser.version
+                        )
+                        result["reference_reuse"] = reuse.provenance
+                    except (KeyError, OSError, TypeError, ValueError) as exc:
+                        result["reference_reuse"] = {"disabled": str(exc)}
                 for dpr in (1, 2):
                     context = browser.new_context(
                         viewport={"width": viewport[0], "height": viewport[1]},
@@ -521,56 +666,70 @@ def run(source_dir, out_dir):
                                 omit_background=True,
                                 timeout=tb._PAGE_BUDGET_MS,
                             )
-                            # Keep actual source markup scratch per state and hash-bound sidecar.
-                            with tempfile.TemporaryDirectory(
-                                prefix="ref-", dir=cell_dir
-                            ) as scratch:
-                                artifact = build_dense_catalog_reference(
-                                    source, state, Path(scratch) / "source"
-                                )
-                                sidecar = json.loads(
-                                    Path(artifact.sidecar_path).read_text()
-                                )
-                                (cell_dir / "reference.json").write_text(
-                                    json.dumps(sidecar, indent=2)
-                                )
-                                ref = context.new_page()
+                            target = rows.choose(source, state, fixed_row=fixed_row)
+                            fixed_row = target["row"]
+                            reused = False
+                            if reuse is not None:
                                 try:
-                                    ref.goto(
-                                        url
-                                        + Path(artifact.html_path)
-                                        .relative_to(out_dir)
-                                        .as_posix(),
-                                        wait_until="load",
-                                        timeout=tb._PAGE_BUDGET_MS,
+                                    cell["reused_reference"] = reuse.reuse(
+                                        state, target, cell_dir
                                     )
-                                    ref.screenshot(
-                                        path=cell_dir / "reference.png",
-                                        clip=clip,
-                                        omit_background=True,
-                                        timeout=tb._PAGE_BUDGET_MS,
+                                    reused = True
+                                except (
+                                    KeyError,
+                                    OSError,
+                                    TypeError,
+                                    ValueError,
+                                ) as exc:
+                                    cell["reference_reuse_fallback"] = str(exc)
+                            if not reused:
+                                # Keep actual source markup scratch per state and hash-bound sidecar.
+                                with tempfile.TemporaryDirectory(
+                                    prefix="ref-", dir=cell_dir
+                                ) as scratch:
+                                    artifact = build_dense_catalog_reference(
+                                        source, state, Path(scratch) / "source"
                                     )
-                                    target = rows.choose(
-                                        source, state, fixed_row=fixed_row
+                                    shutil.copyfile(
+                                        Path(artifact.sidecar_path),
+                                        cell_dir / "reference.json",
                                     )
-                                    fixed_row = target["row"]
-                                    reference_center = ref.evaluate(
-                                        'row=>{const e=document.querySelector("#stars").children[row],r=e.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]}',
-                                        target["row"],
-                                    )
-                                    target["reference_center"] = reference_center
-                                    if (
-                                        np.linalg.norm(
-                                            np.asarray(reference_center)
-                                            - target["center"]
+                                    ref = context.new_page()
+                                    try:
+                                        ref.goto(
+                                            url
+                                            + Path(artifact.html_path)
+                                            .relative_to(out_dir)
+                                            .as_posix(),
+                                            wait_until="load",
+                                            timeout=tb._PAGE_BUDGET_MS,
                                         )
-                                        > 1
-                                    ):
-                                        raise ValueError(
-                                            "streamed native reference marker center mismatch"
+                                        ref.screenshot(
+                                            path=cell_dir / "reference.png",
+                                            clip=clip,
+                                            omit_background=True,
+                                            timeout=tb._PAGE_BUDGET_MS,
                                         )
-                                finally:
-                                    ref.close()
+                                        reference_center = ref.evaluate(
+                                            'row=>{const e=document.querySelector("#stars").children[row],r=e.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]}',
+                                            target["row"],
+                                        )
+                                        target["reference_center"] = reference_center
+                                        if (
+                                            np.linalg.norm(
+                                                np.asarray(reference_center)
+                                                - target["center"]
+                                            )
+                                            > 1
+                                        ):
+                                            raise ValueError(
+                                                "streamed native reference marker center mismatch"
+                                            )
+                                    finally:
+                                        ref.close()
+                            cell["reference_sidecar_sha256"] = _hash(
+                                cell_dir / "reference.json"
+                            )
                             cell["metrics"] = tb._save_diff_and_crop(
                                 cell_dir / "candidate.png",
                                 cell_dir / "reference.png",
@@ -669,6 +828,11 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("source_dir", type=Path)
     parser.add_argument("out_dir", type=Path)
+    parser.add_argument("--reuse-reference-evidence", type=Path)
     args = parser.parse_args()
-    outcome = run(args.source_dir, args.out_dir)
+    outcome = run(
+        args.source_dir,
+        args.out_dir,
+        reuse_reference_evidence=args.reuse_reference_evidence,
+    )
     raise SystemExit(outcome["status"] == "FAIL")
