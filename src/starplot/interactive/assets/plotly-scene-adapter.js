@@ -5108,11 +5108,14 @@
         // Text.render_as_path advances by each glyph's hmtx width with an
         // integral font size, not browser kerning or ligature shaping.
         // Preserve leading, trailing and repeated spaces too.
-        const fontSize = Math.trunc(parseFloat(document.defaultView.getComputedStyle(child).fontSize));
-        child.setAttribute("font-size", String(fontSize));
-        child.style.whiteSpace = "pre";
-        child.style.fontKerning = "none";
-        child.style.fontVariantLigatures = "none";
+        const fontSize = Math.trunc(parseFloat(child.getAttribute("font-size")
+          ?? document.defaultView?.getComputedStyle(child)?.fontSize));
+        if (Number.isFinite(fontSize)) child.setAttribute("font-size", String(fontSize));
+        if (child.style) {
+          child.style.whiteSpace = "pre";
+          child.style.fontKerning = "none";
+          child.style.fontVariantLigatures = "none";
+        }
         if (!glyph.text.includes("\n")) continue;
         // Native outlined text resets each line to the same origin and
         // advances by 1.13 times its integral font size. Newlines in a bare
