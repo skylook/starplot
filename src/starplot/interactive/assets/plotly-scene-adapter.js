@@ -1551,7 +1551,8 @@
     });
   }
 
-  async function _applyScaleCorrection(target, state, Plotly) {
+  async function _applyScaleCorrection(target, state, Plotly, isCurrent = () => true) {
+    if (!isCurrent()) return;
     const { scene, slots, traces, layout, metrics } = state;
     const fullLayout = target._fullLayout;
     const actualAxes = _actualAxesSize(fullLayout);
@@ -1656,6 +1657,7 @@
         });
       }
       await Plotly.restyle(target, update, scatterIndices);
+      if (!isCurrent()) return;
     }
     // Restyle line widths (line, polygon-as-trace)
     const lineWidthIndices = state.scaleBaseline.lineWidths
@@ -1667,6 +1669,7 @@
         return Math.max(0.25, w / metrics.strokePixelScale * correctedFontPixelScale);
       });
       await Plotly.restyle(target, { "line.width": widthUpdate }, lineWidthIndices);
+      if (!isCurrent()) return;
     }
     // Relayout polygon shape line widths (polygon-as-shape path)
     if (state.polygonShapeIndices && state.polygonShapeIndices.length) {
@@ -1682,6 +1685,7 @@
         }
       });
       await Plotly.relayout(target, relayoutUpdate);
+      if (!isCurrent()) return;
     }
     // Relayout annotation font sizes and shifts
     if (layout.annotations && layout.annotations.length) {
@@ -1697,6 +1701,7 @@
           yshift: Number(ann.yshift || 0) / metrics.fontPixelScale * correctedFontPixelScale,
         }));
         await Plotly.relayout(target, { annotations: newAnnotations });
+        if (!isCurrent()) return;
       }
     }
     const legendUpdate = {};
@@ -1718,6 +1723,7 @@
     }
     if (Object.keys(legendUpdate).length) {
       await Plotly.relayout(target, legendUpdate);
+      if (!isCurrent()) return;
     }
     state.appliedWidthScale = correctedWidthScale;
   }
@@ -1728,6 +1734,7 @@
     if (target._starplotDrawHandler) return;
     const handler = () => {
       const current = target._starplotDrawState;
+      if (!current) return;
       // DOM-only: never call Plotly here, which would emit afterplot recursively.
       _applyRecordedMarkerPaths(target);
       _applyEllipseMarkerTransforms(target);
@@ -1745,13 +1752,17 @@
     if (typeof window === "undefined" || typeof window.addEventListener !== "function") return;
     let timer = null;
     const handler = () => {
+      if (target._starplotResizeHandler !== handler) return;
       if (timer) clearTimeout(timer);
       timer = setTimeout(async () => {
         timer = null;
         // Re-measure and re-correct after Plotly's responsive resize settles.
         const context = target._starplotResizeContext;
-        if (!context) return;
-        await _applyScaleCorrection(target, context.state, context.Plotly);
+        const isCurrent = () => target._starplotResizeHandler === handler
+          && context === target._starplotResizeContext;
+        if (!context || !isCurrent()) return;
+        await _applyScaleCorrection(target, context.state, context.Plotly, isCurrent);
+        if (!isCurrent()) return;
         _applyRecordedMarkerPaths(target);
         _applyEllipseMarkerTransforms(target);
         _applyRecordedLegendLayout(target, context.state.scene, context.state);
@@ -1760,6 +1771,21 @@
     };
     window.addEventListener("resize", handler);
     target._starplotResizeHandler = handler;
+    target._starplotResizeCancel = () => {
+      if (timer !== null) clearTimeout(timer);
+      timer = null;
+      window.removeEventListener?.("resize", handler);
+    };
+  }
+
+  function _retireLegacyPresentation(target) {
+    // Installed Plotly callbacks can survive react; keep their guard, but
+    // release the retired scene and its global window listener immediately.
+    target._starplotDrawState = null;
+    target._starplotResizeContext = null;
+    target._starplotResizeCancel?.();
+    target._starplotResizeCancel = null;
+    target._starplotResizeHandler = null;
   }
 
   // ---------------------------------------------------------------------------
@@ -5323,8 +5349,6 @@
     if (style && style.position === "static") target.style.position = "relative";
     const state = target._starplotNativeState || (target._starplotNativeState = {});
     state.built = null;
-    const fontPixelScale = (plan.viewport && plan.viewport.dpi ? plan.viewport.dpi : 100) / 72;
-
     function sync() {
       const plan = target._starplotNativePlan;
       const root = target.querySelector("svg.main-svg");
@@ -5339,8 +5363,14 @@
         }
         const shield = target.querySelector(":scope > .starplot-native-shield");
         if (shield) shield.style.display = "none";
+        state.built = null;
+        state.leaves = [];
+        state.groupEls = new Map();
+        state.paper = null;
+        state.unified = null;
         return;
       }
+      const fontPixelScale = (plan.viewport && plan.viewport.dpi ? plan.viewport.dpi : 100) / 72;
       const full = target._fullLayout;
       if (!full || !full.xaxis || !full.yaxis || !full._size || !root) return;
       const xaxis = full.xaxis, yaxis = full.yaxis, size = full._size;
@@ -5728,7 +5758,8 @@
       gridEntries,
       () => {
         const full = target._fullLayout;
-        if (!full || !full.xaxis || !full.yaxis) return null;
+        const plan = target._starplotNativePlan;
+        if (!plan || !full || !full.xaxis || !full.yaxis) return null;
         const picked = pickGeometry();
         const leaf = plan.leaves.find(leaf => leaf.gridEntry || leaf.pathEntry);
         const axisScales = leaf ? [
@@ -5881,6 +5912,7 @@
     // do not carry a prior dense clip snapshot into a sparse/unified plan.
     _nativeRestoreSubplotClip(target._starplotNativeState);
     target._starplotSelection?.destroy();
+    _retireLegacyPresentation(target);
     target._starplotNativePlan = plan;
     await Plotly.react(target, traces, layout, {
       responsive: true, scrollZoom: true, doubleClick: "reset",
@@ -5913,6 +5945,7 @@
       target._starplotSelection?.destroy();
       target._starplotNativePlan = null;
       if (typeof target._starplotNativeSync === "function") target._starplotNativeSync();
+      if (target._starplotGridPick) _installGridPick(target, [], () => null);
     }
     const slots = [...scene.layers].sort((left, right) =>
       Number(left.zorder) - Number(right.zorder) || String(left.id).localeCompare(String(right.id)));
