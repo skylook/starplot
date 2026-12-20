@@ -33,6 +33,38 @@ assert not any(name.split(".")[0] in {"matplotlib", "cartopy", "plotly", "kaleid
     assert result.returncode == 0, result.stderr
 
 
+def test_public_plot_families_import_without_optional_renderers():
+    program = '''
+import builtins
+import sys
+original_import = builtins.__import__
+blocked = {"matplotlib", "cartopy", "plotly", "kaleido"}
+def block_optional(name, *args, **kwargs):
+    if name.split('.')[0] in blocked:
+        raise ImportError("optional renderer blocked: " + name)
+    return original_import(name, *args, **kwargs)
+builtins.__import__ = block_optional
+import starplot
+families = ("MapPlot", "ZenithPlot", "HorizonPlot", "OpticPlot", "GalaxyPlot")
+assert starplot.__version__ == "0.23.1"
+assert "starplot.interactive" not in sys.modules
+native = [getattr(starplot, name) for name in families]
+assert all(callable(getattr(cls, "export", None)) for cls in native)
+import starplot.interactive as interactive
+for name, cls in zip(families, native):
+    candidate = getattr(interactive, "Interactive" + name)
+    assert issubclass(candidate, cls)
+    assert candidate.export is cls.export
+    assert callable(candidate.export_html) and callable(candidate.compile_scene)
+assert not any(name.split('.')[0] in blocked for name in sys.modules)
+'''
+    result = subprocess.run(
+        [sys.executable, "-c", program], env=os.environ.copy(),
+        capture_output=True, text=True, check=False,
+    )
+    assert result.returncode == 0, result.stderr
+
+
 @pytest.mark.parametrize("color,hex_color,alpha", [
     ("red", "#ff0000", 1.0),
     ("#123", "#112233", 1.0),
