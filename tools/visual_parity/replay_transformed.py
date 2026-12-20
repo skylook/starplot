@@ -1,6 +1,7 @@
 """Replay a saved ordinary transformed browser matrix without drawing again."""
 
 import argparse
+import hashlib
 import json
 import math
 import subprocess
@@ -11,7 +12,10 @@ from tools.visual_parity import browser_policies, harness, transformed_browser
 from tools.visual_parity.source_svg_reference import load_native_captures
 
 
-def load_replay(evidence, *, source_revision=None, refresh_directory=None):
+def load_replay(
+    evidence, *, source_revision=None, refresh_directory=None,
+    reviewed_export_delta_sha256=None,
+):
     """Reopen artifacts; optionally refresh only verified changed runtime scripts."""
     evidence = Path(evidence).resolve(strict=True)
     gen = json.loads((evidence / "generation.json").read_text())
@@ -38,6 +42,7 @@ def load_replay(evidence, *, source_revision=None, refresh_directory=None):
     else:
         raise ValueError("no clean stable product source receipt")
     changed = []
+    reviewed_export_delta = None
     if recorded["trees"] != current["trees"]:
         if refresh_directory is None:
             raise ValueError("saved product trees differ from current product")
@@ -60,8 +65,29 @@ def load_replay(evidence, *, source_revision=None, refresh_directory=None):
         allowed = {
             f"src/starplot/interactive/assets/{name}" for name in _RUNTIME_SCRIPTS
         }
-        if not changed or not set(changed) <= allowed:
+        non_runtime = sorted(set(changed) - allowed)
+        if non_runtime:
+            # Narrow opt-in for the independently reviewed publication and
+            # local-serving fixes. Native geometry, source readers, fonts,
+            # manifests and all example changes remain outside this exception.
+            export_boundary = {
+                "src/starplot/cli.py",
+                "src/starplot/interactive/web_export.py",
+            }
+            if not reviewed_export_delta_sha256 or not set(non_runtime) <= export_boundary:
+                raise ValueError("saved product differs beyond inline runtime scripts")
+            delta = subprocess.check_output(
+                ["git", "diff", "--binary", "--no-ext-diff", "--no-textconv",
+                 recorded["revision"], current["revision"], "--", *non_runtime],
+                cwd=harness.ROOT,
+            )
+            actual = hashlib.sha256(delta).hexdigest()
+            if not delta or actual != reviewed_export_delta_sha256:
+                raise ValueError("reviewed export delta does not match actual Git diff")
+            reviewed_export_delta = {"paths": non_runtime, "sha256": actual}
+        if not changed:
             raise ValueError("saved product differs beyond inline runtime scripts")
+        changed = sorted(set(changed) & allowed)
     if not gen["source_files_unchanged"]:
         raise ValueError("example sources changed during original generation")
     prior = gen["actual_read_provenance"]
@@ -145,13 +171,15 @@ def load_replay(evidence, *, source_revision=None, refresh_directory=None):
             "source_input_sha256": prior["source_manifest_sha256"],
             "candidate_input_sha256": prior["candidate_manifest_sha256"],
             "changed_product_runtime_scripts": changed,
+            "reviewed_export_delta": reviewed_export_delta,
             "runtime_refresh": refreshed,
         },
     )
 
 
 def replay(
-    evidence, output, policy_name, *, source_revision=None, refresh_runtime_only=False
+    evidence, output, policy_name, *, source_revision=None, refresh_runtime_only=False,
+    reviewed_export_delta_sha256=None,
 ):
     evidence, output = Path(evidence).resolve(), Path(output).resolve()
     if output.is_relative_to(evidence):
@@ -163,6 +191,7 @@ def replay(
         refresh_directory=output / "refreshed-candidate"
         if refresh_runtime_only
         else None,
+        reviewed_export_delta_sha256=reviewed_export_delta_sha256,
     )
     policy = harness._BROWSER_POLICIES[policy_name]
     stem = Path(captures[0].source.original).stem
@@ -217,6 +246,10 @@ if __name__ == "__main__":
     )
     parser.add_argument("--source-revision")
     parser.add_argument("--refresh-runtime-only", action="store_true")
+    parser.add_argument(
+        "--reviewed-export-delta-sha256",
+        help="Exact independently reviewed Git diff digest for CLI/export publication fixes only",
+    )
     args = parser.parse_args()
     result = replay(
         args.evidence,
@@ -224,5 +257,6 @@ if __name__ == "__main__":
         args.policy,
         source_revision=args.source_revision,
         refresh_runtime_only=args.refresh_runtime_only,
+        reviewed_export_delta_sha256=args.reviewed_export_delta_sha256,
     )
     print(result["matrix_status"]["status"], flush=True)
