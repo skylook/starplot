@@ -6,6 +6,7 @@ import io
 import json
 import os
 import subprocess
+import sys
 from dataclasses import replace
 from pathlib import Path
 from xml.etree import ElementTree as ET
@@ -856,7 +857,12 @@ server = ThreadingHTTPServer(("127.0.0.1",0),functools.partial(Quiet,directory=s
 threading.Thread(target=server.serve_forever,daemon=True).start()
 records = []
 with sync_playwright() as p:
-    browser = p.chromium.launch(executable_path="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",headless=True)
+    # This is an exact source-clone self-equivalence control, not a product
+    # performance/rendering test. GPU raster dithering can change even two
+    # byte-identical source pages by one color level; keep the exact pixel
+    # assertion and use the same explicit software raster path for both.
+    raster_args = ["--disable-gpu", "--disable-gpu-rasterization"]
+    browser = p.chromium.launch(executable_path="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",headless=True,args=raster_args)
     version = browser.version
     for dpr in (1,2):
         context = browser.new_context(viewport={"width":800,"height":504},device_scale_factor=dpr)
@@ -898,7 +904,7 @@ with sync_playwright() as p:
         context.close()
     browser.close()
 server.shutdown()
-(root/"browser-resources.json").write_text(json.dumps({"chrome":version,"records":records},indent=2))
+(root/"browser-resources.json").write_text(json.dumps({"chrome":version,"raster_args":raster_args,"records":records},indent=2))
 comparisons=[]
 for dpr in (1,2):
     for pair in config["equal"]:
@@ -913,7 +919,7 @@ for dpr in (1,2):
         bbox=ImageChops.difference(left,right).getbbox()
         assert bbox is not None,(good,bad,crop,dpr)
         comparisons.append({"pair":[good,bad],"crop":crop,"dpr":dpr,"difference_bbox":bbox})
-(root/"browser-evidence.json").write_text(json.dumps({"chrome":version,"records":records,"comparisons":comparisons},indent=2))
+(root/"browser-evidence.json").write_text(json.dumps({"chrome":version,"raster_args":raster_args,"records":records,"comparisons":comparisons},indent=2))
 '''
 
 
@@ -1197,7 +1203,7 @@ def test_genuine_source_browser_gate(tmp_path):
     (root / "browser-driver.py").write_text(BROWSER)
     (root / "browser-config.json").write_text(json.dumps(config, indent=2))
     result = subprocess.run(
-        ["/tmp/sp-venv/bin/python", "-c", BROWSER],
+        [sys.executable, "-c", BROWSER],
         input=json.dumps(config),
         text=True,
         capture_output=True,
@@ -1366,7 +1372,7 @@ def test_fractional_policy_browser_controls(tmp_path):
     (root / "browser-driver.py").write_text(BROWSER)
     (root / "browser-config.json").write_text(json.dumps(config, indent=2))
     result = subprocess.run(
-        ["/tmp/sp-venv/bin/python", "-c", BROWSER],
+        [sys.executable, "-c", BROWSER],
         input=json.dumps(config),
         text=True,
         capture_output=True,
