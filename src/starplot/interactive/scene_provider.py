@@ -103,7 +103,7 @@ class SceneProvider:
             raise ValueError("viewport_cache_bytes must be a non-negative integer")
         self._lod_policies = MappingProxyType(policies)
         self._full_resolution_policy = FullResolutionPolicy()
-        self._dynamic_cache: OrderedDict[tuple[object, ...], bytes] = OrderedDict()
+        self._dynamic_cache: OrderedDict[tuple[object, ...], SceneResponse] = OrderedDict()
         self._dynamic_cache_lock = Lock()
         self._dynamic_cache_bytes = 0
         self._viewport_cache_bytes = viewport_cache_bytes
@@ -176,18 +176,19 @@ class SceneProvider:
         # decode/re-encode this path: even a lossless encoder round-trip is not
         # entitled to preserve IPC byte layout.
         is_complete = request is None or request.is_full
-        if not is_complete:
-            payload = self._viewport_payload(layer_id, request)
-        headers = self._headers(
-            payload,
-            "application/vnd.apache.arrow.stream",
-            immutable=is_complete,
-        )
-        if self._not_modified(headers, if_none_match):
-            return SceneResponse(304, headers)
-        return SceneResponse(200, headers, payload)
+        if is_complete:
+            response = SceneResponse(
+                200,
+                self._headers(payload, "application/vnd.apache.arrow.stream", immutable=True),
+                payload,
+            )
+        else:
+            response = self._viewport_response(layer_id, request)
+        if self._not_modified(response.headers, if_none_match):
+            return SceneResponse(304, response.headers)
+        return response
 
-    def _viewport_payload(self, layer_id: str, request: ViewportRequest) -> bytes:
+    def _viewport_response(self, layer_id: str, request: ViewportRequest) -> SceneResponse:
         wire_layer = self.manifest_model.resolve_layer(layer_id).wire
         cache_key = (
             self.manifest_model.content_hash,
@@ -225,6 +226,14 @@ class SceneProvider:
             ) >= (1, 2),
         )
         payload_size = len(payload)
+        # The selected Arrow bytes are immutable. Keep their verified ETag and
+        # headers in the same bounded LRU entry so cache hits and conditional
+        # requests never hash the entire payload again.
+        response = SceneResponse(
+            200,
+            self._headers(payload, "application/vnd.apache.arrow.stream", immutable=False),
+            payload,
+        )
         if payload_size <= self._viewport_cache_bytes:
             with self._dynamic_cache_lock:
                 cached = self._dynamic_cache.get(cache_key)
@@ -237,10 +246,10 @@ class SceneProvider:
                     > self._viewport_cache_bytes
                 ):
                     _, evicted = self._dynamic_cache.popitem(last=False)
-                    self._dynamic_cache_bytes -= len(evicted)
-                self._dynamic_cache[cache_key] = payload
+                    self._dynamic_cache_bytes -= len(evicted.body_bytes())
+                self._dynamic_cache[cache_key] = response
                 self._dynamic_cache_bytes += payload_size
-        return payload
+        return response
 
     def object_detail(self, object_id: str) -> SceneResponse:
         if (

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
@@ -223,6 +224,34 @@ def test_viewport_cache_is_byte_bounded_and_evicts_least_recently_used(exported)
     assert len(provider._dynamic_cache) == 1
 
 
+def test_cached_viewport_reuses_verified_etag_for_get_and_not_modified(exported, monkeypatch):
+    provider = _provider_with_cache(exported, _CountingPolicy(), 1_000_000)
+    request = ViewportRequest(x_min=0)
+    real_etag = provider._etag
+    hashed_payloads = []
+
+    def record_hash(payload):
+        hashed_payloads.append(payload)
+        return real_etag(payload)
+
+    monkeypatch.setattr(provider, "_etag", record_hash)
+    first = provider.layer("stars", request)
+    payload = first.body_bytes()
+    expected = f'"sha256:{hashlib.sha256(payload).hexdigest()}"'
+    assert first.headers["ETag"] == expected
+    assert first.headers["Content-Length"] == str(len(payload))
+
+    repeated = provider.layer("stars", request)
+    unchanged = provider.layer("stars", request, if_none_match=expected)
+    assert repeated.status == 200
+    assert repeated.body_bytes() == payload
+    assert repeated.headers == first.headers
+    assert unchanged.status == 304
+    assert unchanged.body_bytes() == b""
+    assert unchanged.headers == first.headers
+    assert hashed_payloads == [payload]
+
+
 def test_oversized_viewport_payload_is_not_cached(exported):
     policy = _CountingPolicy()
     provider = _provider_with_cache(exported, policy, 1)
@@ -258,7 +287,7 @@ def test_concurrent_same_viewport_cache_fill_keeps_exact_byte_accounting(exporte
     assert len(provider._dynamic_cache) == 1
     assert provider._dynamic_cache_bytes == payload_size
     assert provider._dynamic_cache_bytes == sum(
-        len(payload) for payload in provider._dynamic_cache.values()
+        len(response.body_bytes()) for response in provider._dynamic_cache.values()
     )
 
 
