@@ -26,6 +26,8 @@
 
 ## 当前台账
 
+- Virgo Cluster current inline DPR1 8/8 独立视觉 PASS：NGC4126/4651/4779 24 glyph observations bbox exact（21–22×14–15），非均匀 resize centroid δ≤0.258 CSS px、旋转 AA δ≤1.974°；10 Messier×8 密集观察 centroid≤0.712 px，标题边界 δ≤1 px，重叠文字局部 mask 扰动已实看无几何缩小，裁剪与布局无退化。144/144 real identity events；SVG/snapshot/HTML SHA a35d9f78980567e00ce4d566b7ec08a7007a3a755f1fab9b6ec460b3c9715540 / 458a055debd8140f463f27397d7653a92af043c32dcab8e139bbd0e02d51d05e / 26d56c3adbda3d67900b145e18dce4f827576ec7ecf699b13ea6e941794c4093。证据 resumed-new-examples-20be7d0/map_virgo_cluster-source-transformed-v1/。四个运行任务继续，原生银河参考不重做。
+
 - Sagittarius 当前 inline DPR1 8/8 独立视觉 PASS：M25/M28 16 glyph observations bbox exact、centroid δ≤0.065/0.029 CSS px；CORONA AUSTRALIS/SERPENS CAUDA 32 行边界 δ≤1 px，灰度背景/MW/nebula/clip 保真。160 actual exact events；SVG/snapshot/HTML SHA 10a9b94e9b5b84490efa9c27233fd7536cb650735b96b89bc0bc681bbdda8719 / 0cde2a9e4d977cceababd66f77e1c0f98b63e63b26a38d26ed16769d1e352e7e / 9351e411c104d9c7e04d00a9ed18fde84f2a3ca22b661fe29cf8e327135279e8。Virgo Cluster current 8/8 machine、clean reader PASS、144 exact，独立视觉已请求；新例串行已继续 map_big。全量 Python 已84%+，一处 F 仍待终态。
 
 - Solar Eclipse resumed current-source DPR1/2 all 16 独立视觉 PASS：可见太阳和月球 source-geometry-derived masks 四边界差 0 CSS px、质心最大 0.0026 CSS px、面积差≤0.0007%；日月遮挡、径向/线性渐变、黑边及 viewport clip 一致，均值差 0.00005–0.1725/255、0 >80 channel diff；原生无 text node。clean source/reader PASS、machine 16/16/64 identities、external PASS，证据 `.artifacts/v023/resumed-reuse-20be7d0/optic_solar_eclipse-source-transformed-v1/`。Sagittarius 8-state DPR1 clean reader PASS、machine 0 missing/failed、160 exact（72 hover/72 click/16 selection），独立视觉待审，批次已进入 Virgo Cluster；docs 原生 staging 14/25（已包含 resumed 两根目录）。full Python 已46%+，单 F 仍待终态。
