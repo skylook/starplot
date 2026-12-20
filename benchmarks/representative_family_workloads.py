@@ -753,12 +753,9 @@ def aggregate_samples(samples, fingerprint):
 def aggregate_browser_samples(samples):
     """Aggregate all repetitions, refusing missing or unverifiable evidence."""
     try:
-        from benchmarks.interactive_scene_pipeline import (
-            _source_identity_match,
-            percentile,
-        )
+        from benchmarks.interactive_scene_pipeline import percentile
     except ModuleNotFoundError:
-        from interactive_scene_pipeline import _source_identity_match, percentile
+        from interactive_scene_pipeline import percentile
 
     failures, measured = [], []
     for index, sample in enumerate(samples, 1):
@@ -818,7 +815,7 @@ def aggregate_browser_samples(samples):
         if any(
             _aim_family(receipt["geometry"], targets, receipt["expected"]["client"])
             != receipt["expected"]
-            or _source_identity_match(receipt["expected"], receipt["event"]) is not True
+            or family_identity_match(receipt["expected"], receipt["event"]) is not True
             for receipt in browser["identity_receipts"]
         ):
             failures.append(
@@ -840,6 +837,7 @@ def aggregate_browser_samples(samples):
                     r.get("status") == "measured"
                     and r.get("identity") is True
                     and finite(r.get("ms"))
+                    and family_early_receipt_verified(targets, r)
                     for r in early.values()
                 )
             )
@@ -1085,6 +1083,97 @@ def _aim_family(geometry, targets, pointer=None):
     return None
 
 
+def normalize_family_event(expected, event):
+    """Encode observed IEEE-754 metadata without losing missing-value proof.
+
+    The independent source oracle binds missing numeric metadata to Arrow
+    float64 NaN. A browser event may therefore carry NaN for source None.
+    Only this exact source-field case has null semantics; all other
+    non-finite metadata is explicitly tagged and cannot pass identity.
+    Timing and coordinates are deliberately untouched.
+    """
+    if not isinstance(event, dict) or not isinstance(event.get("customdata"), list):
+        return
+    try:
+        from benchmarks.representative_family_oracle import NUMERIC_FIELDS
+    except ModuleNotFoundError:
+        from representative_family_oracle import NUMERIC_FIELDS
+    actual = event["customdata"]
+    fields = expected.get("fields", []) if isinstance(expected, dict) else []
+    wanted = expected.get("customdata", []) if isinstance(expected, dict) else []
+    same_row = isinstance(expected, dict) and (
+        event.get("layerId") == expected.get("layerId")
+        and event.get("sourceRow") == expected.get("sourceRow")
+        and len(fields) == len(wanted) == len(actual)
+    )
+    nonfinite = []
+    for index, value in enumerate(actual):
+        if not isinstance(value, float) or math.isfinite(value):
+            continue
+        field = fields[index] if same_row else None
+        label = "NaN" if math.isnan(value) else "Infinity" if value > 0 else "-Infinity"
+        missing = same_row and field in NUMERIC_FIELDS and wanted[index] is None and label == "NaN"
+        nonfinite.append({"index": index, "field": field, "value": label, "source_missing": missing})
+        actual[index] = None if missing else {"nonfinite_metadata": label}
+    if nonfinite:
+        event["nonfinite_metadata"] = nonfinite
+
+
+def family_identity_match(expected, event):
+    """Revalidate normalized identity and its retained raw missing proof."""
+    try:
+        from benchmarks.interactive_scene_pipeline import _source_identity_match
+        from benchmarks.representative_family_oracle import NUMERIC_FIELDS
+    except ModuleNotFoundError:
+        from interactive_scene_pipeline import _source_identity_match
+        from representative_family_oracle import NUMERIC_FIELDS
+    verified = _source_identity_match(expected, event)
+    if verified is not True:
+        return verified
+    observations = event.get("nonfinite_metadata", [])
+    if not isinstance(observations, list):
+        return False
+    indices = set()
+    fields = expected.get("fields", [])
+    for observation in observations:
+        if not isinstance(observation, dict):
+            return False
+        index = observation.get("index")
+        if (
+            type(index) is not int or not 0 <= index < len(fields)
+            or index >= len(expected["customdata"]) or index in indices
+            or observation.get("field") != fields[index] or fields[index] not in NUMERIC_FIELDS
+            or observation.get("value") != "NaN" or observation.get("source_missing") is not True
+            or expected["customdata"][index] is not None or event["customdata"][index] is not None
+        ):
+            return False
+        indices.add(index)
+    return True
+
+
+def family_early_receipt_verified(targets, receipt):
+    """Rebind a persisted strict early gesture to its source and timeline."""
+    try:
+        from benchmarks.interactive_early_input import evaluate_early_input
+    except ModuleNotFoundError:
+        from interactive_early_input import evaluate_early_input
+    verification = receipt.get("source_verification", {})
+    if not isinstance(verification, dict) or not isinstance(receipt.get("timing"), dict):
+        return False
+    expected = verification.get("expected")
+    geometry = verification.get("geometry")
+    if not isinstance(expected, dict) or not isinstance(geometry, dict):
+        return False
+    try:
+        return (
+            _aim_family(geometry, targets, expected.get("client")) == expected
+            and family_identity_match(expected, receipt.get("event")) is True
+            and evaluate_early_input(receipt["timing"])["status"] == "measured"
+        )
+    except (KeyError, IndexError, TypeError, ValueError, OverflowError):
+        return False
+
+
 def _measure_family_gestures(page, utilities, targets, timeout_ms):
     """Observe trusted physical picks and actual changed-axis relayouts."""
     page.evaluate("""() => {
@@ -1159,6 +1248,7 @@ def _measure_family_gestures(page, utilities, targets, timeout_ms):
             "kind => ({event: window.__familyEvents.find(e => e.kind === kind), input: window.__familyInput})",
             kind,
         )
+        normalize_family_event(target, receipt["event"])
         trusted = any(
             item["trusted"] is True
             and item["client"] == pointer
@@ -1167,7 +1257,7 @@ def _measure_family_gestures(page, utilities, targets, timeout_ms):
         )
         verified = (
             trusted
-            and utilities._source_identity_match(target, receipt["event"]) is True
+            and family_identity_match(target, receipt["event"]) is True
         )
         result[timing] = elapsed
         result["identity_receipts"].append(
@@ -1351,7 +1441,8 @@ def measure_family_browser(delivery, viewport, targets, timeout_ms=30_000):
                                 receipt.update(
                                     {"geometry": geometry, "expected": expected}
                                 )
-                                return utilities._source_identity_match(expected, event)
+                                normalize_family_event(expected, event)
+                                return family_identity_match(expected, event)
 
                             try:
                                 early[kind] = measure_early_input(
@@ -1368,6 +1459,11 @@ def measure_family_browser(delivery, viewport, targets, timeout_ms=30_000):
                                     verify_early,
                                 )
                                 early[kind]["source_verification"] = verification
+                                # Even an unverified early observation must
+                                # remain serializable and must not hide NaN.
+                                normalize_family_event(verification.get("expected"), early[kind].get("event"))
+                                fast_ready = early[kind].get("ready_before_handler_evidence", {})
+                                normalize_family_event(verification.get("expected"), fast_ready.get("event"))
                                 early[kind]["network"] = _network_receipt(
                                     page, requests, origin
                                 )

@@ -46,6 +46,62 @@ def test_exact_five_source_contracts(sampler):
         assert contract["native_export"]["args"][0].endswith(".png")
 
 
+def test_missing_numeric_event_is_json_safe_without_weakening_identity(sampler):
+    from benchmarks.interactive_scene_pipeline import _source_identity_match
+
+    expected = {"layerId": "source", "sourceRow": 2, "x": 1.0, "y": 2.0,
+                "fields": ["name", "magnitude", "object_id"],
+                "customdata": ["NGC1498", None, "ngc:1498"]}
+    event = {**expected, "customdata": ["NGC1498", float("nan"), "ngc:1498"]}
+    sampler.normalize_family_event(expected, event)
+    assert event["customdata"] == expected["customdata"]
+    assert event["nonfinite_metadata"] == [{"index": 1, "field": "magnitude", "value": "NaN", "source_missing": True}]
+    assert _source_identity_match(expected, event) is True
+    json.dumps(event, allow_nan=False)
+    persisted = json.loads(json.dumps(event, allow_nan=False))
+    assert sampler.family_identity_match(expected, persisted) is True
+    for key, value in (("value", "Infinity"), ("source_missing", False), ("field", "name"), ("index", 0)):
+        tampered = copy.deepcopy(persisted)
+        tampered["nonfinite_metadata"][0][key] = value
+        assert sampler.family_identity_match(expected, tampered) is False
+    for field, value in (("magnitude", float("inf")), ("name", float("nan")), ("object_id", float("nan"))):
+        values = expected["customdata"].copy()
+        values[expected["fields"].index(field)] = value
+        corrupt = {**expected, "customdata": values}
+        sampler.normalize_family_event(expected, corrupt)
+        assert _source_identity_match(expected, corrupt) is False
+        json.dumps(corrupt, allow_nan=False)
+    finite = {**expected, "customdata": ["NGC1498", 4.0, "ngc:1498"]}
+    corrupt = {**expected, "customdata": ["NGC1498", float("nan"), "ngc:1498"]}
+    sampler.normalize_family_event(finite, corrupt)
+    assert _source_identity_match(finite, corrupt) is False
+    assert corrupt["nonfinite_metadata"][0]["source_missing"] is False
+    wrong_row = {**expected, "sourceRow": 3, "customdata": ["NGC1498", float("nan"), "ngc:1498"]}
+    sampler.normalize_family_event(expected, wrong_row)
+    assert _source_identity_match(expected, wrong_row) is False
+    assert wrong_row["nonfinite_metadata"][0]["source_missing"] is False
+
+
+def test_saved_early_identity_requires_source_and_trusted_prewarm_timeline(sampler):
+    target = {"layerId": "source", "sourceRow": 2, "x": 50.0, "y": 50.0,
+              "fields": ["magnitude", "object_id"], "customdata": [None, "ngc:1498"]}
+    geometry = {"offset": [0, 0], "x": [0, 1], "y": [0, 1], "bounds": [100, 100], "viewport": [100, 100]}
+    expected = {**target, "client": [50, 50]}
+    event = {**target, "customdata": [float("nan"), "ngc:1498"]}
+    sampler.normalize_family_event(expected, event)
+    receipt = {"source_verification": {"geometry": geometry, "expected": expected}, "event": event,
+               "timing": {"dispatch_at_ms": 12, "handler_started_at_ms": 13, "emitted_at_ms": 14,
+                          "warmed_at_ms": 15, "input_trusted": True,
+                          "index_built_at_arm": False, "index_built_at_handler": False}}
+    assert sampler.family_early_receipt_verified([target], receipt)
+    forged = copy.deepcopy(receipt)
+    forged["event"]["sourceRow"] = 3
+    assert not sampler.family_early_receipt_verified([target], forged)
+    forged = copy.deepcopy(receipt)
+    forged["timing"]["warmed_at_ms"] = 12
+    assert not sampler.family_early_receipt_verified([target], forged)
+
+
 @pytest.mark.parametrize(
     "replacement", ["resolution=12", "autoscale=False", "_.magnitude < 3"]
 )
@@ -307,8 +363,8 @@ def test_real_family_browser_receipt_on_small_source(sampler, tmp_path):
         MarkerStyle(fill="red", stroke=None),
         sizes=[8, 9],
         metadata=[
-            {"object_id": "hip:123", "ra": 30.0},
-            {"object_id": "hip:234", "ra": 55.0},
+            {"object_id": "hip:123", "ra": 30.0, "magnitude": None},
+            {"object_id": "hip:234", "ra": 55.0, "magnitude": None},
         ],
     )
     scene = target.compile_scene()
@@ -327,6 +383,11 @@ def test_real_family_browser_receipt_on_small_source(sampler, tmp_path):
     assert receipt["status"] == "measured", receipt
     assert len(receipt["identity_receipts"]) == 4
     assert all(probe["verified"] for probe in receipt["identity_receipts"])
+    # Nullable float metadata has source-level None but Arrow/JS represents
+    # it as NaN. Preserve that observation rather than losing the receipt.
+    assert all(probe["event"]["nonfinite_metadata"][0]["source_missing"]
+               for probe in receipt["identity_receipts"])
+    sampler.write_json(tmp_path / "browser-receipt.json", receipt)
     assert receipt["offline_rendered"]
     assert receipt["network"]["cold"]["transfer_bytes"] > 0
     assert receipt["network"]["offline"]["external_requests"] == []
@@ -336,6 +397,9 @@ def test_real_family_browser_receipt_on_small_source(sampler, tmp_path):
     assert sampler.aggregate_browser_samples(samples)["status"] == "measured"
     invalid = copy.deepcopy(samples)
     invalid[0]["browser"]["identity_receipts"][0]["verified"] = False
+    assert sampler.aggregate_browser_samples(invalid)["status"] == "failed"
+    invalid = copy.deepcopy(samples)
+    invalid[0]["browser"]["identity_receipts"][0]["event"]["nonfinite_metadata"][0]["value"] = "Infinity"
     assert sampler.aggregate_browser_samples(invalid)["status"] == "failed"
 
 
