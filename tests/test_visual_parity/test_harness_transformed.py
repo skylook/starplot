@@ -271,6 +271,12 @@ def test_transformed_generation_is_unchanged_nested_and_explicitly_unverified(
     assert record["scope_complete"] is False
     assert record["missing_obligations"] == ["C", "D"]
     assert record["generator_rc"] == {"native": 0, "interactive": 0}
+    start, end = record["product_source_start"], record["product_source_end"]
+    assert set(start["trees"]) == {"src", "examples"}
+    assert start["trees"] == end["trees"]
+    assert record["product_source_clean_stable"] == (
+        not start["product_dirty"] and not end["product_dirty"]
+    )
     assert len(record["bindings"]) == 3
     assert record["source"]["source_diff"]
     assert fingerprints == [sha(original), sha(paired)]

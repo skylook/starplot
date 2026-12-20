@@ -130,7 +130,25 @@ def run_script(
 
 
 def _sha_file(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def product_source_provenance() -> dict:
+    """Bind product bytes independently of evidence-only/docs commits."""
+    project = Path(__file__).resolve().parents[2]
+
+    def git(*args):
+        return subprocess.check_output(["git", *args], cwd=project, text=True).strip()
+
+    revision = git("rev-parse", "HEAD")
+    trees = {
+        path: git("rev-parse", f"{revision}:{path}") for path in ("src", "examples")
+    }
+    dirty = git(
+        "status", "--porcelain=v1", "--untracked-files=all", "--", "src", "examples"
+    )
+    return {"revision": revision, "trees": trees, "product_dirty": bool(dirty)}
 
 
 def _plain(value):
@@ -331,6 +349,7 @@ def _run_transformed_example(
         "scope_complete": False,
         "missing_obligations": ["B2", "C", "D"],
         "bindings": [],
+        "product_source_start": product_source_provenance(),
     }
     touched = ("STARPLOT_DATA_PATH", "PYTHONHASHSEED")
     previous = {key: os.environ.get(key) for key in touched}
@@ -546,13 +565,16 @@ def _run_transformed_example(
                 "policy": browser_policy or "default-all-targets",
                 "error": f"{type(exc).__name__}: {exc}",
             }
-    record["browser"] = (
-        browser_result if browser_result is not None else "NOT_RUN"
+    record["product_source_end"] = product_source_provenance()
+    start, end = record["product_source_start"], record["product_source_end"]
+    record["product_source_clean_stable"] = (
+        not start["product_dirty"]
+        and not end["product_dirty"]
+        and start["trees"] == end["trees"]
     )
+    record["browser"] = browser_result if browser_result is not None else "NOT_RUN"
     record["missing_obligations"] = (
-        ["B2", "C", "D"]
-        if provenance["status"].endswith(":BLOCKED")
-        else ["C", "D"]
+        ["B2", "C", "D"] if provenance["status"].endswith(":BLOCKED") else ["C", "D"]
     )
     if isinstance(browser_result, dict) and browser_result["status"] != "FAIL":
         reason = (
