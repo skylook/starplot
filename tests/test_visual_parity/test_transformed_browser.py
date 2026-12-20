@@ -14,12 +14,15 @@ from __future__ import annotations
 
 import base64
 import copy
+import functools
 import hashlib
+import http.server
 import io
 import json
 import os
 import shutil
 import subprocess
+import threading
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -273,6 +276,68 @@ def test_resource_receipts_cover_both_sides(tmp_path):
     assert (tmp_path / ref_res["body_path"]).read_bytes() == b"font-bytes"
     with pytest.raises(ValueError, match="candidate.*reference|both sides"):
         tb.validate_resource_sides([cand_res])
+
+
+def test_observed_response_queue_defers_rpc_and_drains_late_siblings(tmp_path):
+    queue = tb._ObservedResponses()
+    calls = []
+    origin = "http://127.0.0.1:9"
+
+    def response(name, payload, resource_type="font", *, late=None):
+        def body():
+            calls.append(name)
+            if late is not None:
+                # A sync body RPC can dispatch a sibling response before
+                # returning. The callback must only retain the observation.
+                queue.observe(late)
+                assert calls == ["reference.html"]
+            return payload
+        return SimpleNamespace(
+            url=f"{origin}/{name}", status=200,
+            request=SimpleNamespace(resource_type=resource_type), body=body,
+        )
+
+    first = response("first.ttf", b"first")
+    late = response("late.ttf", b"late")
+    queue.observe(response("reference.html", b"<svg/>", "document", late=late))
+    queue.observe(first)
+    queue.observe(response("favicon.ico", b"unwanted", "image"))
+    assert calls == []
+    receipts = queue.drain(tmp_path, side="reference", port=9)
+    assert calls == ["reference.html", "first.ttf", "late.ttf"]
+    assert [r["body_source"] for r in receipts] == ["network", "network-font", "network-font"]
+    assert [(tmp_path / r["body_path"]).read_bytes() for r in receipts] == [
+        b"<svg/>", b"first", b"late",
+    ]
+    assert queue.drain(tmp_path, side="reference", port=9) == []
+
+
+def test_response_body_error_never_upgrades_local_font_to_network_evidence(tmp_path):
+    (tmp_path / "font.ttf").write_bytes(b"actual local font")
+    url = "http://127.0.0.1:9/font.ttf"
+    def failed_body():
+        raise RuntimeError("body unavailable")
+    queue = tb._ObservedResponses()
+    queue.observe(SimpleNamespace(
+        url=url, status=200, request=SimpleNamespace(resource_type="font"), body=failed_body,
+    ))
+    receipts = queue.drain(tmp_path, side="reference", port=9)
+    assert len(receipts) == 1
+    assert receipts[0]["body_source"].startswith("served-file after body() error:")
+    face = {"family": "Inter", "weight": "700", "style": "normal", "status": "loaded"}
+    snapshot = {"faces": [face], "declared": [{
+        **face, "base": "http://127.0.0.1:9/reference.html",
+        "src": 'url("font.ttf")',
+    }]}
+    fonts = [SimpleNamespace(requested_family="Inter", requested_weight=700, requested_style="normal")]
+    assert tb.bind_font_resources(
+        tmp_path, fonts=fonts, snapshot=snapshot, side="reference", resources=receipts,
+    ) == {}
+    # The presence of an unrequested local file is not a response receipt.
+    assert tb.bind_font_resources(
+        tmp_path, fonts=fonts, snapshot=snapshot, side="reference",
+        resources=queue.drain(tmp_path, side="reference", port=9),
+    ) == {}
 
 
 def test_identity_expectation_comes_from_source_not_candidate():
@@ -659,6 +724,76 @@ def h3_browser_matrix(tmp_path_factory):
             os.environ.pop("PYTHONHASHSEED", None)
         else:
             os.environ["PYTHONHASHSEED"] = prev_seed
+
+
+@_CHROME_GATE
+def test_browser_deferred_response_receipts_cover_path_only_multifont_reference(tmp_path):
+    """New reference navigations explicitly load all CSS faces, with no SVG text."""
+    playwright = pytest.importorskip("playwright.sync_api")
+    library = ROOT / "src/starplot/styles/fonts-library"
+    faces = [
+        ("Inter", 800, "inter/Inter-ExtraBold.ttf"),
+        ("Inter", 700, "inter/Inter-Bold.ttf"),
+        ("Inter", 400, "inter/Inter-Regular.ttf"),
+        ("GFS Didot", 300, "gfs-didot/GFSDidot-Regular.ttf"),
+    ]
+    expected = []
+    for i, (family, weight, font_path) in enumerate(faces):
+        body = (library / font_path).read_bytes()
+        expected.append(SimpleNamespace(
+            requested_family=family, requested_weight=weight, requested_style="normal",
+            sha256=hashlib.sha256(body).hexdigest(),
+        ))
+        for state in ("pan", "wheel_zoom"):
+            folder = tmp_path / state
+            folder.mkdir(exist_ok=True)
+            (folder / f"source-font-{i}.ttf").write_bytes(body)
+    css = "".join(
+        f'@font-face{{font-family:"{family}";font-weight:{weight};font-style:normal;'
+        f'src:url("source-font-{i}.ttf") format("truetype");}}'
+        for i, (family, weight, _) in enumerate(faces)
+    )
+    for state in ("pan", "wheel_zoom"):
+        (tmp_path / state / "reference.html").write_text(
+            f'<style>{css}</style><svg><path d="M0 0L10 10"/></svg>'
+        )
+    handler = functools.partial(tb._QuietHandler, directory=str(tmp_path))
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        with playwright.sync_playwright() as pw:
+            browser = tb._launch_browser(pw)
+            try:
+                page = browser.new_page()
+                for state in ("pan", "wheel_zoom"):
+                    queue = tb._ObservedResponses()
+                    observe = queue.observe
+                    page.on("response", observe)
+                    try:
+                        page.goto(f"http://127.0.0.1:{server.server_port}/{state}/reference.html",
+                                  wait_until="networkidle")
+                        assert page.locator("svg text").count() == 0
+                        snapshot = page.evaluate(tb._FONT_SNAPSHOT_JS)
+                        page.wait_for_load_state("networkidle")
+                        receipts = queue.drain(tmp_path, side="reference", port=server.server_port)
+                    finally:
+                        page.remove_listener("response", observe)
+                    observed = tb.bind_font_resources(
+                        tmp_path, fonts=expected, snapshot=snapshot,
+                        side="reference", resources=receipts,
+                    )
+                    assert len(observed) == len(expected), (state, snapshot, receipts)
+                    assert set(observed.values()) == {
+                        (f"http://127.0.0.1:{server.server_port}/{state}/source-font-{i}.ttf",
+                         font.sha256) for i, font in enumerate(expected)
+                    }
+            finally:
+                browser.close()
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join()
 
 
 @_CHROME_GATE

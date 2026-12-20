@@ -20,6 +20,7 @@ import json
 import math
 import re
 import threading
+from collections import deque
 from collections.abc import Mapping
 from pathlib import Path
 from urllib.parse import urljoin, urlparse
@@ -278,6 +279,48 @@ def build_resource_receipt(
         "request_failure": request_failure,
         "body_source": body_source,
     }
+
+
+class _ObservedResponses:
+    """Defer Playwright RPCs until navigation/font readiness, not inside callbacks.
+
+    Fetching a body in a sync response callback re-enters Playwright's event
+    dispatcher while sibling font responses may still be arriving. Keep only
+    observed Response objects, then drain them outside callbacks. Any response
+    dispatched during a body RPC is appended and drained without losing its
+    position. Font receipts still require the actual observed network body.
+    """
+
+    def __init__(self):
+        self._pending = deque()
+
+    def observe(self, response):
+        if not response.url.endswith("/favicon.ico"):
+            self._pending.append(response)
+
+    def drain(self, root: Path, *, side: str, port: int) -> list[dict]:
+        receipts = []
+        while self._pending:
+            response = self._pending.popleft()
+            failure = None
+            try:
+                body = response.body()
+                method = (
+                    "network-font" if response.request.resource_type == "font"
+                    else "network"
+                )
+            except Exception as exc:  # noqa: BLE001 - keep the existing non-font fallback
+                served = _served_file_body(response.url, root, port=port)
+                if served is not None:
+                    body = served
+                    method = f"served-file after body() error: {type(exc).__name__}"
+                else:
+                    body, failure, method = b"", str(exc), None
+            receipts.append(build_resource_receipt(
+                root, side=side, url=response.url, status=response.status,
+                body=body, request_failure=failure, body_source=method,
+            ))
+        return receipts
 
 
 def validate_resource_sides(resources: list[dict]) -> None:
@@ -1134,7 +1177,7 @@ def run_matrix(
                         cand_page = ctx.new_page()
                         ref_page = ctx.new_page()
 
-                        cand_responses: list[tuple[str, int, bytes, str | None, str | None]] = []
+                        cand_responses = _ObservedResponses()
                         console_errors: list[str] = []
                         cand_page.on(
                             "console",
@@ -1147,32 +1190,7 @@ def run_matrix(
                             lambda e, errs=console_errors: errs.append(str(e)),
                         )
 
-                        def _on_cand_resp(resp, bucket=cand_responses):
-                            if resp.url.endswith("/favicon.ico"):
-                                return
-                            try:
-                                bucket.append(
-                                    (resp.url, resp.status, resp.body(), None,
-                                     "network-font" if resp.request.resource_type == "font" else "network")
-                                )
-                            except Exception as exc:  # noqa: BLE001
-                                served = _served_file_body(
-                                    resp.url, out_dir, port=port
-                                )
-                                if served is not None:
-                                    bucket.append(
-                                        (
-                                            resp.url,
-                                            resp.status,
-                                            served,
-                                            None,
-                                            f"served-file after body() error: {type(exc).__name__}",
-                                        )
-                                    )
-                                else:
-                                    bucket.append((resp.url, resp.status, b"", str(exc), None))
-
-                        cand_page.on("response", _on_cand_resp)
+                        cand_page.on("response", cand_responses.observe)
                         cand_url = f"http://127.0.0.1:{port}/{_rel_posix(out_dir, staged_html)}"
                         cand_page.goto(
                             cand_url,
@@ -1196,7 +1214,6 @@ def run_matrix(
                             raise ValueError("cannot establish candidate double-click window")
 
                         cand_resource_receipts = []
-                        cand_receipted_count = 0
 
                         initial_obs: dict | None = None
                         resized_obs: dict | None = None
@@ -1368,58 +1385,26 @@ def run_matrix(
                             )
                             ref_art = build_reference(cap, ref_state, fonts, ref_dir)
 
-                            ref_responses: list[tuple[str, int, bytes, str | None, str | None]] = []
-
-                            def _on_ref_resp(resp, bucket=ref_responses):
-                                if resp.url.endswith("/favicon.ico"):
-                                    return
-                                try:
-                                    bucket.append(
-                                        (resp.url, resp.status, resp.body(), None,
-                                         "network-font" if resp.request.resource_type == "font" else "network")
-                                    )
-                                except Exception as exc:  # noqa: BLE001
-                                    served = _served_file_body(
-                                        resp.url, out_dir, port=port
-                                    )
-                                    if served is not None:
-                                        bucket.append(
-                                            (
-                                                resp.url,
-                                                resp.status,
-                                                served,
-                                                None,
-                                                f"served-file after body() error: {type(exc).__name__}",
-                                            )
-                                        )
-                                    else:
-                                        bucket.append(
-                                            (resp.url, resp.status, b"", str(exc), None)
-                                        )
-
-                            ref_page.on("response", _on_ref_resp)
+                            ref_responses = _ObservedResponses()
+                            observe_reference = ref_responses.observe
+                            ref_page.on("response", observe_reference)
                             ref_url = f"http://127.0.0.1:{port}/{_rel_posix(out_dir, Path(ref_art.html_path))}"
-                            ref_page.goto(
-                                ref_url,
-                                wait_until="networkidle",
-                                timeout=_PAGE_BUDGET_MS,
-                            )
-                            ref_font_snapshot = ref_page.evaluate(_FONT_SNAPSHOT_JS)
-                            ref_page.wait_for_timeout(80)
-                            ref_page.remove_listener("response", _on_ref_resp)
-
-                            ref_resource_receipts = [
-                                build_resource_receipt(
-                                    out_dir,
-                                    side="reference",
-                                    url=u,
-                                    status=st,
-                                    body=b,
-                                    request_failure=rf,
-                                    body_source=bs,
+                            try:
+                                ref_page.goto(
+                                    ref_url,
+                                    wait_until="networkidle",
+                                    timeout=_PAGE_BUDGET_MS,
                                 )
-                                for (u, st, b, rf, bs) in ref_responses
-                            ]
+                                # The reference can contain text-as-paths, so
+                                # explicit FontFace loads can start after goto.
+                                ref_font_snapshot = ref_page.evaluate(_FONT_SNAPSHOT_JS)
+                                ref_page.wait_for_load_state("networkidle", timeout=_PAGE_BUDGET_MS)
+                                ref_page.wait_for_timeout(80)
+                                ref_resource_receipts = ref_responses.drain(
+                                    out_dir, side="reference", port=port,
+                                )
+                            finally:
+                                ref_page.remove_listener("response", observe_reference)
                             ref_fonts = bind_font_resources(
                                 out_dir, fonts=fonts, snapshot=ref_font_snapshot,
                                 side="reference", resources=ref_resource_receipts,
@@ -1431,14 +1416,10 @@ def run_matrix(
                                  "style": f.requested_style}
                                 for f in fonts if f.requested_weight != f.resolved_weight
                             ])
+                            cand_page.wait_for_load_state("networkidle", timeout=_PAGE_BUDGET_MS)
                             cand_resource_receipts.extend(
-                                build_resource_receipt(
-                                    out_dir, side="candidate", url=u, status=st, body=b,
-                                    request_failure=rf, body_source=bs,
-                                )
-                                for (u, st, b, rf, bs) in cand_responses[cand_receipted_count:]
+                                cand_responses.drain(out_dir, side="candidate", port=port)
                             )
-                            cand_receipted_count = len(cand_responses)
                             fallback_evidence = {}
                             cand_fonts = bind_font_resources(
                                 out_dir, fonts=fonts, snapshot=cand_snapshot,
@@ -1890,6 +1871,10 @@ def run_matrix(
                                 **ground_occlusions,
                                 "resources": all_resources,
                                 "fonts": font_records,
+                                "font_face_observations": {
+                                    "reference": ref_font_snapshot["faces"],
+                                    "candidate": cand_snapshot["faces"],
+                                },
                                 "capability": capability,
                                 "diff_metrics": diff_metrics,
                                 "external_requests": list(external_requests),
