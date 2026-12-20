@@ -962,12 +962,19 @@ def test_emitted_path_marker_arbitration_and_acute_miter_bounds(
                         if(hit?.entry.kind!=='path')continue;
                         if(nearest<=halfStroke+0.1||outsideMarginPx<=halfStroke+0.1)continue;
                         const index=state.entries.pathIndex,extent=index.maxStrokeExtentPx;
-                        index.maxStrokeExtentPx=halfStroke;
+                        // The fixed-glyph BVH now uses per-node pixel extent,
+                        // not the legacy global stroke diagnostic. Underbound
+                        // the actual traversal data for this one-path fixture.
+                        if(index.nodeCount!==1||index.entries.length!==1) {
+                          throw new Error("expected a single miter path in the BVH");
+                        }
+                        const extents=index.pixelExtent.slice();
+                        index.pixelExtent.fill(halfStroke);
                         let underbound;
                         try {
                           underbound=window.StarplotScene._gridPickHit(state.entries,
                             geo.xaxis,geo.yaxis,geo.clipPoints,px,py,screen.x,screen.y);
-                        } finally { index.maxStrokeExtentPx=extent; }
+                        } finally { index.pixelExtent.set(extents); }
                         if(underbound)continue;
                           return {x:screen.x,y:screen.y,px,py,localX:clickLocal.x,localY:clickLocal.y,
                             dataX,dataY,outside,clipInside:true,stroke:path.isPointInStroke(clickLocal),
