@@ -138,6 +138,7 @@ test("interactive dense palette layers keep hover rows aligned at the batching t
   const colorIndex = new Uint8Array(rowCount);
   for (let index = 0; index < rowCount; index += 1) colorIndex[index] = index % 2;
   const names = Array.from({ length: rowCount }, (_, index) => `star-${index}`);
+  names[1] = `β & < > " ' &amp;`;
   const table = Arrow.tableFromArrays({
     x: new Float64Array(rowCount), y: new Float64Array(rowCount),
     size: new Float32Array(rowCount).fill(1), color_index: colorIndex,
@@ -154,6 +155,7 @@ test("interactive dense palette layers keep hover rows aligned at the batching t
   });
   assert.equal(traces.length, 1, "interactive rows must not be split away from customdata");
   assert.equal(traces[0].customdata.length, rowCount);
+  assert.deepEqual(Array.from(traces[0].customdata[1]), ["β &amp; &lt; &gt; &quot; &#39; &amp;amp;"]);
   assert.deepEqual(Array.from(traces[0].customdata.at(-1)), [`star-${rowCount - 1}`]);
 });
 
@@ -1118,11 +1120,14 @@ test("explicit compile width does not scale marker sizes twice", async () => {
   const runtime = await loadRuntime(["starplot-scene-loader.js", "plotly-scene-adapter.js"]);
   // SceneCompiler has already converted a 10px source marker to 5px for the
   // requested 1800px target axes.  Rendering at that target must keep 5px.
-  const { source } = scaleCorrectionScene({
+  const { source, scene } = scaleCorrectionScene({
     sourceAxesWidth: 3600,
     targetAxesWidth: 1800,
     markerSize: 5,
   });
+  // At equal axis scales, the declared data aspect must match the 1800×980
+  // plot area. A square range cannot simultaneously fill this wide domain.
+  scene.viewport.data_bounds = { x_min: 0, x_max: 1800, y_min: 0, y_max: 980 };
   const { Plotly, calls } = mockPlotly({
     layoutWidth: 1820, layoutHeight: 1000,
     margin: { l: 10, r: 10, t: 10, b: 10 },
@@ -1137,6 +1142,7 @@ test("explicit compile width does not scale marker sizes twice", async () => {
   await runtime.renderScene(target, source, { Plotly });
 
   assert.deepEqual(Array.from(calls.react[0].traces[0].marker.size), [5, 5]);
+  assert.equal(calls.restyle.length, 0);
 });
 
 test("responsive scaleanchor predicts the axes width before dense marker rendering", async () => {
@@ -1166,6 +1172,71 @@ test("responsive scaleanchor predicts the axes width before dense marker renderi
   const markerSizes = Array.from(calls.react[0].traces[0].marker.size);
   assert.ok(markerSizes.every((size) => Math.abs(size - 9.6) < 1e-5));
   assert.equal(calls.restyle.length, 0, "the initial render must not resend dense marker arrays");
+});
+
+test("explicit compile width with scaleanchor predicts the actual axes before drawing", async () => {
+  const runtime = await loadRuntime(["starplot-scene-loader.js", "plotly-scene-adapter.js"]);
+  const { scene, source } = scaleCorrectionScene({
+    sourceAxesWidth: 4096, targetAxesWidth: 960, markerSize: 5,
+    scatterRowCount: 1001,
+  });
+  scene.layers = scene.layers.filter(layer => layer.kind === "scatter");
+  scene.viewport.data_bounds = { x_min: -Math.PI, x_max: Math.PI, y_min: -2.2481106245277576, y_max: 2.2481106245277576 };
+  scene.viewport.margin = { l: 20, r: 20, t: 10, b: 10, autoexpand: false };
+  const actualWidth = 480 * (2 * Math.PI) / (2 * 2.2481106245277576);
+  const inset = (960 - actualWidth) / 2 / 960;
+  const { Plotly, calls } = mockPlotly({
+    layoutWidth: 1000, layoutHeight: 500,
+    margin: scene.viewport.margin, xDomain: [inset, 1 - inset], yDomain: [0, 1],
+  });
+  const target = {
+    _fullLayout: null,
+    getBoundingClientRect() { return { width: 1000, height: 500 }; },
+    querySelectorAll() { return []; },
+  };
+  await runtime.renderScene(target, source, { Plotly });
+  // The compiler has already scaled the marker to 960px. The browser's
+  // constrained width requires exactly one further target/compiled ratio.
+  assert.ok(Array.from(calls.react[0].traces[0].marker.size).every(size => Math.abs(size - 5 * actualWidth / 960) < 1e-5));
+  assert.equal(calls.restyle.length, 0, "avoid redundant dense Plotly restyle");
+  assert.equal(calls.relayout.length, 0);
+});
+
+test("explicit width preserves decorated scene baseline when resizing up from a tiny axes", async () => {
+  const runtime = await loadRuntime(["starplot-scene-loader.js", "plotly-scene-adapter.js"]);
+  const { scene, source } = scaleCorrectionScene({
+    sourceAxesWidth: 3600, targetAxesWidth: 1800, dpi: 72, fontSize: 20,
+  });
+  const { Plotly, calls } = mockPlotly({ layoutWidth: 920, layoutHeight: 920, xDomain: [0, 1] });
+  const target = {
+    _fullLayout: null,
+    getBoundingClientRect() { return { width: 920, height: 920 }; },
+    querySelectorAll() { return []; },
+  };
+  await runtime.renderScene(target, source, { Plotly });
+  assert.equal(calls.react[0].layout.annotations[0].font.size, 10, "keep the unclamped compile baseline");
+  target._fullLayout = { ...target._fullLayout, width: 1820, height: 1820 };
+  await runtime._applyScaleCorrection(target, target._starplotResizeContext.state, Plotly);
+  const annotation = calls.relayout.filter(update => update.annotations).at(-1);
+  assert.equal(annotation.annotations[0].font.size, 10);
+});
+
+test("explicit width retains the legacy sparse SVG marker correction", async () => {
+  const runtime = await loadRuntime(["starplot-scene-loader.js", "plotly-scene-adapter.js"]);
+  const { scene, source, scatterLayer } = scaleCorrectionScene({
+    sourceAxesWidth: 3600, targetAxesWidth: 1800, markerSize: 2,
+  });
+  scatterLayer.group_id = "objects";
+  scene.layers = [scatterLayer];
+  const { Plotly, calls } = mockPlotly({ layoutWidth: 920, layoutHeight: 920, xDomain: [0, 1] });
+  const target = {
+    getBoundingClientRect() { return { width: 920, height: 920 }; },
+    querySelectorAll() { return []; },
+  };
+  await runtime.renderScene(target, source, { Plotly });
+  assert.equal(calls.react[0].traces[0].type, "scatter");
+  assert.deepEqual(Array.from(calls.react[0].traces[0].marker.size), [2, 2]);
+  assert.equal(calls.restyle.find(call => call.update["marker.size"]).update["marker.size"][0][0], 1);
 });
 
 /** Mock Plotly with a configurable _fullLayout simulating scaleanchor. */

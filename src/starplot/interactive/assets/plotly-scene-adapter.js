@@ -102,7 +102,11 @@
   const textStrokeByAnnotation = new WeakMap();
 
   function escapePlotlyText(value) {
-    return String(value)
+    const text = String(value);
+    // Most catalog identities and names contain no HTML metacharacters.
+    // Avoid five replacement scans for every such hover field.
+    if (!/[&<>"']/.test(text)) return text;
+    return text
       .replaceAll("&", "&amp;")
       .replaceAll("<", "&lt;")
       .replaceAll(">", "&gt;")
@@ -1219,18 +1223,20 @@
     }
     const sourceAxesWidth = Number(viewport.source_axes_width || viewport.reference_width || 1);
     const compiledTargetAxesWidth = Number(viewport.target_axes_width || sourceAxesWidth);
-    let targetAxesWidth = compiledTargetAxesWidth;
-    // When target equals source (the common responsive case where the export
-    // does not know the browser container size), measure the actual container
-    // so fonts/strokes/markers scale to the rendered chart.  Use a relative
-    // epsilon comparison because the two manifest values may differ by
-    // floating-point rounding while still representing the same width.
-    const targetsEqualSource = Math.abs(targetAxesWidth - sourceAxesWidth)
-      <= Math.max(1e-6, 1e-6 * Math.max(Math.abs(targetAxesWidth), Math.abs(sourceAxesWidth)));
-    if (!targetAxesWidth || targetsEqualSource) {
-      const estimatedAxesWidth = _estimatedResponsiveAxesWidth(viewport, margin, target, yDomain);
-      if (estimatedAxesWidth > 0) targetAxesWidth = estimatedAxesWidth;
-    }
+    // Explicit compile widths describe the compiled marker sizes, not the
+    // final scale-anchored axis domain. For WebGL scatter-only scenes, source
+    // marker arrays are retained for resize, so predict the actual width
+    // before react. Decorated legacy scenes retain their compile-width
+    // baseline: clamped annotation/legend/stroke sizes cannot be recovered
+    // from a smaller predicted baseline when the window grows later.
+    const targetsEqualSource = Math.abs(compiledTargetAxesWidth - sourceAxesWidth)
+      <= Math.max(1e-6, 1e-6 * Math.max(Math.abs(compiledTargetAxesWidth), Math.abs(sourceAxesWidth)));
+    const scatterOnly = scene.layers.every(layer => layer.kind === "scatter"
+      && traceTypeForLayer(layer) === "scattergl" && styleFor(layer, scene).symbol !== "ellipse")
+      && !viewport.show_legend && !viewport.showlegend;
+    const estimatedAxesWidth = targetsEqualSource || scatterOnly
+      ? _estimatedResponsiveAxesWidth(viewport, margin, target, yDomain) : null;
+    const targetAxesWidth = estimatedAxesWidth > 0 ? estimatedAxesWidth : compiledTargetAxesWidth;
     const widthScale = (targetAxesWidth / sourceAxesWidth) || 1;
     // Scene text originates in a high-resolution Matplotlib canvas.  Convert
     // points to source pixels, then scale to the compiled browser viewport.
