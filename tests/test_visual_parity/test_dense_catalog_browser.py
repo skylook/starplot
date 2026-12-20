@@ -10,6 +10,65 @@ from PIL import Image
 from tools.visual_parity import dense_catalog_browser as driver
 
 
+class _CapturePage:
+    """Small fake of the capture API; each pixel carries its absolute position."""
+
+    def __init__(self, dpr, *, wrong_size=False, moves=False):
+        self.dpr = dpr
+        self.calls = []
+        self.wrong_size = wrong_size
+        self.moves = moves
+
+    def evaluate(self, expression):
+        if expression == "() => window.devicePixelRatio":
+            return self.dpr
+        return {"now": len(self.calls), "x_range": [len(self.calls) if self.moves else 0, 10]}
+
+    def screenshot(self, *, path, clip, omit_background, timeout):
+        assert omit_background and timeout > 0
+        self.calls.append(clip)
+        x, y = clip["x"] * self.dpr, clip["y"] * self.dpr
+        w, h = clip["width"] * self.dpr, clip["height"] * self.dpr
+        if self.wrong_size and len(self.calls) > 1:
+            w -= 1
+        im = Image.new("RGBA", (w, h))
+        im.putdata([(x+i, y+j, 100, (x+i+y+j) % 256) for j in range(h) for i in range(w)])
+        im.save(path)
+
+
+def test_tiled_candidate_capture_exact_coverage_and_dpr(tmp_path, monkeypatch):
+    monkeypatch.setattr(driver, "SCREENSHOT_DEVICE_EDGE", 8)
+    monkeypatch.setattr(driver, "SCREENSHOT_TILE_DEVICE_EDGE", 4)
+    page = _CapturePage(2)
+    receipt = driver._capture_candidate(page, tmp_path, tmp_path, (5, 3), 2)
+    assert receipt["mode"] == "tiled"
+    assert receipt["whole_diagnostic"]["pixel_size"] == [10, 6]
+    assert receipt["stitched"]["pixel_size"] == [10, 6]
+    assert len(receipt["tiles"]) == 6
+    assert receipt["observation_before"] == receipt["observation_after"]
+    covered = []
+    for entry in receipt["tiles"]:
+        c = entry["css_clip"]
+        assert entry["png"]["sha256"] == driver._hash(tmp_path / entry["png"]["relative_path"])
+        covered.extend((x, y) for y in range(c["y"], c["y"] + c["height"])
+                       for x in range(c["x"], c["x"] + c["width"]))
+    assert sorted(covered) == sorted((x, y) for y in range(3) for x in range(5))
+    with Image.open(tmp_path / "candidate.png") as im:
+        assert list(im.getdata()) == [(x, y, 100, (x+y) % 256) for y in range(6) for x in range(10)]
+
+
+@pytest.mark.parametrize("kwargs,match", [
+    ({"wrong_size": True}, "pixel_size"),
+    ({"moves": True}, "observation changed"),
+])
+def test_tiled_candidate_capture_rejects_invalid_tiles(tmp_path, monkeypatch, kwargs, match):
+    monkeypatch.setattr(driver, "SCREENSHOT_DEVICE_EDGE", 8)
+    monkeypatch.setattr(driver, "SCREENSHOT_TILE_DEVICE_EDGE", 4)
+    with pytest.raises(ValueError, match=match):
+        driver._capture_candidate(_CapturePage(2, **kwargs), tmp_path, tmp_path, (5, 3), 2)
+    assert not (tmp_path / "candidate.png").exists()
+
+
 def test_source_rows_and_independent_state_mapping():
     source = SimpleNamespace(
         width=4801.9013,

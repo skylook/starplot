@@ -22,6 +22,7 @@ from dataclasses import asdict
 from pathlib import Path
 
 import numpy as np
+from PIL import Image
 from scipy.spatial import cKDTree
 
 from tools.visual_parity import transformed_browser as tb
@@ -40,6 +41,8 @@ from tools.visual_parity.transformed_svg_reference import (
 ROOT = Path(__file__).resolve().parents[2]
 COUNT = 2_081_146
 STRIDE = 97
+SCREENSHOT_DEVICE_EDGE = 8192
+SCREENSHOT_TILE_DEVICE_EDGE = 4096
 RUNTIME = {
     "starplot-scene-loader.js": b"  const CURRENT_LOADER_VERSION",
     "starplot-selection.js": b"  // source indices in chunks",
@@ -50,6 +53,71 @@ RUNTIME = {
 def _hash(path):
     with Path(path).open("rb") as file:
         return hashlib.file_digest(file, "sha256").hexdigest()
+
+
+def _capture_candidate(page, out_dir, cell_dir, canvas_css, dpr):
+    """Capture a fixed frame without Chromium's oversized screenshot tiling defect.
+
+    Retain the original whole screenshot for diagnosis. Only the capture clip
+    changes; the page, viewport, plot transforms and independent reference do
+    not. A stitched screenshot is visual evidence of the same page at its
+    original DPR, not proof that every large compositor/display surface works.
+    """
+    width, height = canvas_css
+    if any(type(v) is not int or v <= 0 for v in (width, height, dpr)):
+        raise ValueError("capture dimensions and DPR must be positive integers")
+    clip = {"x": 0, "y": 0, "width": width, "height": height}
+    candidate = cell_dir / "candidate.png"
+    if max(width, height) * dpr <= SCREENSHOT_DEVICE_EDGE:
+        page.screenshot(path=candidate, clip=clip, omit_background=True,
+                        timeout=tb._PAGE_BUDGET_MS)
+        return {"mode": "whole"}
+
+    def observe():
+        state = page.evaluate(tb._OBSERVE_STATE_JS)
+        return {k: v for k, v in state.items() if k != "now"}
+
+    before = observe()
+    if page.evaluate("() => window.devicePixelRatio") != dpr:
+        raise ValueError("candidate capture DPR mismatch")
+    whole = cell_dir / "candidate-whole-diagnostic.png"
+    page.screenshot(path=whole, clip=clip, omit_background=True,
+                    timeout=tb._PAGE_BUDGET_MS)
+    whole_receipt = tb.build_png_receipt(out_dir, whole, canvas_css, dpr)
+    tile_edge = SCREENSHOT_TILE_DEVICE_EDGE // dpr
+    if tile_edge <= 0:
+        raise ValueError("candidate capture DPR exceeds tile bound")
+    tiles = []
+    stitched = Image.new("RGBA", (width * dpr, height * dpr))
+    for y in range(0, height, tile_edge):
+        for x in range(0, width, tile_edge):
+            tw, th = min(tile_edge, width - x), min(tile_edge, height - y)
+            rectangle = {"x": x, "y": y, "width": tw, "height": th}
+            tile_path = cell_dir / f"candidate-tile-{x}-{y}.png"
+            page.screenshot(path=tile_path, clip=rectangle, omit_background=True,
+                            timeout=tb._PAGE_BUDGET_MS)
+            receipt = tb.build_png_receipt(out_dir, tile_path, (tw, th), dpr)
+            with Image.open(tile_path) as tile:
+                stitched.paste(tile.convert("RGBA"), (x * dpr, y * dpr))
+            tiles.append({"css_clip": rectangle, "png": receipt})
+            if observe() != before:
+                raise ValueError("candidate observation changed during tiled capture")
+    if sum(t["css_clip"]["width"] * t["css_clip"]["height"] for t in tiles) != width * height:
+        raise ValueError("candidate tile coverage mismatch")
+    after = observe()
+    if after != before or page.evaluate("() => window.devicePixelRatio") != dpr:
+        raise ValueError("candidate observation or DPR changed during tiled capture")
+    stitched.save(candidate)
+    return {
+        "mode": "tiled",
+        "device_pixel_ratio": dpr,
+        "device_tile_edge": SCREENSHOT_TILE_DEVICE_EDGE,
+        "whole_diagnostic": whole_receipt,
+        "tiles": tiles,
+        "observation_before": before,
+        "observation_after": after,
+        "stitched": tb.build_png_receipt(out_dir, candidate, canvas_css, dpr),
+    }
 
 
 def refresh_runtime(original, destination, expected_sha256):
@@ -660,11 +728,8 @@ def run(source_dir, out_dir, *, reuse_reference_evidence=None):
                                 "width": state.canvas_css[0],
                                 "height": state.canvas_css[1],
                             }
-                            page.screenshot(
-                                path=cell_dir / "candidate.png",
-                                clip=clip,
-                                omit_background=True,
-                                timeout=tb._PAGE_BUDGET_MS,
+                            cell["candidate_capture"] = _capture_candidate(
+                                page, out_dir, cell_dir, state.canvas_css, dpr
                             )
                             target = rows.choose(source, state, fixed_row=fixed_row)
                             fixed_row = target["row"]
