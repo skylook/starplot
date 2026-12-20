@@ -1,0 +1,158 @@
+"""Replay a saved ordinary transformed browser matrix without drawing again."""
+
+import argparse
+import json
+import math
+import subprocess
+from pathlib import Path
+
+from tools.visual_parity import browser_policies, harness, transformed_browser
+from tools.visual_parity.source_svg_reference import load_native_captures
+
+
+def load_replay(evidence, *, source_revision=None):
+    """Reopen only hash-bound artifacts from the same clean product tree."""
+    evidence = Path(evidence).resolve(strict=True)
+    gen = json.loads((evidence / "generation.json").read_text())
+    current = harness.product_source_provenance()
+    if current["product_dirty"]:
+        raise ValueError("product source is dirty")
+    if gen.get("product_source_clean_stable") is True:
+        recorded = gen["product_source_end"]
+    elif source_revision and "product_source_start" not in gen:
+        # Legacy generation without tree receipts: require an explicit
+        # recorded launch SHA, and disclose its caller-supplied provenance.
+        recorded = {
+            "revision": source_revision,
+            "trees": {
+                p: subprocess.check_output(
+                    ["git", "rev-parse", f"{source_revision}:{p}"],
+                    cwd=harness.ROOT,
+                    text=True,
+                ).strip()
+                for p in ("src", "examples")
+            },
+            "legacy_revision_supplied": True,
+        }
+    else:
+        raise ValueError("no clean stable product source receipt")
+    if recorded["trees"] != current["trees"]:
+        raise ValueError("saved product trees differ from current product")
+    if not gen["source_files_unchanged"]:
+        raise ValueError("example sources changed during original generation")
+    prior = gen["actual_read_provenance"]
+    native_manifest = evidence / "native/source-input-data.json"
+    candidate_manifest = evidence / "candidate/candidate-input-data.json"
+    if (
+        prior["status"] != "OBSERVED_READER_INPUTS_V1:PASS"
+        or prior["source_manifest_sha256"] != harness._sha_file(native_manifest)
+        or prior["candidate_manifest_sha256"] != harness._sha_file(candidate_manifest)
+        or harness.compare_input_records(native_manifest, candidate_manifest)["status"]
+        != "PASS"
+    ):
+        raise ValueError("original reader-input evidence does not verify")
+    captures = load_native_captures(
+        harness.ROOT / gen["source"]["original"],
+        evidence / "native",
+        gen["generator_random_seed"],
+    )
+    bindings = harness.bind_outputs(captures, evidence / "candidate")
+    for binding, saved in zip(bindings, gen["bindings"], strict=True):
+        if (
+            binding.html_sha256 != saved["html_sha256"]
+            or binding.source_snapshot_sha256 != saved["source_snapshot_sha256"]
+            or binding.capture.svg_sha256 != saved["source_svg_sha256"]
+        ):
+            raise ValueError("saved output binding mismatch")
+    from starplot.interactive.web_export import (
+        _ASSETS,
+        _RUNTIME_SCRIPTS,
+        _escape_inline_script,
+    )
+
+    for binding in bindings:
+        html = Path(binding.html_path).read_bytes()
+        for script in _RUNTIME_SCRIPTS:
+            expected = _escape_inline_script(
+                (_ASSETS / script).read_text(encoding="utf-8")
+            ).encode()
+            if html.count(expected) != 1:
+                raise ValueError(f"saved inline runtime differs from current: {script}")
+    return (
+        captures,
+        bindings,
+        {
+            "generation_sha256": harness._sha_file(evidence / "generation.json"),
+            "original_product": recorded,
+            "current_product": current,
+            "source_input_sha256": prior["source_manifest_sha256"],
+            "candidate_input_sha256": prior["candidate_manifest_sha256"],
+        },
+    )
+
+
+def replay(evidence, output, policy_name, *, source_revision=None):
+    evidence, output = Path(evidence).resolve(), Path(output).resolve()
+    if output.is_relative_to(evidence):
+        raise ValueError("replay must not overwrite original evidence")
+    captures, bindings, provenance = load_replay(
+        evidence, source_revision=source_revision
+    )
+    policy = harness._BROWSER_POLICIES[policy_name]
+    stem = Path(captures[0].source.original).stem
+    rt, ort = getattr(browser_policies, policy["resize_target_fn"])(captures[0])
+    output.mkdir(parents=True, exist_ok=False)
+    matrix = transformed_browser.run_matrix(
+        captures,
+        bindings,
+        output / "browser",
+        resize_target=rt,
+        opposite_resize_target=ort,
+        dprs=getattr(browser_policies, policy["dprs_fn"])(stem),
+        offline_gate=bool(policy["offline_gate"]),
+        identity_selector=getattr(browser_policies, policy["identity_selector"]),
+        crop_box_provider=getattr(browser_policies, policy["crop_box_provider"]),
+    )
+    vp = (
+        max(1100, math.ceil(captures[0].width) + 240, rt[0] + 240),
+        max(1000, math.ceil(captures[0].height) + 240, rt[1] + 240),
+    )
+    reset = transformed_browser.verify_unmodified_doubleclick_reset(
+        Path(bindings[0].html_path),
+        viewport=vp,
+        offline_gate=bool(policy["offline_gate"]),
+    )
+    record = {
+        "policy": policy_name,
+        "provenance": provenance,
+        "matrix_status": matrix["status"],
+        "browser_evidence_sha256": harness._sha_file(
+            output / "browser/browser-evidence.json"
+        ),
+        "unmodified_doubleclick_reset": reset,
+        "visual_review": "pending independent review",
+        "scope_complete": False,
+    }
+    (output / "replay.json").write_text(json.dumps(record, indent=2))
+    return record
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("evidence", type=Path)
+    parser.add_argument("output", type=Path)
+    parser.add_argument(
+        "--policy",
+        default="h5-family-v3",
+        choices=[
+            p
+            for p, spec in harness._BROWSER_POLICIES.items()
+            if spec.get("resize_target_fn")
+        ],
+    )
+    parser.add_argument("--source-revision")
+    args = parser.parse_args()
+    result = replay(
+        args.evidence, args.output, args.policy, source_revision=args.source_revision
+    )
+    print(result["matrix_status"]["status"], flush=True)
