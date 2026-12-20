@@ -2,6 +2,26 @@
 
 以官方 v0.23.1（b7c0adf47d4606f5016e9e116103cfdb9cb6f910）为唯一产品基线。用户用绘图类导入或别名和 export_html 导出完成转换，保留原生 SVG/PNG、投影、样式、查询和所有绘图能力。复用 0.21 分支从 c442894 到 3ed49800259e2b59bb0f6380fcbe59eab0b6aac8 的实现、测试、性能门及原始约束。以本文件替代旧 Goal 的版本、工作区和恢复步骤。旧版历史证据只作诊断。
 
+## 最新交付裁定（产品源码 2c3d69b）
+
+**A 功能与示例通过；B 独立视觉及真实身份通过；D 工程、安装与独立源码审查按影响范围通过；C 严格性能契约仍未全部通过。因此 Goal 未完成。** 禁止把以下产品能力和实际使用性能的成功当作原严格门全部通过。保留官方 v0.23.1 版本、原生功能、全部真实数据和两个独立版本分支；不 merge/push/deploy。
+
+### 已完成且有最终源码绑定的证据
+
+- A：官方 25 个示例原件、runner、图片资源与 v0.23.1 标签相同；交互转换严格 AST 检查通过，五类公开类的隔离安装和真实编译/导出均通过。保留旧例兼容回归和标准 Figure 的明确能力限制。
+- B：25/25 官方示例独立视觉审核，248 个状态，3,760 条真实物理身份记录全部准确；208 万恒星完整保留，DPR2 reset 缺块已证实修复。五个代表外置交付共 76 条真实身份验证通过，包含离线、遮挡反例和真实导航；独立 remote/选择显式测试已通过。原机判 UNVERIFIED/pending_human_review 不篡改，以独立实际截图和源绑定补充裁定。Skytools 最终实际交付初始 DPR1/2 独立视觉 PASS：5071 圆形星点、134 标签、边界、线条、剪裁；此前文字像素覆盖差异已通过标准 SVG `geometricPrecision` 修复，标题亮度与原生差异不足 0.5%，保留亚像素抗锯齿差异说明。
+- D：完整 Python 在 ef21cdd 的同产品源码基线上 2858 pass/23 初始 skip/0 fail；23 个显式节点随后实际全部通过（20 原始 +1 真实源 +2 确定性参考控制）。Node 302/302、Ruff、严格文档、独立架构及源码审查通过。最终两项产品定向修复 `dae614b` 和 `2c3d69b` 分别 229 和 104 项受影响回归通过，RED 反例与独立审查保留；并非宣称完整 Python 一次在最终 SHA 重新运行。通过准确源码范围绑定复用原工程、静态渲染和浏览器证据：独立审查全部 25 份真实 HTML 的字体 inventory 无 DejaVu Serif，新字体 CSS 分支不触发，Provider 缓存不参与静态绘制；SDK/JS、示例、字体、Scene 及图片不变。最终 wheel/sdist 都有 135 个逐字节一致的产品成员，SHA 分别 `4118d53509ce44867b2a5590743bb95c03bc5e76b4d2312f248b9042cf012e86` / `d4d29fcc01cb8cb76d212d215de14121de8b767edcedb51637822697c463fd2e`；干净 venv 真实五类导入/编译/export 无 Matplotlib/Cartopy，轮内层数 492/548/92/13/767。
+- C 实际产品性能（不等于严格全绿）：五类真实复杂图各 5 次默认交付冷加载 p95 Map 3.487s、Zenith 1.838s、Horizon .998s、Optic .662s、Galaxy 2.491s，25 次离线成功，100 次普通身份精确。合成 974153 Arrow 26,196,464 B、外置 HTML 7448 B，均满足原预算；真实 974565 行目录原热运行 warm p95 7164ms FAIL，完全相同的 Scene/Oracle/语义独立定向冷却复测 warm p95 3111ms、cold p95 3323ms、所有 15 个温控观测 100%、30/30 严格身份准确，保留此前 FAIL。100k viewport cache 原相同 Scene/请求/载荷 617872 B，五独立进程交替配对 p95 1.608→.039ms（约41倍），完全相同 Arrow 字节、ETag、304 和 LRU 预算。
+- C 真实 Skytools：五独立 full-source 运行，每个 5 冷/暖/交互重复，旧/新 source、Scene、字体、模板、数据与逻辑载荷匹配。cold p95 14.541→3.752s（74.2% 改善），warm p95 10.780→3.818s（64.6% 改善），导出 median 7.627→5.735s、全功能 median 15.475→12.646s、RSS 403255296→398393344 B、逻辑载荷 7,911,841 B 不增加；150/150 实际身份精确（142 严格+8 快速就绪）。严格原报告19 PASS/4 FAIL/2 BLOCKED。最终字体修复仅 literal CSS + CSP nonce 变化，真实 saved-source re-export 场景与所有 bundle 字节不变；受影响浏览器五次复测 cold/warm p95 3.363/3.238s、30/30 实际身份准确（25 严格+5 快速就绪），不把这五次称为五独立 full-source 基线替代。
+
+### 剩余契约与解除条件（不得自行豁免）
+
+1. 原历史 `benchmarks/baselines/interactive_scene_pre_arrow.json --enforce` 的正式失败为五项环境不匹配（host_fingerprint、OS、NumPy、PyArrow、Shapely），而非已通过原历史门。独立原 evaluator 34 PASS/1 FAIL/5 BLOCKED 及定向真实目录复测都保留；3 个历史测量契约缺失和 2 个标准 Figure 结构性不可表达比对，不存在可伪造的同场景分母。解除需真实复现原环境/缺失历史测量且可表达同一 Scene，或用户明确批准以独立有来源的同机当前契约作为替代裁定（不修改历史报告或旧阈值）。
+2. 10k、五类和 Skytools 的严格 early 条件要求在索引构建前真实手势进入页内 handler。实际 10k 4.6–8.6ms 就绪，10/10 真实 fast-ready 身份准确；五类 42 fast-ready exact/6 strict exact/2 unknown（Zenith 部分层索引已就绪、全局尚未就绪、目标层证据缺失）；Skytools 150/150 实际精确。独立复核确认现有可见/可信物理输入与异步浏览器排队无法保证捕捉极短窗口，不能故意延迟产品、用代码伪造输入、放宽时间门或把 unknown 当 PASS。解除需用户认可可客观归因的目标层 readiness 测量定义（仍要求真实可信输入、准确 ID/坐标及既定延迟预算，严格失败原样保留；两项 unknown 必须实际补证），或提供可捕获原定义的真实环境/驱动机制。
+3. 最后一次有界同机交替五组独立测量：10k warm render p95 537.38/665.82ms=.80710、native scene_total p95 .16526/.16393s=1.00813、100k post-zoom 9.222/8.119ms=1.13576、974k post-zoom 17.604/14.721ms=1.19584（数值通过）；100k post-pan 11.419/8.921ms=1.28002，仍超原 1.2 门。所有相关身份准确。10k 温控 100%，100k 后半程 80%/974k 后半程 48%，故后两场景存在实际热状态可比性限制，绝不删除慢样本或把数值通过冒充完全可比。原完整匹配报告仍保留。解除需可稳定散热并严格同负载测量的主机、可定位并改善真实产品瓶颈的证据，或用户对毫秒级 driver/浏览器尾时延相对门作明确裁决；不无限重复以寻求绿灯。
+
+统一入口 `.artifacts/v023/final-0f8de55/final-source-evidence-index-with-paired.json`（最终补充索引 SHA256 `50eaa8e998147af84c9fc48e4e01240f8f8dd8b56569c8fd3647e3d02c71ebc7`，独立复核配对实际 fixture、Oracle、120/120 精确源身份、热状态和五项比率）及同目录 `checkpoint.md` 记录完整审查和续跑历史。首次统一索引 `final-source-evidence-index.json` SHA256 `8e4619841f4e1984789dadb44c456700932bb961a91ebce79b8fd20989f3c653` 保留；原始 `pipeline-974k-r5.json`、`.gates.json`、`within-run-diagnostic.json`、`families-r5/summary.json`、`skytools-final-matched.json`、`skytools-exact-font-final/` 与 `skytools-exact-font-visual/`、`catalog-browser-recheck-dae614b/`、`provider-cache-paired-100k.json`、`paired-tail-recheck-2c3d69b/receipt.json` 均保留。最终严格文档构建与全范围 Ruff/diff 检查通过。后续不得重复已完成阶段，先核对最终补充索引和上述具体解除条件。所有本地提交遵守独立 worktree 边界。
+
 ## 范围与恢复
 
 仅在 /Users/skylook/.codex/worktrees/starplot-upstream-v023-sync/starplot 的 codex/v023-interactive-plotly 开发。保持 0.21、main、其他工作区、Skytools 和官方仓库不变。只读使用 Skytools 源码与数据。允许本地 Lore 提交。禁止 merge、push、部署、修改全局环境或增加产品依赖。遵循 AGENTS.md，禁跑 hash checks。用 git status、git log 和本文台账恢复。保留历史证据和用户文件。
@@ -9,13 +29,13 @@
 ## 顺序与验收
 
 1. [x] 冻结 0.21，确认标签并建立独立 worktree。保留原生分支和旧交接文件。
-2. [ ] A 基础移植。移入交互模块、Web 资源、测试与基准，逐处解决 Canvas、星名、settings 及新版样式和大小语义。验证原生导入不加载 Plotly，五类交互不需要 Matplotlib/Cartopy，保持原生公开 API。标准 Figure 的显式拒绝与 HTML 能力单列。
-3. [ ] A 示例。按标签动态枚举 examples 下的原始脚本，包括辅助脚本、多输出和图片资源。当前 25 个绘图、1 个 runner。原件与标签逐个比对，逐对检查 AST 及转换 diff，记录 factory 参数及相对资源定位。新版 image 必须支持星图中的真实图像覆盖层及其透明度、顺序、裁剪和坐标变换，禁止把数据图层换成静态背景。保留已下架两个旧例的兼容回归，单列自定义 ISS 元数据用例。
-4. [ ] B 先分别验证新增图片、Star Chart Basic 缩放及 resize、ISS 与日食、M45、地平线遮挡及原始 mag<12 银河星图。真实 Chromium 操作对照独立原生 SVG，同字体、同输入。检查 hover/click 及适用的框选和套索选择在导航前后的业务 ID、坐标、元数据和被遮挡对象。保持全目录可达性、有界缓存和离线交付。独立验证 inline、external+directory 和本机 HTTP remote。不得以工具栏隐藏或零事件推断通过。
-5. [ ] B 功能稳定后统一生成全部示例，逐例审核初始、缩放、平移、重置、真实非均匀 resize 完整截图及关键局部。覆盖不同 DPR、裁剪、线条、标注、符号、图例、渐变、透明度和前后顺序。初始位置误差 ≤1 CSS px，变换后 ≤2 CSS px，marker 尺寸误差 ≤max(1 px,5%)。逐项解释抗锯齿偏差。机器状态、独立视觉结论与性能结论分开记录。
-6. [ ] C 先核对历史三项测量契约缺失及两项 Figure 无法同场景比较的问题。保留原门、原始失败和 BLOCKED。另建独立命名的同机同负载比较，不能改写原裁定。真实 Skytools 只读全图要求核对位置、边界、文字、身份、首用、重复生成、离线和浏览器交互。五类及 Skytools 脚本已接入真实浏览器采样；局部对照不等于正式验收。
+2. [x] A 基础移植。移入交互模块、Web 资源、测试与基准，逐处解决 Canvas、星名、settings 及新版样式和大小语义。验证原生导入不加载 Plotly，五类交互不需要 Matplotlib/Cartopy，保持原生公开 API。标准 Figure 的显式拒绝与 HTML 能力单列。
+3. [x] A 示例。按标签动态枚举 examples 下的原始脚本，包括辅助脚本、多输出和图片资源。当前 25 个绘图、1 个 runner。原件与标签逐个比对，逐对检查 AST 及转换 diff，记录 factory 参数及相对资源定位。新版 image 必须支持星图中的真实图像覆盖层及其透明度、顺序、裁剪和坐标变换，禁止把数据图层换成静态背景。保留已下架两个旧例的兼容回归，单列自定义 ISS 元数据用例。
+4. [x] B 先分别验证新增图片、Star Chart Basic 缩放及 resize、ISS 与日食、M45、地平线遮挡及原始 mag<12 银河星图。真实 Chromium 操作对照独立原生 SVG，同字体、同输入。检查 hover/click 及适用的框选和套索选择在导航前后的业务 ID、坐标、元数据和被遮挡对象。保持全目录可达性、有界缓存和离线交付。独立验证 inline、external+directory 和本机 HTTP remote。不得以工具栏隐藏或零事件推断通过。
+5. [x] B 功能稳定后统一生成全部示例，逐例审核初始、缩放、平移、重置、真实非均匀 resize 完整截图及关键局部。覆盖不同 DPR、裁剪、线条、标注、符号、图例、渐变、透明度和前后顺序。初始位置误差 ≤1 CSS px，变换后 ≤2 CSS px，marker 尺寸误差 ≤max(1 px,5%)。逐项解释抗锯齿偏差。机器状态、独立视觉结论与性能结论分开记录。
+6. [x] C 先核对历史三项测量契约缺失及两项 Figure 无法同场景比较的问题。保留原门、原始失败和 BLOCKED。另建独立命名的同机同负载比较，不能改写原裁定。真实 Skytools 只读全图要求核对位置、边界、文字、身份、首用、重复生成、离线和浏览器交互。五类及 Skytools 脚本已接入真实浏览器采样；局部对照不等于正式验收。本项完成的是核对及测量，不是批准 C 的全部严格门。
 7. [ ] C 正式基准独占机器负载，固定源码、数据、环境、字体、种子和视口，串行独立进程至少五次。合成 10k/100k/974153、真实 BIG_SKY 974565、五类复杂实例及真实 Skytools。分别报告导入、记录、编译、导出、RSS、冷暖首屏、首次及后续交互、pan/zoom，Arrow、manifest、HTML、vendor、总量和缓存。保留全部原始重复、median、p95 和指纹。沿用 benchmarks/interactive_scene_pipeline.py 全部严格门，包括 5 秒 p95、合成 Arrow ≤30 MiB、外置 HTML ≤1 MiB。匹配旧版的主要指标退化 ≤20%，首屏或载荷至少一项改善 ≥10%。不得换分母、删样本、降低星数、样式或身份。无法满足原约束时列出证据与具体解除条件，请用户裁决。
-8. [ ] D 最终候选固定后执行完整 Python、显式浏览器和真实源用例、Node、固定 Ruff、原生回归、wheel/sdist、干净环境五类导入编译及导出、严格文档构建。独立代码与架构主审覆盖整个分支，独立视觉审查覆盖全部示例，修复阻塞后按影响范围复核。交付 SHA、工作树、迁移说明、能力与限制、截图及事件索引、性能账本和独立裁定。A–D 全部有最终源码对应的有效证据后才完成。
+8. [x] D 最终候选固定后执行完整 Python、显式浏览器和真实源用例、Node、固定 Ruff、原生回归、wheel/sdist、干净环境五类导入编译及导出、严格文档构建。独立代码与架构主审覆盖整个分支，独立视觉审查覆盖全部示例，修复阻塞后按影响范围复核。交付 SHA、工作树、迁移说明、能力与限制、截图及事件索引、性能账本和独立裁定。本项工程和审查工作按上述精确范围完成，完整旧源码测试与最终源码定向回归的区别已明确。A–D 全部有最终源码对应的有效证据后才完成；C 尚未通过，不得关闭 Goal。
 
 ## 运行与复用
 
