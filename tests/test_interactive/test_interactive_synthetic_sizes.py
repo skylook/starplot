@@ -12,10 +12,10 @@ from tests.test_interactive.test_benchmark_gate_report import (
 )
 
 
-@pytest.fixture
-def measured(monkeypatch, tmp_path):
+@pytest.fixture(params=[10_000, 974_153])
+def measured(monkeypatch, tmp_path, request):
     """Run the coordinator with the existing reducers on fake worker receipts."""
-    points, repeats = 10_000, 5
+    points, repeats = request.param, 5
     contract = pipeline._matched_rss_contract(points)
     footprint = {"sha256": "shared footprint"}
     primary = _five_cold_candidate()
@@ -132,7 +132,7 @@ def measured(monkeypatch, tmp_path):
     result = sizes.run(pipeline, points, repeats, 300, tmp_path)
     assert len(calls) == 6  # one warm-up plus five measured processes
     assert all(
-        call[-3:] == ["--external-control-worker", "--points", "10000"]
+        call[-3:] == ["--external-control-worker", "--points", str(points)]
         for call in calls
     )
     return result

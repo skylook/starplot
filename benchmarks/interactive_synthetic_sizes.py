@@ -1,4 +1,4 @@
-"""Supplemental 10k/100k synthetic benchmark, not a release gate artifact.
+"""Supplemental 10k/100k/974153 synthetic benchmark, not a release gate artifact.
 
 Run the existing synthetic workers without repeating the real-catalog or
 five-family workloads. The original pipeline's gate implementation provides
@@ -23,7 +23,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SIZES = (10_000, 100_000)
+SIZES = (10_000, 100_000, 974_153)
 SCHEMA = "starplot-synthetic-size-v1"
 IDENTITY_GATES = (
     "early_hover_identity",
@@ -200,7 +200,7 @@ def scoped_gates(pipeline, result):
 def run(pipeline, points, repeats, timeout, evidence):
     if points not in SIZES or repeats < 5 or not math.isfinite(timeout) or timeout <= 0:
         raise ValueError(
-            "10k/100k, at least five repeats and positive timeout required"
+            "10k/100k/974153, at least five repeats and positive timeout required"
         )
     source = pipeline._current_source_provenance()
     if source["tracked_dirty"]:
