@@ -123,6 +123,14 @@ manifest and publish its layer files separately. Inline, remote, and API
 delivery retain their existing formats; external/CDN and external/inline
 also keep loose files unless packing is explicitly requested.
 
+For a large interactive chart, compare the first load with a reload in the
+same browser context. Count the HTML **and** the requested assets, manifest
+and layer bytes. HTML size alone excludes most of an external export.
+Check hover and click against a known object after panning and zooming:
+a visible plot does not by itself establish that the intended layer can
+answer a pick. If distributing an offline folder, test it over local HTTP
+with internet access disabled, including a fresh browser profile.
+
 An external re-export replaces a recognized generated bundle, not an
 unrelated directory or a bundle containing extra user files. Writers targeting
 the same bundle cannot publish concurrently. If publication fails, Starplot

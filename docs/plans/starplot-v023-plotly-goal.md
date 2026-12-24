@@ -6,6 +6,14 @@
 
 目标是交付完整 0.23.1 全交互 Plotly 后端，不是只完成某轮基准。仅在 `/Users/skylook/.codex/worktrees/starplot-upstream-v023-sync/starplot` 的 `codex/v023-interactive-plotly` 工作。启动先读 AGENTS.md、本文的最新裁定、范围、顺序与验收，核对现场 Git、进程和收据。恢复基准为 `b82ef2a`，产品为 `2c3d69b`；勿回退后续提交。用户已关闭人工视觉验收，批准同机同场景独立新旧配对及目标层真实就绪验证；不再索要评分或重复询问这两项授权。保留历史 FAIL/BLOCKED，替代裁定单列，不变更数值门槛。
 
+### 当前续跑位置（产品树不变）
+
+工具提交 `8842ce8`、`a47b3d0` 已加入四组独占、分样本落盘及恢复机制，聚焦 20 项通过。974153 使用 `paired-navigation-974k-cool-02`，不要复用 -01。以下四条命令按顺序串行运行。先核对进程（包括等待前一任务的队列）和每个目录：有完整收据则先读裁定，不重启；仅有计划和连续前缀样本时，原命令末尾加 `--resume`；无计划的残缺目录不得当作已测。恢复拒绝漂移时查清原因并保留原件。计划不代表采样通过。
+
+按 `final-0f8de55/matched-v021-v023-*-final.json` 逐项核对，三档每档 28 项：10k 的暖首屏和原生生命周期 p95 在 `paired-tail-recheck-2c3d69b/receipt.json` 中分别为 0.807095 和 1.008129，尚需即时输入两门；100k 的缓存及导航见下方复测；974153 的导航须以本次五对为准。三档 browser.cold_start_p95_ms 比分别为 0.8332、0.7517、0.6675，均改善至少 10%。这些同机指标不替代历史 0.50/0.60 门的原裁定。
+
+导航收据须再用 `PYTHONPATH=src:. .venv/bin/python -m benchmarks.audit_navigation .artifacts/v023/paired-navigation-974k-cool-02` 核实。原驱动的 relayout 超时仍可继续点击，故不能只看 identity 布尔值。补审逐样本核对原件、正的 relayout 时间、40×15 CSS px 平移、双轴缩放及源 oracle 重算的点击事件，再重算 p95。100k 的 -01 原收据已通过此补审，20/20 导航后拾取准确。
+
 ### 执行顺序与退出条件
 
 1. **先解决超时续跑。** 974153 合成导航的首次冷机任务已因 `wait_host()` 等待 600 秒超时退出，`.artifacts/v023/paired-navigation-974k-cool-01/` 只有 `1-v021.json`，没有完整配对或最终收据。这不是产品性能失败。此孤立样本没有独立的浏览器版本绑定，原样保留，不拼接进新正式批次。先让配对驱动持久化计划、两版源码/场景/资源/Oracle、引擎、环境、顺序及每次完整原始样本；增加中断恢复、拒绝指纹漂移、重复/缺失/非有限值、超限与错误身份的测试。恢复时核实活跃进程，禁止并发重启。仅续跑可证明同条件且未执行的样本；证据不足则另开目录、记录原因，禁止挑选快样本。
@@ -28,6 +36,13 @@ PYTHONPATH=src:. .venv/bin/python -um benchmarks.paired_early_recheck \
   .artifacts/v023/final-22dd9db/old-synthetic-10000-r5.json \
   .artifacts/v023/final-0f8de55/synthetic-10k.json \
   .artifacts/v023/paired-early-10k-01
+
+PYTHONPATH=src:. .venv/bin/python -um benchmarks.paired_ordinary_recheck \
+  /Users/skylook/.codex/worktrees/starplot-upstream-v021-sync/starplot \
+  .artifacts/v023/paired-ordinary-5k-01
+
+PYTHONPATH=src:. .venv/bin/python -um benchmarks.paired_catalog_recheck \
+  .artifacts/v023/final-0f8de55 .artifacts/v023/paired-catalog-01
 ```
 
 **连续执行规则：** 普通阶段结束、单次超时、等待降温、上下文切换均不是请求 Continue 的理由。定时核实真实进程与新样本；等待期间只做不影响计时的准备或证据审查，不结束其他进程、不修改系统设置。独占条件长期不可得时先完成所有独立工作，记录实测负载、已尝试方案和可恢复状态。仅当确需外部条件、额外授权或用户裁决，且没有可继续的安全工作时，汇总一次报告阻碍、所需决定及解除步骤。不 merge、push、部署或改其他工作树。
