@@ -168,6 +168,8 @@ def main():
     parser.add_argument("output", type=Path, help="new output directory")
     parser.add_argument("--size", type=int, choices=(100000, 974153), required=True)
     parser.add_argument("--resume", action="store_true")
+    parser.add_argument("--direct-read", action="store_true",
+                        help="fetch already-emitted events without an extra polling RPC")
     parser.add_argument("--cooldown", type=int, default=0,
                         help="additional idle seconds before every preflight")
     args = parser.parse_args()
@@ -188,6 +190,8 @@ def main():
         "assets": {v: {str(f.relative_to(d)): digest(f) for f in sorted((d / "native.scene").rglob("*"))
                        if f.is_file()} for v, d in directories.items()},
     }
+    if args.direct_read:
+        receipt["event_transport"] = "direct-read-with-wait-fallback-v1"
     with sync_playwright() as playwright, contextlib.ExitStack() as resources:
         urls = {v: resources.enter_context(serve(d)) for v, d in directories.items()}
         oracles = {v: p._load_source_oracle(d) for v, d in directories.items()}
@@ -200,7 +204,8 @@ def main():
                     raise RuntimeError("mixed Chromium versions")
                 with contextlib.closing(browser.new_context(viewport=receipt["viewport"])) as context:
                     return p._measure_interaction(
-                        context.new_page(), urls[v], p._BROWSER_TIMEOUT_MS, oracles[v]
+                        context.new_page(), urls[v], p._BROWSER_TIMEOUT_MS, oracles[v],
+                        direct_read=args.direct_read,
                     )
 
         records = run_pairs(args.output, receipt, measure, args.resume, cooldown=args.cooldown)

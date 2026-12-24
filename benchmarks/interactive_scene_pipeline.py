@@ -4203,8 +4203,20 @@ def _source_batches(canvas) -> list[tuple[str, tuple]]:
     return result
 
 
+def _fresh_event(page, kind, base):
+    """Read count and payload atomically; never accept the preceding gesture."""
+    return page.evaluate(
+        """([kind, base]) => {
+            const matches = window.__events.filter(e => e.type === kind);
+            return matches.length > base ? matches.at(-1) : null;
+        }""",
+        [kind, base],
+    )
+
+
 def _measure_interaction(
-    page, uri: str, timeout_ms: int, oracle: list[dict] | None = None
+    page, uri: str, timeout_ms: int, oracle: list[dict] | None = None,
+    *, direct_read: bool = False,
 ) -> dict:
     """Stratified interaction latency for one loaded native page.
 
@@ -4275,9 +4287,19 @@ def _measure_interaction(
     # records the picked point's index, coordinates and customdata so the
     # benchmark can prove the click resolved the aimed-at row rather than
     # merely observing that some event fired.
-    page.evaluate("""() => {
+    page.evaluate("""(direct) => {
         const gd = document.getElementById('starplot-chart');
         window.__events = [];
+        let down = null;
+        if (direct) {
+            window.__press = 0;
+            window.addEventListener("pointerdown", e => {
+                if (e.isTrusted && e.button === 0) {
+                    down = {seq: ++window.__press, at: e.timeStamp,
+                            xy: [e.clientX, e.clientY], trusted: e.isTrusted};
+                }
+            }, true);
+        }
         const capture = (kind) => (e) => {
             const p = (e && e.points && e.points.length) ? e.points[0] : null;
             window.__events.push({
@@ -4290,34 +4312,67 @@ def _measure_interaction(
                 x: p ? p.x : null,
                 y: p ? p.y : null,
                 customdata: p ? p.customdata ?? null : null,
+                ...(direct && kind === 'click' ? {
+                    down, origin: [e.event?.clientX, e.event?.clientY],
+                    originAt: e.event?.timeStamp, emittedAt: performance.now(),
+                } : {}),
             });
         };
         gd.on('plotly_hover', capture('hover'));
         gd.on('plotly_click', capture('click'));
         window.__relayouts = 0;
         gd.on('plotly_relayout', () => window.__relayouts += 1);
-    }""")
+    }""", direct_read)
 
     def aim_source():
         return _source_oracle_aim(page, oracle) if oracle else None
 
     aim = aim_source()
 
+    event_roundtrips = []
+
     def _event_roundtrip(action, kind):
-        base = page.evaluate(f"window.__events.filter(e => e.type === '{kind}').length")
+        if direct_read:
+            base, seq = page.evaluate(
+                "k => [window.__events.filter(e => e.type === k).length, window.__press]", kind
+            )
+        else:
+            base = page.evaluate(f"window.__events.filter(e => e.type === '{kind}').length")
         started = time.perf_counter()
         action()
+        dispatched = time.perf_counter() if direct_read else None
         try:
-            page.wait_for_function(
-                f"() => window.__events.filter(e => e.type === '{kind}').length > {base}",
-                timeout=15_000,
-            )
-            event = page.evaluate(
-                f"window.__events.filter(e => e.type === '{kind}').at(-1)"
-            )
+            # A synchronous Plotly response already exists after the physical
+            # input. Avoid polling it in a separate Playwright execution realm.
+            event = _fresh_event(page, kind, base) if direct_read else None
+            waited = event is None
+            if waited:
+                page.wait_for_function(
+                    f"() => window.__events.filter(e => e.type === '{kind}').length > {base}",
+                    timeout=15_000,
+                )
+                event = page.evaluate(
+                    f"window.__events.filter(e => e.type === '{kind}').at(-1)"
+                )
         except Exception:  # noqa: BLE001 - missing observation fails closed
             return {"ms": None, "event": None}
-        return {"ms": (time.perf_counter() - started) * 1000, "event": event}
+        total = (time.perf_counter() - started) * 1000
+        if direct_read:
+            event_roundtrips.append({
+                "kind": kind, "dispatch_ms": (dispatched - started) * 1000,
+                "waited": waited, "total_ms": total,
+                "press_before": seq,
+            })
+            if kind == "click":
+                down = event.get("down")
+                if not (
+                    down and down["trusted"] is True and down["seq"] == seq + 1
+                    and down["xy"] == event["origin"]
+                    and event["originAt"] is not None
+                    and down["at"] <= event["originAt"] <= event["emittedAt"]
+                ):
+                    return {"ms": None, "event": None}
+        return {"ms": total, "event": event}
 
     def _resolved_identity(aim, event, pointer):
         return verify_source(page, aim, event, {"client": pointer})
@@ -4444,6 +4499,7 @@ def _measure_interaction(
     return {
         "oracle_semantics": "caller metadata + pre-Arrow coordinates; independent brute-force selection; layer/source-row checked",
         "oracle_verifications": oracle_verifications,
+        **({"event_roundtrips": event_roundtrips} if direct_read else {}),
         "early_input_evidence": early_probes,
         "render_ms": render_ms,
         # Raw deferred-index signal: -1 = scene has no grid entries at all

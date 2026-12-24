@@ -723,8 +723,30 @@ class TestInteractionGates:
             json.dumps(result, indent=2), encoding="utf-8",
         )
 
-    def test_real_browser_picks_match_persisted_source_oracle(self):
+    def test_direct_read_requires_a_fresh_event_of_the_requested_kind(self):
         from playwright.sync_api import sync_playwright
+
+        with sync_playwright() as pw:
+            browser = pipeline._launch_browser(pw)
+            try:
+                page = browser.new_page()
+                page.evaluate("""() => {
+                    window.__events = [{type:'click', sourceRow:1}, {type:'hover', sourceRow:2}];
+                }""")
+                assert pipeline._fresh_event(page, "click", 1) is None
+                page.evaluate("window.__events.push({type:'click', sourceRow:3, customdata:['b']})")
+                assert pipeline._fresh_event(page, "click", 1) == {
+                    "type": "click", "sourceRow": 3, "customdata": ["b"]
+                }
+            finally:
+                browser.close()
+
+    @pytest.mark.parametrize("direct, fallback", [(False, False), (True, False), (True, True)])
+    def test_real_browser_picks_match_persisted_source_oracle(self, direct, fallback, monkeypatch):
+        from playwright.sync_api import sync_playwright
+
+        if fallback:
+            monkeypatch.setattr(pipeline, "_fresh_event", lambda *args: None)
 
         with (
             pipeline._native_browser_fixture(1001, 120) as fixture,
@@ -734,8 +756,19 @@ class TestInteractionGates:
             try:
                 page = browser.new_page(viewport={"width": 1000, "height": 500})
                 result = pipeline._measure_interaction(
-                    page, fixture["source_url"], 60_000, fixture["source_oracle"]
+                    page, fixture["source_url"], 60_000, fixture["source_oracle"],
+                    direct_read=direct,
                 )
+                if direct:
+                    from benchmarks.audit_navigation import verify_transport
+
+                    verify_transport(result)
+                    assert len(result["event_roundtrips"]) == 4
+                    for detail in result["event_roundtrips"]:
+                        assert 0 <= detail["dispatch_ms"] <= detail["total_ms"]
+                        if fallback:
+                            assert detail["waited"] is True
+                    assert result["post_zoom_pick_ms"] == result["event_roundtrips"][-1]["total_ms"]
                 assert result["first_click_identity"] is True
                 assert set(result["early_input_evidence"]) == {"hover", "click"}
                 print(
@@ -762,6 +795,10 @@ class TestInteractionGates:
                 assert result["post_zoom_pick_identity"] is True, json.dumps(
                     result["oracle_verifications"][-1]
                 )
+                if direct:
+                    result["oracle_verifications"][-1]["actual"]["down"]["seq"] -= 1
+                    with pytest.raises(ValueError, match="unbound"):
+                        verify_transport(result)
             finally:
                 browser.close()
 

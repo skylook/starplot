@@ -9,6 +9,38 @@ from benchmarks import interactive_scene_pipeline as pipeline
 from benchmarks import paired_navigation_recheck as pairs
 
 
+def verify_transport(sample):
+    stages = sample["event_roundtrips"]
+    if [s["kind"] for s in stages] != ["hover", "click", "click", "click"]:
+        raise ValueError("incomplete gesture sequence")
+    for stage, key in zip(
+        stages,
+        ("first_hover_ms", "first_click_ms", "post_pan_pick_ms", "post_zoom_pick_ms"),
+        strict=True,
+    ):
+        if not (
+            0 <= stage["dispatch_ms"] <= stage["total_ms"] == sample[key]
+            and math.isfinite(stage["total_ms"])
+            and type(stage["waited"]) is bool
+        ):
+            raise ValueError("invalid timing boundary")
+    previous = 0
+    for stage, record in zip(
+        stages[1:], sample["oracle_verifications"][-3:], strict=True
+    ):
+        event = record["actual"]
+        down = event["down"]
+        if not (
+            down["trusted"] is True
+            and down["seq"] == stage["press_before"] + 1
+            and down["seq"] > previous
+            and down["xy"] == event["origin"] == record["pointer"]
+            and down["at"] <= event["originAt"] <= event["emittedAt"]
+        ):
+            raise ValueError("unbound click")
+        previous = down["seq"]
+
+
 def verify(sample, oracle):
     for phase in ("pan", "zoom"):
         elapsed = sample[phase + "_relayout_ms"]
@@ -47,7 +79,10 @@ def audit(root):
     path = root / "receipt.json"
     receipt = json.loads(path.read_text())
     records = receipt["records"]
+    direct = receipt.get("event_transport") == "direct-read-with-wait-fallback-v1"
+    fallbacks = {}
     for version in pairs.VERSIONS:
+        fallbacks[version] = 0
         fixture = receipt["fixtures"][version]
         directory = Path(fixture["directory"])
         for name, key in pairs.FIXTURE_FILES.items():
@@ -58,6 +93,11 @@ def audit(root):
             if row != json.loads((root / f"{i}-{version}.json").read_text()):
                 raise ValueError("record differs from raw sample")
             verify(row["sample"], oracle)
+            if direct:
+                verify_transport(row["sample"])
+                fallbacks[version] += sum(
+                    s["waited"] for s in row["sample"]["event_roundtrips"]
+                )
     for phase in ("pan", "zoom"):
         metric = pairs.metric(records, phase)
         if any(
@@ -68,6 +108,7 @@ def audit(root):
     return {
         "sha256": pairs.digest(path),
         "verified_navigation_clicks": 20,
+        "fallbacks": fallbacks if direct else None,
         "metrics": receipt["metrics"],
     }
 
