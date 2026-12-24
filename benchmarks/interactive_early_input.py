@@ -38,9 +38,19 @@ EARLY_INPUT_INIT_SCRIPT = r"""
     const gd = chart();
     const pick = gd && gd._starplotGridPick;
     const entries = pick && Array.isArray(pick.entries) ? pick.entries : [];
+    const layers = Object.create(null);
+    if (window.__starplotEarlyConfig?.targetLayerReadiness) {
+      for (const entry of entries) {
+        if (!entry || entry.kind === "path" || typeof entry.layerId !== "string") continue;
+        const counts = layers[entry.layerId] ??= [0, 0];
+        counts[0] += 1;
+        if (entry.grid) counts[1] += 1;
+      }
+    }
     return {
       indexBuilt: entries.some((entry) => entry && entry.grid),
       warmedAt: pick ? finite(pick.warmedAt) : null,
+      layers,
     };
   };
   const eventTimestamp = (event) => {
@@ -65,6 +75,7 @@ EARLY_INPUT_INIT_SCRIPT = r"""
       index_built_at_handler: grid.indexBuilt,
       warmed_at_handler_ms: grid.warmedAt,
       input_trusted: event.isTrusted === true,
+      target_layers_at_handler: grid.layers,
     };
   };
   document.addEventListener("pointermove", (event) => rememberInput("hover", event), true);
@@ -106,6 +117,7 @@ EARLY_INPUT_INIT_SCRIPT = r"""
       armed_at_ms: now(),
       index_built_at_arm: grid.indexBuilt,
       warmed_at_arm_ms: grid.warmedAt,
+      target_layers_at_arm: grid.layers,
     };
     state.input = null;
     state.event = null;
@@ -118,6 +130,7 @@ EARLY_INPUT_INIT_SCRIPT = r"""
       input: state.input,
       event: state.event,
       warmed_at_ms: grid.warmedAt,
+      target_layers_after_warm: grid.layers,
       render_at_ms: finite(document.body && document.body.dataset.starplotRenderMs),
     };
   };
@@ -260,6 +273,43 @@ def _failure(
     }
 
 
+def evaluate_target_layer_input(timing: dict[str, object], layer_id: str) -> dict[str, object]:
+    """Classify the independently identified layer at trusted handler entry.
+
+    This supplements, never overwrites, the historical strict verdict.
+    Mixed/missing entries are ambiguous and are not accepted.
+    """
+    keys = ("render_at_ms", "armed_at_ms", "dispatch_at_ms", "handler_started_at_ms",
+            "emitted_at_ms", "warmed_at_ms", "driver_elapsed_ms")
+    values = [_number(timing.get(key)) for key in keys]
+    if timing.get("input_trusted") is not True or any(v is None for v in values):
+        return {"status": "failed", "reason": "missing trusted input timeline"}
+    render, arm, dispatch, handler, emitted, warm, elapsed = values
+    if not (0 <= render <= arm <= dispatch <= handler <= emitted and arm <= warm
+            and elapsed >= emitted - dispatch >= 0):
+        return {"status": "failed", "reason": "inconsistent input timeline"}
+    snapshots = []
+    for key in ("target_layers_at_arm", "target_layers_at_handler", "target_layers_after_warm"):
+        layers = timing.get(key)
+        pair = layers.get(layer_id) if isinstance(layers, dict) else None
+        if not isinstance(pair, list) or len(pair) != 2 or any(type(v) is not int for v in pair):
+            return {"status": "failed", "reason": "missing target-layer observation"}
+        snapshots.append(pair)
+    (arm_count, arm_ready), (count, ready), (final_count, final_ready) = snapshots
+    if not (arm_count == count == final_count == final_ready > 0
+            and 0 <= arm_ready <= ready <= count and ready in (0, count)
+            and (ready == count or handler < warm)):
+        return {"status": "failed", "reason": "ambiguous target-layer readiness"}
+    return {
+        "status": "measured",
+        "layer_id": layer_id,
+        "classification": "ready-at-handler" if ready == count else "pending-at-handler",
+        "queue_ms": handler - dispatch,
+        "page_elapsed_ms": emitted - dispatch,
+        "driver_elapsed_ms": elapsed,
+    }
+
+
 def _client_coordinates(aim: object) -> tuple[float, float] | None:
     if not isinstance(aim, dict):
         return None
@@ -316,6 +366,9 @@ def _timing_snapshot(raw: object) -> tuple[dict[str, object], dict[str, object] 
         "index_built_at_arm": armed.get("index_built_at_arm"),
         "index_built_at_handler": input_event.get("index_built_at_handler"),
         "input_trusted": input_event.get("input_trusted"),
+        "target_layers_at_arm": armed.get("target_layers_at_arm"),
+        "target_layers_at_handler": input_event.get("target_layers_at_handler"),
+        "target_layers_after_warm": raw.get("target_layers_after_warm"),
     }
     if emitted:
         emitted = {
@@ -350,6 +403,8 @@ def measure_early_input(
     identity_verifier: Callable[
         [Any, dict[str, object], dict[str, object], dict[str, object]], bool | None
     ],
+    *,
+    target_layer_readiness: bool = False,
 ) -> dict[str, object]:
     """Measure one CDP gesture on its own fresh navigation.
 
@@ -388,7 +443,8 @@ def measure_early_input(
         cdp.on("Runtime.bindingCalled", receive_ready)
         script_id = cdp.send("Page.addScriptToEvaluateOnNewDocument", {
             "source": "window.__starplotEarlyConfig = "
-            + json.dumps({"kind": kind, "aim": aim}) + ";\n" + EARLY_INPUT_INIT_SCRIPT,
+            + json.dumps({"kind": kind, "aim": aim, "targetLayerReadiness": target_layer_readiness})
+            + ";\n" + EARLY_INPUT_INIT_SCRIPT,
         })["identifier"]
         page.goto(uri, wait_until="commit", timeout=timeout_ms)
         deadline = time.perf_counter() + timeout_ms / 1000
@@ -405,7 +461,7 @@ def measure_early_input(
         armed = ready.get("armed")
         if not isinstance(armed, dict):
             return _failure("early-input capture was not installed")
-        if armed.get("index_built_at_arm") is not False:
+        if not target_layer_readiness and armed.get("index_built_at_arm") is not False:
             return _failure(
                 "index was already built before dispatch",
                 timing={
@@ -471,12 +527,25 @@ def measure_early_input(
             "driver_elapsed_ms": elapsed_ms,
         }
     )
+    target_evidence = None
+    if target_layer_readiness and _has_identity_fields(event):
+        try:
+            exact = identity_verifier(page, aim, event, {"client": list(coordinates)})
+        except Exception:  # noqa: BLE001 - never accept an unverifiable event
+            exact = None
+        target_evidence = {
+            **evaluate_target_layer_input(timing, event["layerId"]),
+            "event": event,
+            "identity": exact if exact is True or exact is False else None,
+        }
     if verdict["status"] != "measured":
         failure = _failure(str(verdict["reason"]), timing=timing)
+        if target_evidence is not None:
+            failure["target_layer_evidence"] = target_evidence
         ready = evaluate_ready_before_handler(timing)
         if ready is not None and _has_identity_fields(event):
             try:
-                identity = identity_verifier(page, aim, event, {"client": list(coordinates)})
+                identity = target_evidence["identity"] if target_evidence else identity_verifier(page, aim, event, {"client": list(coordinates)})
             except Exception:  # noqa: BLE001 - unverified diagnostic is not a pass
                 identity = None
             failure["ready_before_handler_evidence"] = {
@@ -490,7 +559,7 @@ def measure_early_input(
         return _failure("emitted event is missing layerId or sourceRow", timing=timing)
 
     try:
-        identity = identity_verifier(page, aim, event, {"client": list(coordinates)})
+        identity = target_evidence["identity"] if target_evidence else identity_verifier(page, aim, event, {"client": list(coordinates)})
     except Exception:  # noqa: BLE001 - an oracle exception is unmeasured, never pass
         identity = None
     return {
@@ -500,4 +569,5 @@ def measure_early_input(
         "status": "measured",
         "reason": None,
         "identity": identity if identity is True or identity is False else None,
+        **({"target_layer_evidence": target_evidence} if target_evidence is not None else {}),
     }

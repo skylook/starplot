@@ -38,6 +38,34 @@ def _load_module():
 early_input = _load_module()
 
 
+@pytest.mark.parametrize(
+    ("at_handler", "expected"),
+    [
+        ({"layer": [2, 0], "other": [1, 1]}, "pending-at-handler"),
+        ({"layer": [2, 2], "other": [1, 0]}, "ready-at-handler"),
+        ({"layer": [2, 1]}, None),
+        ({"other": [2, 2]}, None),
+    ],
+)
+def test_target_layer_readiness_never_uses_another_layers_grid(at_handler, expected):
+    timing = {
+        "render_at_ms": 1, "armed_at_ms": 2, "dispatch_at_ms": 3,
+        "handler_started_at_ms": 4, "emitted_at_ms": 6, "warmed_at_ms": 10,
+        "driver_elapsed_ms": 4, "input_trusted": True,
+        "index_built_at_arm": False, "index_built_at_handler": True,
+        "target_layers_at_arm": {"layer": [2, 0]},
+        "target_layers_at_handler": at_handler,
+        "target_layers_after_warm": {"layer": [2, 2]},
+    }
+    result = early_input.evaluate_target_layer_input(timing, "layer")
+    assert result.get("classification") == expected
+    assert result["status"] == ("measured" if expected else "failed")
+    assert early_input.evaluate_early_input(timing)["status"] == "failed"
+    assert early_input.evaluate_target_layer_input(
+        {**timing, "input_trusted": False}, "layer"
+    )["status"] == "failed"
+
+
 def _valid_timing():
     return {
         "dispatch_at_ms": 100.0,
