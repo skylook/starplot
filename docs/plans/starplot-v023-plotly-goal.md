@@ -8,6 +8,8 @@
 
 补充证据：Zenith `sample-02` hover 和 `sample-03` click 已在未改的正式交付上分别用 fresh Chromium 和 trusted CDP 输入补证。两个手势都命中 `layer-0046-scatter` 的 NGC0205（源行 0），目标层就绪计数均为 arm 0/1 → handler 1/1。页面延迟 12/70 ms、driver 121.538/109.090 ms。独立复核重新用保存的源 oracle 和页面几何定位并比对身份，确认两个交付各 62 个文件与原清单的字节数和哈希完全匹配。原两项 unknown 和严格失败保持原样；补证位于 `.artifacts/v023/zenith-target-readiness-01.json`（SHA256 `55bbb81e469709fa80b035f3f65ce181143e1c825acbb6b4883858e19976aeab`）。这是两项实际手势的补证，不是所有工作负载的数值验收。
 
+五类真实图的 50 次即时手势已按新口径逐条对照源 oracle 并重新校验时间线：6 个原 strict、42 个原全局已就绪、2 个上述 Zenith 目标层已就绪，50/50 身份精确，没有 unknown。各类 hover/click driver median（ms）：Map 121.928/138.335、Zenith 148.808/176.471、Horizon 330.814/381.638、Optic 228.453/293.547、Galaxy 316.509/393.519；样本最大值 707.406 ms，原始收据及原 strict 裁定不变。
+
 **A 功能与示例通过；B 独立视觉及真实身份通过；D 工程、安装与独立源码审查按影响范围通过；C 严格性能契约仍未全部通过。因此 Goal 未完成。** 禁止把以下产品能力和实际使用性能的成功当作原严格门全部通过。保留官方 v0.23.1 版本、原生功能、全部真实数据和两个独立版本分支；不 merge/push/deploy。
 
 ### 已完成且有最终源码绑定的证据
