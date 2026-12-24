@@ -12,6 +12,8 @@
 
 Skytools 配对新版归档的 25+25 次即时手势重新通过可信时间线校验，hover/click driver 中位 122.319/67.991 ms；最终字体构建的 5+5 次额外手势也重新核对事件与源 oracle，中位 132.032/64.626 ms，均低于原 10,000 ms 绝对中位门。旧版归档仍有 2 次 unverified，不用新版成功替旧版补分；跨版本相对门和原报告的严格失败继续单独保留。
 
+100k 同机导航后拾取复测 **PASS**：复用已绑定 v0.21/v0.23 的同一场景、Arrow 体积和独立源 oracle；两版交替先后顺序，分别在同一 Chromium 159.0.8154.113 的独立进程测五次。10 次测量启动前均满足低负载条件，前后 CPU speed/scheduler limit 均为 100%；20/20 导航后命中身份准确。平移后 p95 20.001 → 18.556 ms，比例 0.92773；缩放后 p95 21.666 → 16.024 ms，比例 0.73957。两项均满足原相对上限 1.2 和绝对上限 2,000 ms。保留旧的热限制运行与 FAIL，不混用不同浏览器版本的样本。新收据及 10 份原始样本：`.artifacts/v023/paired-navigation-100k-cool-01/`，`receipt.json` SHA256 `be19be431732c3b87415f4ccbc5eb0fe7aaf61c5ce0e1d23b169b3266897d154`。此裁定仅关闭 100k 的两项导航后拾取门，不关闭 974k 或 C 类整体。
+
 **A 功能与示例通过；B 独立视觉及真实身份通过；D 工程、安装与独立源码审查按影响范围通过；C 严格性能契约仍未全部通过。因此 Goal 未完成。** 禁止把以下产品能力和实际使用性能的成功当作原严格门全部通过。保留官方 v0.23.1 版本、原生功能、全部真实数据和两个独立版本分支；不 merge/push/deploy。
 
 ### 已完成且有最终源码绑定的证据
@@ -26,7 +28,7 @@ Skytools 配对新版归档的 25+25 次即时手势重新通过可信时间线�
 
 1. 原历史 `benchmarks/baselines/interactive_scene_pre_arrow.json --enforce` 的正式失败为五项环境不匹配（host_fingerprint、OS、NumPy、PyArrow、Shapely），而非已通过原历史门。独立原 evaluator 34 PASS/1 FAIL/5 BLOCKED 及定向真实目录复测都保留；3 个历史测量契约缺失和 2 个标准 Figure 结构性不可表达比对，不存在可伪造的同场景分母。解除需真实复现原环境/缺失历史测量且可表达同一 Scene，或用户明确批准以独立有来源的同机当前契约作为替代裁定（不修改历史报告或旧阈值）。
 2. 10k、五类和 Skytools 的严格 early 条件要求在索引构建前真实手势进入页内 handler。实际 10k 4.6–8.6ms 就绪，10/10 真实 fast-ready 身份准确；五类 42 fast-ready exact/6 strict exact/2 unknown（Zenith 部分层索引已就绪、全局尚未就绪、目标层证据缺失）；Skytools 150/150 实际精确。独立复核确认现有可见/可信物理输入与异步浏览器排队无法保证捕捉极短窗口，不能故意延迟产品、用代码伪造输入、放宽时间门或把 unknown 当 PASS。解除需用户认可可客观归因的目标层 readiness 测量定义（仍要求真实可信输入、准确 ID/坐标及既定延迟预算，严格失败原样保留；两项 unknown 必须实际补证），或提供可捕获原定义的真实环境/驱动机制。
-3. 最后一次有界同机交替五组独立测量：10k warm render p95 537.38/665.82ms=.80710、native scene_total p95 .16526/.16393s=1.00813、100k post-zoom 9.222/8.119ms=1.13576、974k post-zoom 17.604/14.721ms=1.19584（数值通过）；100k post-pan 11.419/8.921ms=1.28002，仍超原 1.2 门。所有相关身份准确。10k 温控 100%，100k 后半程 80%/974k 后半程 48%，故后两场景存在实际热状态可比性限制，绝不删除慢样本或把数值通过冒充完全可比。原完整匹配报告仍保留。解除需可稳定散热并严格同负载测量的主机、可定位并改善真实产品瓶颈的证据，或用户对毫秒级 driver/浏览器尾时延相对门作明确裁决；不无限重复以寻求绿灯。
+3. 历史同机交替五组独立测量（100k 两项已由上文新配对裁定）：10k warm render p95 537.38/665.82ms=.80710、native scene_total p95 .16526/.16393s=1.00813、100k post-zoom 9.222/8.119ms=1.13576、974k post-zoom 17.604/14.721ms=1.19584（数值通过）；100k post-pan 11.419/8.921ms=1.28002，该轮超过原 1.2 门。所有相关身份准确。10k 温控 100%，100k 后半程 80%/974k 后半程 48%，故后两场景存在实际热状态可比性限制，绝不删除慢样本或把数值通过冒充完全可比。原完整匹配报告仍保留。974k 热状态限制的解除需可稳定散热并严格同负载测量的主机、可定位并改善真实产品瓶颈的证据，或用户对毫秒级 driver/浏览器尾时延相对门作明确裁决；不无限重复以寻求绿灯。
 
 统一入口 `.artifacts/v023/final-0f8de55/final-source-evidence-index-with-paired.json`（最终补充索引 SHA256 `50eaa8e998147af84c9fc48e4e01240f8f8dd8b56569c8fd3647e3d02c71ebc7`，独立复核配对实际 fixture、Oracle、120/120 精确源身份、热状态和五项比率）及同目录 `checkpoint.md` 记录完整审查和续跑历史。首次统一索引 `final-source-evidence-index.json` SHA256 `8e4619841f4e1984789dadb44c456700932bb961a91ebce79b8fd20989f3c653` 保留；原始 `pipeline-974k-r5.json`、`.gates.json`、`within-run-diagnostic.json`、`families-r5/summary.json`、`skytools-final-matched.json`、`skytools-exact-font-final/` 与 `skytools-exact-font-visual/`、`catalog-browser-recheck-dae614b/`、`provider-cache-paired-100k.json`、`paired-tail-recheck-2c3d69b/receipt.json` 均保留。最终严格文档构建与全范围 Ruff/diff 检查通过。后续不得重复已完成阶段，先核对最终补充索引和上述具体解除条件。所有本地提交遵守独立 worktree 边界。
 
