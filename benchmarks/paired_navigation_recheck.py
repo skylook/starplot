@@ -74,13 +74,15 @@ def publish(path, data):
         os.link(temp.name, path)
 
 
-def run_pairs(output, plan, measure, resume=False, warmup=None):
+def run_pairs(output, plan, measure, resume=False, warmup=None, cooldown=0):
+    if type(cooldown) is not int or cooldown < 0:
+        raise ValueError("invalid cooldown")
     order = [(i + 1, v) for i in range(REPEATS)
              for v in VERSIONS[::1 if i % 2 == 0 else -1]]
     env = p._environment({"engine": "chromium", "engine_version": plan.get("browser_version", "none")})
     env.pop("captured_at_utc", None)
     binding = json.loads(json.dumps({
-        "plan": plan, "environment": env, "order": order,
+        "plan": plan, "environment": env, "order": order, "cooldown_seconds": cooldown,
         "drivers": {name: digest(Path(__file__).with_name(name)) for name in (
             "paired_navigation_recheck.py", "interactive_scene_pipeline.py", "interactive_early_input.py")},
     }, allow_nan=False))
@@ -111,6 +113,8 @@ def run_pairs(output, plan, measure, resume=False, warmup=None):
                     wait_host()
                     warmup()
                     warmup = None
+                if cooldown:
+                    time.sleep(cooldown)
                 before = wait_host()
                 sample = measure(version)
                 row = dict(pair=pair, version=version, binding=fingerprint,
@@ -164,6 +168,8 @@ def main():
     parser.add_argument("output", type=Path, help="new output directory")
     parser.add_argument("--size", type=int, choices=(100000, 974153), required=True)
     parser.add_argument("--resume", action="store_true")
+    parser.add_argument("--cooldown", type=int, default=0,
+                        help="additional idle seconds before every preflight")
     args = parser.parse_args()
     prior = json.loads(args.prior.read_text())
     fixtures = prior["fixture_receipts"][str(args.size)]
@@ -197,11 +203,10 @@ def main():
                         context.new_page(), urls[v], p._BROWSER_TIMEOUT_MS, oracles[v]
                     )
 
-        records = run_pairs(args.output, receipt, measure, args.resume)
+        records = run_pairs(args.output, receipt, measure, args.resume, cooldown=args.cooldown)
         receipt["records"] = records
     receipt["metrics"] = {phase: metric(records, phase) for phase in ("pan", "zoom")}
-    with (args.output / "receipt.json").open("x") as file:
-        json.dump(receipt, file, indent=2, allow_nan=False)
+    publish(args.output / "receipt.json", receipt)
     print(json.dumps(receipt["metrics"], indent=2), flush=True)
     return 0 if all(m["verdict"] == "PASS" for m in receipt["metrics"].values()) else 1
 

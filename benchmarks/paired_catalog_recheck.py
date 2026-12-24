@@ -214,6 +214,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("archive", type=Path)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--cooldown", type=int, default=0)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--resume", action="store_true")
     mode.add_argument("--preflight-only", action="store_true")
@@ -245,7 +246,8 @@ def main():
             preflight()
             return 0
         records = pairs.run_pairs(
-            args.output, plan, one, resume=args.resume, warmup=preflight
+            args.output, plan, one, resume=args.resume, warmup=preflight,
+            cooldown=args.cooldown,
         )
         metrics = adjudicate(records)
         pairs.publish(

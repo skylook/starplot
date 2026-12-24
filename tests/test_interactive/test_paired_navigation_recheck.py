@@ -16,6 +16,8 @@ def test_resume(tmp_path, monkeypatch):
     monkeypatch.setattr(nav, "host", lambda: state)
     monkeypatch.setattr(nav, "wait_host", lambda: dict(state, previous=state))
     calls = []
+    sleeps = []
+    monkeypatch.setattr(nav.time, "sleep", sleeps.append)
 
     def first(version):
         if calls:
@@ -26,10 +28,13 @@ def test_resume(tmp_path, monkeypatch):
         return {}
 
     with pytest.raises(InterruptedError):
-        nav.run_pairs(tmp_path, {}, first)
+        nav.run_pairs(tmp_path, {}, first, cooldown=90)
+    with pytest.raises(ValueError, match="drift"):
+        nav.run_pairs(tmp_path, {}, first, resume=True)
     with pytest.raises(ValueError, match="drift"):
         nav.run_pairs(tmp_path, {"engine": "different"}, first, resume=True)
-    rows = nav.run_pairs(tmp_path, {}, lambda v: calls.append(v) or {}, resume=True)
+    rows = nav.run_pairs(tmp_path, {}, lambda v: calls.append(v) or {}, resume=True, cooldown=90)
+    assert sleeps == [90] * 11  # ten saved samples plus one interrupted attempt
     assert calls == list(nav.VERSIONS + nav.VERSIONS[::-1]) * 2 + list(nav.VERSIONS)
     assert len(rows["v021"]) == len(rows["v023"]) == 5
     with pytest.raises(FileExistsError):
