@@ -22,7 +22,7 @@ def test_paired_early_gate_preserves_ratio_and_rejects_missing_identity(new_time
         host = {"limits": {"CPU_Speed_Limit": 100, "CPU_Scheduler_Limit": 100}}
         return {
             "pair": index, "before": host, "after": host,
-            "gestures": {"hover": {
+            "sample": {"hover": {
                 "source_verification": {"expected": expected},
                 "target_layer_evidence": {
                     "identity": exact, "event": expected, "driver_elapsed_ms": elapsed,

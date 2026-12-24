@@ -24,9 +24,9 @@ from benchmarks.paired_navigation_recheck import (
     VERSIONS,
     cool,
     digest,
-    host,
+    publish,
+    run_pairs,
     serve,
-    wait_host,
 )
 
 
@@ -97,12 +97,13 @@ def adjudicate(rows, kind):
     unverified = []
     for version in VERSIONS:
         for row in rows[version]:
-            sample = row["gestures"][kind]
+            sample = row["sample"][kind]
             evidence = sample.get("target_layer_evidence", {})
             expected = sample["source_verification"].get("expected")
             if not (
                 isinstance(expected, dict)
                 and evidence.get("identity") is True
+                and evidence.get("driver_elapsed_ms") == sample["timing"].get("driver_elapsed_ms")
                 and pipeline._source_identity_match(expected, evidence.get("event")) is True
                 and evaluate_target_layer_input(sample["timing"], expected["layerId"])["status"] == "measured"
                 and cool(row["before"]) and cool(row["after"])
@@ -129,38 +130,44 @@ def main():
     parser.add_argument("old_receipt", type=Path)
     parser.add_argument("new_receipt", type=Path)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--resume", action="store_true")
     args = parser.parse_args()
     args.output = args.output.resolve()
-    args.output.mkdir(parents=True, exist_ok=False)
+    args.output.mkdir(parents=True, exist_ok=args.resume)
     roots = {"v021": args.old_worktree.resolve(), "v023": Path(__file__).resolve().parents[1]}
     prior = {"v021": args.old_receipt, "v023": args.new_receipt}
     directories = {v: args.output / v for v in VERSIONS}
-    fixtures = {v: export(roots[v], directories[v], prior[v]) for v in VERSIONS}
+    if args.resume:
+        fixtures = json.loads((args.output / "plan.json").read_text())["plan"]["fixtures"]
+        for v, directory in directories.items():
+            files = {str(f.relative_to(directory)): digest(f) for f in directory.rglob("*") if f.is_file()}
+            if (files != fixtures[v]["files"] or digest(prior[v]) != fixtures[v]["prior_report_sha256"]
+                    or revision(roots[v], "HEAD:src") != fixtures[v]["product_tree"]):
+                raise ValueError("fixture or source drift")
+    else:
+        fixtures = {v: export(roots[v], directories[v], prior[v]) for v in VERSIONS}
     if any(fixtures["v021"][key] != fixtures["v023"][key]
            for key in ("scene_hash", "arrow_payload_bytes", "oracle")):
         raise ValueError("old/new fixtures are not comparable")
-    rows = {v: [] for v in VERSIONS}
-    result = {"fixtures": fixtures, "rows": rows, "probe_sha256": digest(Path(__file__))}
+    result = {"fixtures": fixtures, "probe_sha256": digest(Path(__file__)),
+              "viewport": {"width": 1000, "height": 500}}
     with sync_playwright() as playwright, contextlib.ExitStack() as resources:
         urls = {v: resources.enter_context(serve(d)) for v, d in directories.items()}
         oracles = {v: pipeline._load_source_oracle(d) for v, d in directories.items()}
-        for pair in range(REPEATS):
-            for v in VERSIONS[::1 if pair % 2 == 0 else -1]:
-                before = wait_host()
-                with contextlib.closing(pipeline._launch_browser(playwright)) as browser:
-                    if result.setdefault("browser_version", browser.version) != browser.version:
-                        raise RuntimeError("mixed Chromium versions")
-                    with contextlib.closing(browser.new_context(viewport={"width": 1000, "height": 500})) as context:
-                        gestures = sample_gestures(context, urls[v], oracles[v])
-                row = {"pair": pair + 1, "before": before, "after": host(), "gestures": gestures}
-                rows[v].append(row)
-                with (args.output / f"{pair + 1}-{v}.json").open("x") as file:
-                    json.dump(row, file, indent=2, allow_nan=False)
-                print(v, pair + 1, {k: r.get("target_layer_evidence", {}).get("driver_elapsed_ms")
-                                    for k, r in gestures.items()}, flush=True)
+        with contextlib.closing(pipeline._launch_browser(playwright)) as browser:
+            result["browser_version"] = browser.version
+
+        def measure(v):
+            with contextlib.closing(pipeline._launch_browser(playwright)) as browser:
+                if result["browser_version"] != browser.version:
+                    raise RuntimeError("mixed Chromium versions")
+                with contextlib.closing(browser.new_context(viewport=result["viewport"])) as context:
+                    return sample_gestures(context, urls[v], oracles[v])
+
+        rows = run_pairs(args.output, result, measure, args.resume)
+        result["rows"] = rows
     result["metrics"] = {kind: adjudicate(rows, kind) for kind in ("hover", "click")}
-    with (args.output / "receipt.json").open("x") as file:
-        json.dump(result, file, indent=2, allow_nan=False)
+    publish(args.output / "receipt.json", result)
     return 0 if all(m["verdict"] == "PASS" for m in result["metrics"].values()) else 1
 
 

@@ -1,9 +1,17 @@
+from pathlib import Path
+from shutil import copyfile
+
 import pytest
 
 from benchmarks import paired_navigation_recheck as nav
 
 
 def test_resume(tmp_path, monkeypatch):
+    # Isolate the real advisory lock from an active benchmark process.
+    for name in ("paired_navigation_recheck.py", "interactive_scene_pipeline.py",
+                 "interactive_early_input.py"):
+        copyfile(Path(nav.__file__).with_name(name), tmp_path / name)
+    monkeypatch.setattr(nav, "__file__", str(tmp_path / "paired_navigation_recheck.py"))
     state = {"load": [1], "limits": {"CPU_Speed_Limit": 100, "CPU_Scheduler_Limit": 100}}
     monkeypatch.setattr(nav, "host", lambda: state)
     monkeypatch.setattr(nav, "wait_host", lambda: dict(state, previous=state))
@@ -12,6 +20,8 @@ def test_resume(tmp_path, monkeypatch):
     def first(version):
         if calls:
             raise InterruptedError
+        with pytest.raises(BlockingIOError):
+            nav.run_pairs(tmp_path, {}, first, resume=True)
         calls.append(version)
         return {}
 
