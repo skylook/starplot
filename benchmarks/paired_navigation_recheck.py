@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import fcntl
 import hashlib
 import json
+import math
 import os
 import re
 import subprocess
@@ -50,14 +52,76 @@ def cool(sample):
 
 def wait_host():
     consecutive = 0
-    deadline = time.monotonic() + 600
-    while time.monotonic() < deadline:
+    previous = None
+    while True:
         sample = host()
         consecutive = consecutive + 1 if cool(sample) and sample["load"][0] <= 4 else 0
         if consecutive == 2:
+            sample["previous"] = previous
             return sample
+        previous = sample
         time.sleep(10)
-    raise RuntimeError("host never reached the predeclared cool, low-load condition")
+
+
+def publish(path, data):
+    """Atomically publish a complete record without replacing an earlier one."""
+    import tempfile
+
+    with tempfile.NamedTemporaryFile("w", dir=path.parent) as temp:
+        json.dump(data, temp, indent=2, allow_nan=False)
+        temp.flush()
+        os.fsync(temp.fileno())
+        os.link(temp.name, path)
+
+
+def run_pairs(output, plan, measure, resume=False, warmup=None):
+    order = [(i + 1, v) for i in range(REPEATS)
+             for v in VERSIONS[::1 if i % 2 == 0 else -1]]
+    env = p._environment({"engine": "chromium", "engine_version": plan.get("browser_version", "none")})
+    env.pop("captured_at_utc", None)
+    binding = json.loads(json.dumps({
+        "plan": plan, "environment": env, "order": order,
+        "drivers": {name: digest(Path(__file__).with_name(name)) for name in (
+            "paired_navigation_recheck.py", "interactive_scene_pipeline.py", "interactive_early_input.py")},
+    }, allow_nan=False))
+    output = Path(output)
+    output.mkdir(parents=True, exist_ok=True)
+    with Path(__file__).open("rb") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        path = output / "plan.json"
+        if resume:
+            if json.loads(path.read_text()) != binding:
+                raise ValueError("pairing plan drift")
+        else:
+            publish(path, binding)
+        fingerprint = digest(path)
+        records = {v: [] for v in VERSIONS}
+        files = [output / f"{i}-{v}.json" for i, v in order]
+        retained = set(output.glob("[0-9]*-v*.json"))
+        if retained != set(files[:len(retained)]) or (output / "receipt.json").exists():
+            raise ValueError("duplicate, missing or finalized records")
+        for index, (pair, version) in enumerate(order):
+            file = files[index]
+            if file in retained:
+                row = json.loads(file.read_text())
+                if (row["pair"], row["version"], row["binding"]) != (pair, version, fingerprint):
+                    raise ValueError("invalid resumed sample")
+            else:
+                if warmup is not None:
+                    wait_host()
+                    warmup()
+                    warmup = None
+                before = wait_host()
+                sample = measure(version)
+                row = dict(pair=pair, version=version, binding=fingerprint,
+                           before=before, after=host(), sample=sample)
+                publish(file, row)
+                print(file.name, row["after"]["limits"], flush=True)
+            if not all(cool(t) and t["load"][0] <= 4 for t in
+                       (row["before"], row["before"]["previous"])):
+                raise ValueError("invalid preflight")
+            records[version].append(row)
+        return records
 
 
 @contextlib.contextmanager
@@ -75,7 +139,13 @@ def serve(directory):
 
 def metric(samples, phase):
     key = f"post_{phase}_pick"
+    for version in VERSIONS:
+        if [r["pair"] for r in samples[version]] != list(range(1, REPEATS + 1)):
+            raise ValueError("missing or duplicate pair")
     raw = {v: [r["sample"][key + "_ms"] for r in samples[v]] for v in VERSIONS}
+    if any(type(n) not in (int, float) or not math.isfinite(n) or n <= 0
+           for series in raw.values() for n in series):
+        raise ValueError("invalid navigation time")
     p95 = {v: p.percentile(raw[v], 95) for v in VERSIONS}
     ratio = p95["v023"] / p95["v021"]
     identities = all(r["sample"].get(key + "_identity") is True for s in samples.values() for r in s)
@@ -83,7 +153,8 @@ def metric(samples, phase):
     return {
         "raw": raw, "p95": p95, "ratio": ratio, "limit": RATIO_MAX,
         "identity": identities, "cool_before_and_after": stable,
-        "verdict": "PASS" if ratio <= RATIO_MAX and stable and identities else "FAIL",
+        "verdict": "PASS" if ratio <= RATIO_MAX and stable and identities
+        and p95["v023"] <= p.PERFORMANCE_GATES["native_post_navigation_pick_p95_ms_max"] else "FAIL",
     }
 
 
@@ -92,6 +163,7 @@ def main():
     parser.add_argument("prior", type=Path, help="source-bound paired-tail receipt")
     parser.add_argument("output", type=Path, help="new output directory")
     parser.add_argument("--size", type=int, choices=(100000, 974153), required=True)
+    parser.add_argument("--resume", action="store_true")
     args = parser.parse_args()
     prior = json.loads(args.prior.read_text())
     fixtures = prior["fixture_receipts"][str(args.size)]
@@ -103,35 +175,30 @@ def main():
         for name, field in FIXTURE_FILES.items():
             if digest(directory / name) != fixtures[version][field]:
                 parser.error(f"fixture changed: {directory / name}")
-    args.output.mkdir(parents=True, exist_ok=False)
-    records = {v: [] for v in VERSIONS}
     receipt = {
         "prior_receipt_sha256": digest(args.prior),
         "fixture_revisions": prior["revisions"], "fixtures": fixtures,
-        "size": args.size, "records": records,
+        "size": args.size, "viewport": {"width": 1000, "height": 500},
+        "assets": {v: {str(f.relative_to(d)): digest(f) for f in sorted((d / "native.scene").rglob("*"))
+                       if f.is_file()} for v, d in directories.items()},
     }
     with sync_playwright() as playwright, contextlib.ExitStack() as resources:
         urls = {v: resources.enter_context(serve(d)) for v, d in directories.items()}
         oracles = {v: p._load_source_oracle(d) for v, d in directories.items()}
-        for pair in range(REPEATS):
-            for v in VERSIONS[::1 if pair % 2 == 0 else -1]:
-                before = wait_host()
-                with contextlib.closing(p._launch_browser(playwright)) as browser:
-                    engine = browser.version
-                    if receipt.setdefault("browser_version", engine) != engine:
-                        raise RuntimeError("mixed Chromium versions")
-                    with contextlib.closing(browser.new_context(
-                        viewport={"width": 1000, "height": 500},
-                    )) as context:
-                        sample = p._measure_interaction(
-                            context.new_page(), urls[v], p._BROWSER_TIMEOUT_MS, oracles[v]
-                        )
-                row = {"pair": pair + 1, "sample": sample, "before": before, "after": host()}
-                records[v].append(row)
-                with (args.output / f"{pair + 1}-{v}.json").open("x") as file:
-                    json.dump(row, file, indent=2, allow_nan=False)
-                print(args.size, pair + 1, v, sample["post_pan_pick_ms"],
-                      sample["post_zoom_pick_ms"], row["after"]["limits"], flush=True)
+        with contextlib.closing(p._launch_browser(playwright)) as browser:
+            receipt["browser_version"] = browser.version
+
+        def measure(v):
+            with contextlib.closing(p._launch_browser(playwright)) as browser:
+                if browser.version != receipt["browser_version"]:
+                    raise RuntimeError("mixed Chromium versions")
+                with contextlib.closing(browser.new_context(viewport=receipt["viewport"])) as context:
+                    return p._measure_interaction(
+                        context.new_page(), urls[v], p._BROWSER_TIMEOUT_MS, oracles[v]
+                    )
+
+        records = run_pairs(args.output, receipt, measure, args.resume)
+        receipt["records"] = records
     receipt["metrics"] = {phase: metric(records, phase) for phase in ("pan", "zoom")}
     with (args.output / "receipt.json").open("x") as file:
         json.dump(receipt, file, indent=2, allow_nan=False)
