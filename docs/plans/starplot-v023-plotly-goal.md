@@ -12,6 +12,10 @@
 
 Skytools 配对新版归档的 25+25 次即时手势重新通过可信时间线校验，hover/click driver 中位 122.319/67.991 ms；最终字体构建的 5+5 次额外手势也重新核对事件与源 oracle，中位 132.032/64.626 ms，均低于原 10,000 ms 绝对中位门。旧版归档仍有 2 次 unverified，不用新版成功替旧版补分；跨版本相对门和原报告的严格失败继续单独保留。
 
+Skytools 新口径的补充裁定已逐条复核五个完整配对新版原始报告的 150 个源 oracle 事件，而不只采信旧汇总的 identity 计数。50 个即时手势逐个验证 trusted 时间线并与实际命中事件对应；两个 10,000 ms 绝对中位门通过。新证据 `.artifacts/v023/skytools-approved-readiness-adjudication.json`（SHA256 `407d97b525e4b91d9305f722282efd56f67ce746fbd702aa85aaf4b132bac908`），原 19 PASS / 4 FAIL / 2 BLOCKED 不修改。10k 新旧早期手势的独立相对门仍需同机配对，不能从旧版缺失身份的 driver 时间推算通过。
+
+C 剩余可执行顺序：974k 导航后拾取先完成同机五组配对；再用 `python -m benchmarks.paired_early_recheck` 重建归档绑定的 10k 同一 Scene/Arrow/Oracle（旧版 worktree 只读），隔离复测目标层即时 hover/click，保留相对 1.2、绝对 10,000 ms。普通图使用原 `--python-worker --points 5000` 的 `legacy_renderer_total_seconds` 同机配对，阈值仍为 1.10。真实目录的原 5 s 绝对门已有冷却复验；相对 1.10 不能使用旧日志直接充当分母（旧版三层 Arrow、新版四层）。只允许在旧运行时能按原样加载完全相同 Scene 和保留准确身份的前提下进行浏览器相对配对，否则保留结构性不可比较。原历史 scene_compile 0.50、peak_rss 0.60 不可用另契约的 1.20 伪装通过。
+
 100k 同机导航后拾取复测 **PASS**：复用已绑定 v0.21/v0.23 的同一场景、Arrow 体积和独立源 oracle；两版交替先后顺序，分别在同一 Chromium 159.0.8154.113 的独立进程测五次。10 次测量启动前均满足低负载条件，前后 CPU speed/scheduler limit 均为 100%；20/20 导航后命中身份准确。平移后 p95 20.001 → 18.556 ms，比例 0.92773；缩放后 p95 21.666 → 16.024 ms，比例 0.73957。两项均满足原相对上限 1.2 和绝对上限 2,000 ms。保留旧的热限制运行与 FAIL，不混用不同浏览器版本的样本。新收据及 10 份原始样本：`.artifacts/v023/paired-navigation-100k-cool-01/`，`receipt.json` SHA256 `be19be431732c3b87415f4ccbc5eb0fe7aaf61c5ce0e1d23b169b3266897d154`。此裁定仅关闭 100k 的两项导航后拾取门，不关闭 974k 或 C 类整体。
 
 **A 功能与示例通过；B 独立视觉及真实身份通过；D 工程、安装与独立源码审查按影响范围通过；C 严格性能契约仍未全部通过。因此 Goal 未完成。** 禁止把以下产品能力和实际使用性能的成功当作原严格门全部通过。保留官方 v0.23.1 版本、原生功能、全部真实数据和两个独立版本分支；不 merge/push/deploy。
