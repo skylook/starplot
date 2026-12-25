@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" height="800" width="1200" viewBox="0 0 1200 800">
+  <defs>
+    <linearGradient id="g-astronomical_twilight" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0%" stop-color="rgb(0,24,76)" />
+      <stop offset="10%" stop-color="rgb(0,27,66)" />
+      <stop offset="40%" stop-color="rgb(0,13,55)" />
+      <stop offset="70%" stop-color="rgb(0,6,29)" />
+      <stop offset="100%" stop-color="rgb(0,0,0)" />
+    </linearGradient>
+  </defs>
+  <rect x="0" y="0" height="800" width="1200" fill="url(#g-astronomical_twilight)" />
+</svg>

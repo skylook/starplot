@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" height="800" width="1200" viewBox="0 0 1200 800">
+  <defs>
+    <linearGradient id="g-optic_fall_in" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0%" stop-color="rgb(20,20,20)" />
+      <stop offset="25%" stop-color="rgb(10,10,10)" />
+      <stop offset="100%" stop-color="rgb(0,0,0)" />
+    </linearGradient>
+  </defs>
+  <rect x="0" y="0" height="800" width="1200" fill="url(#g-optic_fall_in)" />
+</svg>

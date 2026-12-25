@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" height="800" width="1200" viewBox="0 0 1200 800">
+  <defs>
+    <linearGradient id="g-nautical_twilight" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0%" stop-color="rgb(243,193,118)" />
+      <stop offset="10%" stop-color="rgb(146,146,201)" />
+      <stop offset="25%" stop-color="rgb(70,97,214)" />
+      <stop offset="40%" stop-color="rgb(84,40,178)" />
+      <stop offset="70%" stop-color="rgb(44,16,95)" />
+      <stop offset="100%" stop-color="rgb(20,1,44)" />
+    </linearGradient>
+  </defs>
+  <rect x="0" y="0" height="800" width="1200" fill="url(#g-nautical_twilight)" />
+</svg>

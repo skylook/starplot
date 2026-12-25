@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" height="800" width="1200" viewBox="0 0 1200 800">
+  <defs>
+    <linearGradient id="g-night" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0%" stop-color="rgb(46,46,71)" />
+      <stop offset="30%" stop-color="rgb(24,24,37)" />
+      <stop offset="70%" stop-color="rgb(12,12,19)" />
+      <stop offset="100%" stop-color="rgb(0,0,0)" />
+    </linearGradient>
+  </defs>
+  <rect x="0" y="0" height="800" width="1200" fill="url(#g-night)" />
+</svg>

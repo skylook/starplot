@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" height="800" width="1200" viewBox="0 0 1200 800">
+  <defs>
+    <linearGradient id="g-civil_twilight" x1="0" y1="1" x2="0" y2="0">
+      <stop offset="0%" stop-color="rgb(246,201,161)" />
+      <stop offset="10%" stop-color="rgb(220,212,187)" />
+      <stop offset="30%" stop-color="rgb(150,198,214)" />
+      <stop offset="55%" stop-color="rgb(65,153,207)" />
+      <stop offset="100%" stop-color="rgb(58,115,161)" />
+    </linearGradient>
+  </defs>
+  <rect x="0" y="0" height="800" width="1200" fill="url(#g-civil_twilight)" />
+</svg>

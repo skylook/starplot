@@ -1,0 +1,26 @@
+<svg id="figure" xmlns="http://www.w3.org/2000/svg" height="64.0" width="63.7917" viewBox="0 0 63.7917 64.0">
+  <rect x="0" y="0" height="64.0" width="63.7917" fill="none" stroke="#000" stroke-width="0.0" stroke-linecap="round" />
+  <svg id="axes" xmlns="http://www.w3.org/2000/svg" x="0.0" y="0.0" height="64" width="63.7917" viewBox="0 0 63.7917 64">
+    <defs>
+      <clipPath id="axes-clip-path">
+        <polygon id="axes-background" points="0.0,0.0 63.7917,0.0 63.7917,64.0 0.0,64.0 0.0,0.0" fill="none" stroke="#000" stroke-width="0.0" stroke-linecap="round" />
+      </clipPath>
+    </defs>
+    <g id="axes" clip-path="url(#axes-clip-path)">
+      <polygon id="axes-background" points="0.0,0.0 63.7917,0.0 63.7917,64.0 0.0,64.0 0.0,0.0" fill="none" stroke="#000" stroke-width="0.0" stroke-linecap="round" />
+      <g fill="#b7d9f1" stroke="#053659" stroke-width="1.2" stroke-opacity="1.0" stroke-linecap="square" transform="rotate(-45, 31.8959, 32.0)">
+        <rect x="9.8342" y="26.9088" height="10.1823" width="15.2735" />
+        <rect x="38.6841" y="26.9088" height="10.1823" width="15.2735" />
+        <rect x="27.229" y="27.7574" height="8.4853" width="9.3338" />
+        <line x1="14.9254" y1="26.9088" x2="14.9254" y2="37.0911" />
+        <line x1="20.0165" y1="26.9088" x2="20.0165" y2="37.0911" />
+        <line x1="9.8342" y1="32.0" x2="25.1077" y2="32.0" />
+        <line x1="43.7753" y1="26.9088" x2="43.7753" y2="37.0911" />
+        <line x1="48.8664" y1="26.9088" x2="48.8664" y2="37.0911" />
+        <line x1="38.6841" y1="32.0" x2="53.9576" y2="32.0" />
+        <line x1="25.1077" y1="32.0" x2="27.229" y2="32.0" />
+        <line x1="36.5628" y1="32.0" x2="38.6841" y2="32.0" />
+      </g>
+    </g>
+  </svg>
+</svg>

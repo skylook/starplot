@@ -1,0 +1,14 @@
+<svg id="figure" xmlns="http://www.w3.org/2000/svg" height="64.0" width="63.7917" viewBox="0 0 63.7917 64.0">
+  <rect x="0" y="0" height="64.0" width="63.7917" fill="none" stroke="#000" stroke-width="0.0" stroke-linecap="round" />
+  <svg id="axes" xmlns="http://www.w3.org/2000/svg" x="0.0" y="0.0" height="64" width="63.7917" viewBox="0 0 63.7917 64">
+    <defs>
+      <clipPath id="axes-clip-path">
+        <polygon id="axes-background" points="0.0,0.0 63.7917,0.0 63.7917,64.0 0.0,64.0 0.0,0.0" fill="none" stroke="#000" stroke-width="0.0" stroke-linecap="round" />
+      </clipPath>
+    </defs>
+    <g id="axes" clip-path="url(#axes-clip-path)">
+      <polygon id="axes-background" points="0.0,0.0 63.7917,0.0 63.7917,64.0 0.0,64.0 0.0,0.0" fill="none" stroke="#000" stroke-width="0.0" stroke-linecap="round" />
+      <polygon points="31.8959,12.8 36.4101,25.7867 50.1562,26.0669 39.2,34.3733 43.1814,47.5331 31.8959,39.68 20.6104,47.5331 24.5918,34.3733 13.6356,26.0669 27.3817,25.7867" fill="#b7d9f1" stroke="#053659" stroke-width="1.2" stroke-opacity="1.0" stroke-linecap="square" />
+    </g>
+  </svg>
+</svg>

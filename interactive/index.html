@@ -1,0 +1,3191 @@
+
+
+
+<!doctype html>
+<html lang="en" class="no-js">
+  <head>
+    
+      <meta charset="utf-8">
+      <meta name="viewport" content="width=device-width,initial-scale=1">
+      
+      
+      
+        <link rel="canonical" href="https://skylook.github.io/starplot/interactive/">
+      
+      
+      
+      
+        <link rel="prev" href="../installation/">
+      
+      
+        <link rel="next" href="../gallery/">
+      
+      
+        
+      
+      
+      <link rel="icon" href="../images/favicon.png">
+      <meta name="generator" content="zensical-0.1.7">
+    
+    
+      
+        <title>Interactive Plots - Starplot 0.23.1 · Skylook</title>
+      
+    
+    
+      
+        
+      
+      <link rel="stylesheet" href="../assets/stylesheets/modern/main.eb881c21.min.css">
+      
+        
+          
+        
+        <link rel="stylesheet" href="../assets/stylesheets/modern/palette.b60ce83d.min.css">
+      
+      
+      
+
+
+    
+    
+      
+    
+    
+      
+        
+        
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Inter:300,300i,400,400i,500,500i,700,700i%7CJetBrains+Mono:400,400i,700,700i&amp;display=fallback">
+        <style>:root{--md-text-font:"Inter";--md-code-font:"JetBrains Mono"}</style>
+      
+    
+    
+      <link rel="stylesheet" href="../css/extra.css">
+    
+    <script>__md_scope=new URL("..",location),__md_scope.pathname.endsWith("/")||(__md_scope=new URL(__md_scope.pathname+"/",location)),__md_hash=e=>[...e].reduce((e,t)=>(e<<5)-e+t.charCodeAt(0),0),__md_get=(e,t=localStorage,_=__md_scope)=>JSON.parse(t.getItem(_.pathname+"."+e)),__md_set=(e,t,_=localStorage,a=__md_scope)=>{try{_.setItem(a.pathname+"."+e,JSON.stringify(t))}catch(e){}},document.documentElement.setAttribute("data-platform",navigator.platform)</script>
+    
+      
+
+    
+    
+
+<meta name="theme-color" content="#2d5f91">
+
+<!-- OG -->
+<meta property="og:title" content="Starplot" />
+<meta property="og:type" content="website" />
+<meta property="og:description" content="Star charts and maps of the sky in Python"/>
+<meta property="og:url" content="https://skylook.github.io/starplot/interactive/" />
+<meta property="og:image" content="https://skylook.github.io/starplot/images/examples/map_orion-sm.png" />
+
+
+  </head>
+  
+  
+    
+    
+      
+    
+    
+    
+    
+    <body dir="ltr" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="blue">
+  
+    
+    <input class="md-toggle" data-md-toggle="drawer" type="checkbox" id="__drawer" autocomplete="off">
+    <input class="md-toggle" data-md-toggle="search" type="checkbox" id="__search" autocomplete="off">
+    <label class="md-overlay" for="__drawer" aria-hidden="true"></label>
+    <div data-md-component="skip">
+      <a href="#__skip" class="md-skip">
+        Skip to content
+      </a>
+    </div>
+    <div data-md-component="announce">
+      
+    </div>
+    
+    
+      
+
+  
+
+<header class="md-header md-header--shadow" data-md-component="header">
+  <nav class="md-header__inner md-grid" aria-label="Header">
+    <a href="./.." title="Starplot 0.23.1 · Skylook" class="md-header__button md-logo" aria-label="Starplot 0.23.1 · Skylook" data-md-component="logo">
+      
+  <img src="../images/logo.svg" alt="Starplot 0.23.1 · Skylook">
+
+    </a>
+    <label class="md-header__button md-icon" for="__drawer">
+      
+      <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-menu" viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h16"/></svg>
+      <span class="md-visually-hidden">Navigation</span>
+    </label>
+    <div class="md-header__title" data-md-component="header-title">
+      <div class="md-header__ellipsis">
+        <div class="md-header__topic">
+          <span class="md-ellipsis">
+            Starplot 0.23.1 · Skylook
+          </span>
+        </div>
+        <div class="md-header__topic" data-md-component="header-topic">
+          <span class="md-ellipsis">
+            
+              Interactive Plots
+            
+          </span>
+        </div>
+      </div>
+    </div>
+    
+      
+        <form class="md-header__option" data-md-component="palette">
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="None" data-md-color-scheme="default" data-md-color-primary="custom" data-md-color-accent="blue"  aria-label="Switch to dark mode"  type="radio" name="__palette" id="__palette_0">
+    
+      <label class="md-header__button md-icon" title="Switch to dark mode" for="__palette_1" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 8a4 4 0 0 0-4 4 4 4 0 0 0 4 4 4 4 0 0 0 4-4 4 4 0 0 0-4-4m0 10a6 6 0 0 1-6-6 6 6 0 0 1 6-6 6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+    
+    
+    
+    <input class="md-option" data-md-color-media="None" data-md-color-scheme="slate" data-md-color-primary="custom" data-md-color-accent="indigo"  aria-label="Switch to light mode"  type="radio" name="__palette" id="__palette_1">
+    
+      <label class="md-header__button md-icon" title="Switch to light mode" for="__palette_0" hidden>
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 18c-.89 0-1.74-.2-2.5-.55C11.56 16.5 13 14.42 13 12s-1.44-4.5-3.5-5.45C10.26 6.2 11.11 6 12 6a6 6 0 0 1 6 6 6 6 0 0 1-6 6m8-9.31V4h-4.69L12 .69 8.69 4H4v4.69L.69 12 4 15.31V20h4.69L12 23.31 15.31 20H20v-4.69L23.31 12z"/></svg>
+      </label>
+    
+  
+</form>
+      
+    
+    
+      <script>var palette=__md_get("__palette");if(palette&&palette.color){if("(prefers-color-scheme)"===palette.color.media){var media=matchMedia("(prefers-color-scheme: light)"),input=document.querySelector(media.matches?"[data-md-color-media='(prefers-color-scheme: light)']":"[data-md-color-media='(prefers-color-scheme: dark)']");palette.color.media=input.getAttribute("data-md-color-media"),palette.color.scheme=input.getAttribute("data-md-color-scheme"),palette.color.primary=input.getAttribute("data-md-color-primary"),palette.color.accent=input.getAttribute("data-md-color-accent")}for(var[key,value]of Object.entries(palette.color))document.body.setAttribute("data-md-color-"+key,value)}</script>
+    
+    
+    
+      
+      
+        <label class="md-header__button md-icon" for="__search">
+          
+          <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-search" viewBox="0 0 24 24"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg>
+          <span class="md-visually-hidden">Search</span>
+        </label>
+        <div class="md-search" data-md-component="search" role="dialog" aria-label="Search">
+  <button type="button" class="md-search__button">
+    Search
+  </button>
+</div>
+      
+    
+    <div class="md-header__source">
+      
+        <a href="https://github.com/skylook/starplot" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+      
+    </div>
+  </nav>
+  
+</header>
+    
+    <div class="md-container" data-md-component="container">
+      
+      
+        
+          
+        
+      
+      <main class="md-main" data-md-component="main">
+        <div class="md-main__inner md-grid">
+          
+            
+              
+              <div class="md-sidebar md-sidebar--primary" data-md-component="sidebar" data-md-type="navigation" >
+                <div class="md-sidebar__scrollwrap">
+                  <div class="md-sidebar__inner">
+                    
+
+
+
+<nav class="md-nav md-nav--primary" aria-label="Navigation" data-md-level="0">
+  <label class="md-nav__title" for="__drawer">
+    <a href="./.." title="Starplot 0.23.1 · Skylook" class="md-nav__button md-logo" aria-label="Starplot 0.23.1 · Skylook" data-md-component="logo">
+      
+  <img src="../images/logo.svg" alt="Starplot 0.23.1 · Skylook">
+
+    </a>
+    Starplot 0.23.1 · Skylook
+  </label>
+  
+    <div class="md-nav__source">
+      <a href="https://github.com/skylook/starplot" title="Go to repository" class="md-source" data-md-component="source">
+  <div class="md-source__icon md-icon">
+    
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 448 512"><!--! Font Awesome Free 7.3.1 by @fontawesome - https://fontawesome.com License - https://fontawesome.com/license/free (Icons: CC BY 4.0, Fonts: SIL OFL 1.1, Code: MIT License) Copyright 2026 Fonticons, Inc.--><path fill="currentColor" d="M439.6 236.1 244 40.5c-5.4-5.5-12.8-8.5-20.4-8.5s-15 3-20.4 8.4L162.5 81l51.5 51.5c27.1-9.1 52.7 16.8 43.4 43.7l49.7 49.7c34.2-11.8 61.2 31 35.5 56.7-26.5 26.5-70.2-2.9-56-37.3L240.3 199v121.9c25.3 12.5 22.3 41.8 9.1 55-6.4 6.4-15.2 10.1-24.3 10.1s-17.8-3.6-24.3-10.1c-17.6-17.6-11.1-46.9 11.2-56v-123c-20.8-8.5-24.6-30.7-18.6-45L142.6 101 8.5 235.1C3 240.6 0 247.9 0 255.5s3 15 8.5 20.4l195.6 195.7c5.4 5.4 12.7 8.4 20.4 8.4s15-3 20.4-8.4l194.7-194.7c5.4-5.4 8.4-12.8 8.4-20.4s-3-15-8.4-20.4"/></svg>
+  </div>
+  <div class="md-source__repository">
+    GitHub
+  </div>
+</a>
+    </div>
+  
+  <ul class="md-nav__list" data-md-scrollfix>
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="./.." class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Overview
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../installation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Installation
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+    
+  
+  
+  
+    <li class="md-nav__item md-nav__item--active">
+      
+      
+      
+      
+        
+      
+      
+        <label class="md-nav__link md-nav__link--active" for="__toc">
+          
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Interactive Plots
+
+    
+  </span>
+  
+  
+
+          <span class="md-nav__icon md-icon"></span>
+        </label>
+      
+      <a href="././" class="md-nav__link md-nav__link--active">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Interactive Plots
+
+    
+  </span>
+  
+  
+
+      </a>
+      
+        
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#installation" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Installation
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#converting-an-existing-plot" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Converting an existing plot
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#migrating-from-the-matplotlib-based-fork" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Migrating from the Matplotlib-based fork
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#whats-interactive" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What's interactive
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#export-modes" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Export modes
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Export modes">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#serving-an-external-bundle" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Serving an external bundle
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#to_plotly-vs-export_html" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>to_plotly()</code> vs <code>export_html()</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#interaction-limits" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Interaction limits
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#native-html-support-matrix" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Native HTML support matrix
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#internal-native-text-attachment" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Internal native text attachment
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#internal-typed-business-metadata" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Internal typed business metadata
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../gallery/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Plotly Gallery · 25 live charts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../examples/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Examples
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_6" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../tutorial/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Tutorial
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_6" id="__nav_6_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_6_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_6">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Tutorial
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorial/01/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  1 - Mapping Concepts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorial/02/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  2 - Star Charts
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorial/03/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  3 - Adding more details
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorial/04/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  4 - Map Plots
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorial/05/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  5 - Optic Plots
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorial/06/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  6 - Selecting Objects
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorial/07/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  7 - Looking up Objects
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorial/08/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  8 - Callables
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../tutorial/09/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  9 - Next Steps
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7" >
+        
+          
+          <label class="md-nav__link" for="__nav_7" id="__nav_7_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reference
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="1" aria-labelledby="__nav_7_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_7">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Reference
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference-mapplot/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  MapPlot
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference-zenithplot/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  ZenithPlot
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference-horizonplot/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  HorizonPlot
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference-opticplot/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  OpticPlot
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference-galaxyplot/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  GalaxyPlot
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference-projections/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Projections
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7_7" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../models/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Models
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_7_7" id="__nav_7_7_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_7_7_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_7_7">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Models
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../models/observer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Observer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../models/optics/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Optics
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../models/star/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Star
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../models/constellation/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Constellation
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../models/dso/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  DSO
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../models/planet/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Planet
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../models/sun/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Sun
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../models/moon/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Moon
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../models/comet/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Comet
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../models/satellite/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Satellite
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../models/object-list/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Object List
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference-selecting-objects/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Selecting Objects
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7_9" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../styling/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Styling
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_7_9" id="__nav_7_9_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_7_9_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_7_9">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Styling
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../styling/layout/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Layout
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../styling/color/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Color
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../styling/gradients/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Gradients
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../styling/markers/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Markers
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../styling/extensions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Extensions
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../styling/explorer/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Explorer
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../styling/reference/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Reference
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference-callables/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Callables
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference-collisions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Collision Handling
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference-positions/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Positions
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+      
+        
+          
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7_13" >
+        
+          
+          <div class="md-nav__link md-nav__container">
+            <a href="../data/" class="md-nav__link ">
+              
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Data Catalogs
+
+    
+  </span>
+  
+  
+
+            </a>
+            
+              
+              <label class="md-nav__link " for="__nav_7_13" id="__nav_7_13_label" tabindex="0">
+                <span class="md-nav__icon md-icon"></span>
+              </label>
+            
+          </div>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_7_13_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_7_13">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Data Catalogs
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../data/overview.md" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Overview
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../data/stars/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Stars
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../data/constellations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Constellations
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../data/dsos/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Deep Sky Objects
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../data/building/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Building
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    
+    
+      
+        
+      
+        
+      
+        
+      
+    
+    
+    
+    
+    <li class="md-nav__item md-nav__item--nested">
+      
+        
+        
+        <input class="md-nav__toggle md-toggle " type="checkbox" id="__nav_7_14" >
+        
+          
+          <label class="md-nav__link" for="__nav_7_14" id="__nav_7_14_label" tabindex="0">
+            
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Object Names
+
+    
+  </span>
+  
+  
+
+            <span class="md-nav__icon md-icon"></span>
+          </label>
+        
+        
+          <nav class="md-nav" data-md-level="2" aria-labelledby="__nav_7_14_label" aria-expanded="false">
+            <label class="md-nav__title" for="__nav_7_14">
+              <span class="md-nav__icon md-icon"></span>
+              
+  
+  Object Names
+
+            </label>
+            <ul class="md-nav__list" data-md-scrollfix>
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../object-names/stars/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Stars
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../object-names/constellations/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Constellations
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../object-names/dsos/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Deep Sky Objects
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference-localization/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Localization
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+                
+                  
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../reference-settings/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Settings
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+                
+              
+            </ul>
+          </nav>
+        
+      
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../data-sources/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Data Sources
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../showcase/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Showcase
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../license/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  License
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../changelog/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Changelog
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../coming-soon/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  Coming Soon
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+      
+      
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../about/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+  About
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+    
+  </ul>
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+            
+              
+              <div class="md-sidebar md-sidebar--secondary" data-md-component="sidebar" data-md-type="toc" >
+                <div class="md-sidebar__scrollwrap">
+                  
+                    
+                    
+                    
+                      
+                    
+                    
+                      <input class="md-nav__toggle md-toggle" type="checkbox" id="__toc">
+                      <div class="md-sidebar-button__wrapper">
+                        <label class="md-sidebar-button" for="__toc"></label>
+                      </div>
+                    
+                  
+                  <div class="md-sidebar__inner">
+                    
+
+
+<nav class="md-nav md-nav--secondary" aria-label="On this page">
+  
+  
+  
+    
+  
+  
+    <label class="md-nav__title" for="__toc">
+      <span class="md-nav__icon md-icon"></span>
+      On this page
+    </label>
+    <ul class="md-nav__list" data-md-component="toc" data-md-scrollfix>
+      
+        <li class="md-nav__item">
+  <a href="#installation" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Installation
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#converting-an-existing-plot" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Converting an existing plot
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#migrating-from-the-matplotlib-based-fork" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Migrating from the Matplotlib-based fork
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#whats-interactive" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        What's interactive
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#export-modes" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Export modes
+      </span>
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Export modes">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#serving-an-external-bundle" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Serving an external bundle
+      </span>
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#to_plotly-vs-export_html" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        <code>to_plotly()</code> vs <code>export_html()</code>
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#interaction-limits" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Interaction limits
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#native-html-support-matrix" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Native HTML support matrix
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#internal-native-text-attachment" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Internal native text attachment
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
+  <a href="#internal-typed-business-metadata" class="md-nav__link">
+    <span class="md-ellipsis">
+      <span class="md-typeset">
+        Internal typed business metadata
+      </span>
+    </span>
+  </a>
+  
+</li>
+      
+    </ul>
+  
+</nav>
+                  </div>
+                </div>
+              </div>
+            
+          
+          
+            <div class="md-content" data-md-component="content">
+              
+              <article class="md-content__inner md-typeset">
+                <a id="__skip" tabindex="-1"></a>
+                
+                  
+
+  
+  
+
+
+<h1 id="interactive-plots-with-plotly">Interactive Plots with Plotly</h1>
+<p><a class="md-button md-button--primary" href="../gallery/">Open all 25 interactive examples</a></p>
+<p>Starplot's interactive classes retain the standard plot classes' drawing API. They record the same finalized geometry, so <code>export()</code> keeps producing identical SVG/PNG files. They also offer an interactive HTML export with zoom, pan, and hover powered by <a href="https://plotly.com/javascript/">Plotly</a>, subject to the rendering and interaction limits below.</p>
+<h2 id="installation">Installation</h2>
+<p>These instructions target this fork of Starplot 0.23.1. From the checkout root, install the <code>interactive</code> extra, which includes Plotly for Python:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a>git clone https://github.com/skylook/starplot.git
+<a id="__codelineno-0-2" name="__codelineno-0-2" href="#__codelineno-0-2"></a>cd starplot
+<a id="__codelineno-0-3" name="__codelineno-0-3" href="#__codelineno-0-3"></a>python -m pip install ".[interactive]"
+</code></pre></div>
+<p>Exporting with <code>library_mode="directory"</code> or <code>"inline"</code> uses the vendored Plotly.js and Apache Arrow bundles that ship with Starplot, without fetching those libraries from the internet. Scene data is configured independently: remote data still needs its host, and external data must be served over HTTP(S). For a single self-contained offline HTML file, use both <code>data_mode="inline"</code> and <code>library_mode="inline"</code>. <code>library_mode="cdn"</code> (the default for external data) loads pinned Plotly.js/Arrow releases from jsDelivr when the page is opened.</p>
+<h2 id="converting-an-existing-plot">Converting an existing plot</h2>
+<p>For supported scenes, the conversion needs only a plot-class swap and an HTML export call:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-1-1" name="__codelineno-1-1" href="#__codelineno-1-1"></a><span class="kn">from</span><span class="w"> </span><span class="nn">starplot</span><span class="w"> </span><span class="kn">import</span> <span class="n">MapPlot</span><span class="p">,</span> <span class="n">Miller</span><span class="p">,</span> <span class="n">_</span>
+<a id="__codelineno-1-2" name="__codelineno-1-2" href="#__codelineno-1-2"></a><span class="hll"><span class="kn">from</span><span class="w"> </span><span class="nn">starplot.interactive</span><span class="w"> </span><span class="kn">import</span> <span class="n">InteractiveMapPlot</span>  <span class="c1"># (1)</span>
+</span><a id="__codelineno-1-3" name="__codelineno-1-3" href="#__codelineno-1-3"></a><span class="kn">from</span><span class="w"> </span><span class="nn">starplot.styles</span><span class="w"> </span><span class="kn">import</span> <span class="n">PlotStyle</span><span class="p">,</span> <span class="n">extensions</span>
+<a id="__codelineno-1-4" name="__codelineno-1-4" href="#__codelineno-1-4"></a>
+<a id="__codelineno-1-5" name="__codelineno-1-5" href="#__codelineno-1-5"></a><span class="n">style</span> <span class="o">=</span> <span class="n">PlotStyle</span><span class="p">()</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="n">extensions</span><span class="o">.</span><span class="n">BLUE_DARK</span><span class="p">,</span> <span class="n">extensions</span><span class="o">.</span><span class="n">MAP</span><span class="p">)</span>
+<a id="__codelineno-1-6" name="__codelineno-1-6" href="#__codelineno-1-6"></a>
+<a id="__codelineno-1-7" name="__codelineno-1-7" href="#__codelineno-1-7"></a><span class="n">p</span> <span class="o">=</span> <span class="n">InteractiveMapPlot</span><span class="p">(</span>                              <span class="c1"># (2)</span>
+<a id="__codelineno-1-8" name="__codelineno-1-8" href="#__codelineno-1-8"></a><span class="hll">    <span class="n">projection</span><span class="o">=</span><span class="n">Miller</span><span class="p">(),</span>
+</span><a id="__codelineno-1-9" name="__codelineno-1-9" href="#__codelineno-1-9"></a>    <span class="n">ra_min</span><span class="o">=</span><span class="mi">60</span><span class="p">,</span> <span class="n">ra_max</span><span class="o">=</span><span class="mi">120</span><span class="p">,</span> <span class="n">dec_min</span><span class="o">=-</span><span class="mi">10</span><span class="p">,</span> <span class="n">dec_max</span><span class="o">=</span><span class="mi">30</span><span class="p">,</span>
+<a id="__codelineno-1-10" name="__codelineno-1-10" href="#__codelineno-1-10"></a>    <span class="n">style</span><span class="o">=</span><span class="n">style</span><span class="p">,</span>
+<a id="__codelineno-1-11" name="__codelineno-1-11" href="#__codelineno-1-11"></a><span class="p">)</span>
+<a id="__codelineno-1-12" name="__codelineno-1-12" href="#__codelineno-1-12"></a><span class="n">p</span><span class="o">.</span><span class="n">stars</span><span class="p">(</span><span class="n">where</span><span class="o">=</span><span class="p">[</span><span class="n">_</span><span class="o">.</span><span class="n">magnitude</span> <span class="o">&lt;</span> <span class="mi">8</span><span class="p">])</span>
+<a id="__codelineno-1-13" name="__codelineno-1-13" href="#__codelineno-1-13"></a><span class="n">p</span><span class="o">.</span><span class="n">constellations</span><span class="p">()</span>
+<a id="__codelineno-1-14" name="__codelineno-1-14" href="#__codelineno-1-14"></a><span class="hll">
+</span><a id="__codelineno-1-15" name="__codelineno-1-15" href="#__codelineno-1-15"></a><span class="n">p</span><span class="o">.</span><span class="n">export</span><span class="p">(</span><span class="s2">"chart.png"</span><span class="p">)</span>        <span class="c1"># native SVG/PNG — unchanged</span>
+<a id="__codelineno-1-16" name="__codelineno-1-16" href="#__codelineno-1-16"></a><span class="n">p</span><span class="o">.</span><span class="n">export_html</span><span class="p">(</span><span class="s2">"chart.html"</span><span class="p">)</span>  <span class="c1"># interactive HTML</span>
+</code></pre></div>
+<ol>
+<li>Import the <code>Interactive*</code> variant of the plot class.</li>
+<li>Construct it exactly like the original class.</li>
+</ol>
+<p>Every interactive twin shares its base class's full API: <code>InteractiveMapPlot</code>, <code>InteractiveZenithPlot</code>, <code>InteractiveHorizonPlot</code>, <code>InteractiveOpticPlot</code>, and <code>InteractiveGalaxyPlot</code>.</p>
+<p>Sharing the drawing API does not mean every scene is accepted by both exporters or that every drawn element has object identity. For an optic created through an object's <code>create_optic()</code> factory, also pass <code>plot_class=InteractiveOpticPlot</code>; swapping a directly constructed plot class alone does not change that factory's default.</p>
+<p>For an object's <code>create_map()</code> factory, pass <code>plot_class=InteractiveMapPlot</code>. Both factories default to native rendering. For conversions of the official scripts, see <code>examples/interactive/</code>.</p>
+<h2 id="migrating-from-the-matplotlib-based-fork">Migrating from the Matplotlib-based fork</h2>
+<p>This version uses the 0.23.1 native SVG canvas, not the older Matplotlib
+recorder. Import the five interactive plot classes directly instead of
+subclassing <code>RecordingMixin</code>. Remove the old export-time <code>width</code>, <code>height</code>
+and <code>transparent</code> arguments. Set the plot resolution and background style
+before drawing. Use <code>export_html()</code> for full interactive output; <code>to_plotly()</code>
+supports only the fixed-viewport subset described below. For local viewing
+use <code>starplot serve chart.scene</code> rather than calling <code>cli.main(argv)</code>.
+Keep one matching HTML page per bundle, with the same stem. Avoid colons
+in filenames: browsers interpret them as URL scheme separators.</p>
+<h2 id="whats-interactive">What's interactive</h2>
+<ul>
+<li><strong>Zoom / pan / reset</strong> — scroll to zoom, drag the plot area to pan, and double-click to reset. The default export hides Plotly's mode bar.</li>
+<li><strong>Hover / click identity</strong> — supported catalog drawing calls record object metadata. Stars, DSOs, planets, the Sun and the Moon retain their identities in marker-sized and supported true-size geometry, including Moon phase paths, subject to the limits below. Custom geometry can carry explicit identity metadata (for example, the ISS sample's catalog number and observation time). Labels or geometry alone do not create identity, and decorative legend symbols have none.</li>
+<li><strong>Resize</strong> — the export pins <code>layout.width</code>/<code>layout.height</code> to the figure's declared size (<code>autosize: false</code>), so the plot keeps its declared dimensions under container or viewport changes; it does not stretch to fill a smaller container. Scale corrections for markers, strokes, and labels re-run on every relayout (zoom, pan, reset).</li>
+</ul>
+<p>Hold Shift and drag a box, or Alt (Option) and drag a lasso, to select interactive marker centers. Listen for <code>plotly_selected</code> on the chart. Each point pairs <code>starplotFields</code> with <code>customdata</code> and reports its layer's original <code>starplotSourceRow</code>. Escape clears the selection, as does navigation. Polygon identities support hover and click only.</p>
+<p>The first catalog component keeps <code>hip:69673</code>, for example; its companion uses <code>hip:69673:component:2</code>. Component numbers follow the full catalog's CCDM, Tycho and primary key order before filtering. They are not physical component labels. Stars without HIP use a catalog-local <code>star:&lt;pk&gt;</code> ID.</p>
+<p>For custom markers, pass <code>metadata={"object_id": "my-object", "name": "My object"}</code> to record HTML identity. Recognized fields are <code>name</code>, <code>magnitude</code>, <code>type</code>, <code>object_id</code>, <code>ra</code>, <code>dec</code>, <code>bayer</code>, <code>constellation</code>, and <code>dso_type</code>; unsupported keys are not transported. Other recognized fields can provide hover without a detail ID. A generic <code>designation</code> field is not supported. The official ISS example does not attach identity to each trajectory sample; add an explicit ID containing the NORAD number and timestamp for that behavior.</p>
+<p>The optic image example uses <code>image()</code> to align a photograph with the sky. HTML keeps the projected PNG overlay separate from the interactive stars. You can include up to four overlays, each at most 10,000,000 PNG bytes, 16,777,216 pixels and 8192 pixels on either axis. The standard Figure exporter does not support these overlays.</p>
+<h2 id="export-modes">Export modes</h2>
+<p><code>export_html()</code> takes two independent mode switches:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-2-1" name="__codelineno-2-1" href="#__codelineno-2-1"></a><span class="n">p</span><span class="o">.</span><span class="n">export_html</span><span class="p">(</span>
+<a id="__codelineno-2-2" name="__codelineno-2-2" href="#__codelineno-2-2"></a>    <span class="s2">"chart.html"</span><span class="p">,</span>
+<a id="__codelineno-2-3" name="__codelineno-2-3" href="#__codelineno-2-3"></a>    <span class="n">data_mode</span><span class="o">=</span><span class="s2">"external"</span><span class="p">,</span>      <span class="c1"># "external" | "inline" | "remote"</span>
+<a id="__codelineno-2-4" name="__codelineno-2-4" href="#__codelineno-2-4"></a>    <span class="n">library_mode</span><span class="o">=</span><span class="s2">"directory"</span><span class="p">,</span>  <span class="c1"># "directory" | "inline" | "cdn"</span>
+<a id="__codelineno-2-5" name="__codelineno-2-5" href="#__codelineno-2-5"></a><span class="p">)</span>
+</code></pre></div>
+<table>
+<thead>
+<tr>
+<th><code>data_mode</code></th>
+<th>Scene data lives</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>"external"</code> (default)</td>
+<td>In a sibling <code>chart.scene/</code> bundle of Apache Arrow streams + <code>manifest.json</code>, fetched over HTTP(S) — serve it, don't open it as a <code>file://</code> page</td>
+</tr>
+<tr>
+<td><code>"inline"</code></td>
+<td>Embedded in the HTML as base64 — no separate scene-data fetch, roughly 33% larger than the raw payload; library loading is configured separately</td>
+</tr>
+<tr>
+<td><code>"remote"</code></td>
+<td>Referenced by an absolute HTTP(S) <code>data_url</code> you host yourself; use HTTPS for deployed pages</td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th><code>library_mode</code></th>
+<th>Plotly.js + Arrow libraries</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>"cdn"</code> (default for external/remote)</td>
+<td>Pinned jsDelivr URLs with SRI integrity hashes — needs network when opened</td>
+</tr>
+<tr>
+<td><code>"directory"</code></td>
+<td>Copied into <code>chart.scene/assets/</code> beside the bundle — offline-capable, requires <code>data_mode="external"</code></td>
+</tr>
+<tr>
+<td><code>"inline"</code> (default for inline)</td>
+<td>Embedded in the HTML — no separate library fetch; offline use also requires locally available scene data</td>
+</tr>
+</tbody>
+</table>
+<p>For libraries, <code>"directory"</code> keeps them in sibling assets, <code>"inline"</code> embeds them in each HTML file, and <code>"cdn"</code> requires connectivity at view time. Independently, inline scene data adds base64 overhead. External data with directory libraries can run without internet access when served by a local HTTP server; remote scene data still requires access to its host regardless of library mode.</p>
+<p>Scene transport preserves compiled rows and identity columns, subject to the
+interaction limits below. Repeated <code>size</code>
+and <code>opacity</code> values may use lossless Float32 Arrow dictionaries when that
+reduces the payload; no style binning or precision reduction is applied.
+Such bundles declare <code>minimum_loader_version="1.2"</code> and require the matching
+Starplot loader. The current loader also accepts older plain-column 1.0/1.1
+bundles. High-cardinality or otherwise unsuitable columns remain plain Float32.</p>
+<h3 id="serving-an-external-bundle">Serving an external bundle</h3>
+<p>External-mode exports fetch their Arrow layers over HTTP, so they must be served, not opened as <code>file://</code> pages:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-3-1" name="__codelineno-3-1" href="#__codelineno-3-1"></a>starplot serve chart.scene --port 8000
+</code></pre></div>
+<p>External/directory HTML automatically uses a compact static bundle when
+at least 512 distinct eligible small-layer URIs would otherwise be fetched.
+You can also explicitly enable or disable packing:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-4-1" name="__codelineno-4-1" href="#__codelineno-4-1"></a><span class="n">p</span><span class="o">.</span><span class="n">export_html</span><span class="p">(</span><span class="s2">"chart.html"</span><span class="p">,</span> <span class="n">data_mode</span><span class="o">=</span><span class="s2">"external"</span><span class="p">,</span> <span class="n">library_mode</span><span class="o">=</span><span class="s2">"directory"</span><span class="p">,</span>
+<a id="__codelineno-4-2" name="__codelineno-4-2" href="#__codelineno-4-2"></a>              <span class="n">pack_small_layers</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</code></pre></div>
+<p>The generated HTML uses one sidecar for layers of up to 4 KiB when there are
+at least 32 qualifying layers and they total at most 4 MiB. Explicit
+<code>pack_small_layers=True</code> removes only the automatic 512-URI threshold.
+Larger layers
+remain independent files. The loader still validates each original Arrow
+stream. Packing reduces HTTP request overhead rather than reducing the
+original Arrow data. It is particularly useful for detailed charts with
+many separately recorded labels and line segments. Serve the HTML and
+bundle together: packed layer URIs do not have
+individual files. Set <code>pack_small_layers=False</code> for consumers that read the
+manifest and publish its layer files separately. Inline, remote, and API
+delivery retain their existing formats; external/CDN and external/inline
+also keep loose files unless packing is explicitly requested.</p>
+<p>For a large interactive chart, compare the first load with a reload in the
+same browser context. Count the HTML <strong>and</strong> the requested assets, manifest
+and layer bytes. HTML size alone excludes most of an external export.
+Check hover and click against a known object after panning and zooming:
+a visible plot does not by itself establish that the intended layer can
+answer a pick. If distributing an offline folder, test it over local HTTP
+with internet access disabled, including a fresh browser profile.</p>
+<p>An external re-export replaces a recognized generated bundle, not an
+unrelated directory or a bundle containing extra user files. Writers targeting
+the same bundle cannot publish concurrently. If publication fails, Starplot
+restores the preceding bundle when possible; if restoration fails, the error
+identifies the retained recovery directory. HTML and bundle are two separate
+filesystem paths, so do not update an actively served chart expecting an atomic
+switch for readers. Following a crash, inspect any <code>.scene.rollback.*</code> directory
+and restore the previous bundle if needed before removing the corresponding
+<code>.scene.publish.lock</code> directory. Only remove the lock after confirming no writer
+is active.</p>
+<p>Passing a <code>*.scene</code> bundle opens its matching sibling HTML page and serves <strong>only that page and files inside that bundle</strong>; other files in the parent directory and directory listings return 404. Restricted bundle serving currently requires POSIX no-follow directory opens; on platforms without them, it raises <code>NotImplementedError</code>. Passing a directory explicitly serves the whole directory, so use a dedicated directory before binding to a network interface. Path traversal and symlink escapes are rejected in restricted bundle mode. The server emits <code>application/vnd.apache.arrow.stream</code> for layers and sets cache headers appropriately: <code>manifest.json</code> is never cached, while content-hashed <code>layer-*.arrow</code> payloads are immutable. Pass <code>--no-open</code> to skip opening a browser, or <code>--host</code>/<code>--port</code> to change the bind.</p>
+<p>For applications using the framework-neutral <code>SceneProvider</code>, filtered viewport
+responses reuse their immutable Arrow bytes and corresponding ETag together.
+Repeated requests and matching conditional GETs reuse the bounded viewport cache;
+they do not hash the cached payload again. Eviction remains bounded by the
+configured payload byte budget, and conditional requests retain their original
+304 response semantics.</p>
+<h2 id="to_plotly-vs-export_html"><code>to_plotly()</code> vs <code>export_html()</code></h2>
+<p><code>to_plotly()</code> returns a real <code>plotly.graph_objects.Figure</code> for embedding in notebooks, dashboards, or <code>fig.write_html()</code> pipelines:</p>
+<div class="highlight"><pre><span></span><code><a id="__codelineno-5-1" name="__codelineno-5-1" href="#__codelineno-5-1"></a><span class="n">fig</span> <span class="o">=</span> <span class="n">p</span><span class="o">.</span><span class="n">to_plotly</span><span class="p">()</span>
+<a id="__codelineno-5-2" name="__codelineno-5-2" href="#__codelineno-5-2"></a><span class="n">fig</span><span class="o">.</span><span class="n">show</span><span class="p">()</span>
+</code></pre></div>
+<p>This is a deliberately <strong>bounded</strong> path: a Plotly Figure does not include Starplot's HTML leaf-rendering or spatial-picking runtime. Text, arbitrary clip silhouettes, leaf-only marker batches, and subpixel markers in dense batches are among the unsupported cases; these raise <code>NotImplementedError</code>. Unclipped primitives not recognized as proven Figure backgrounds/bounds are also refused, including some default axes borders. A successfully exported HTML scene therefore need not have a Figure equivalent. <code>export_html()</code> supports a broader native-display subset, but is not universal: for example, it refuses multiple distinct clip regions and unsupported gradient strokes. Known unsupported scenes fail during preflight.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th><code>to_plotly()</code></th>
+<th><code>export_html()</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Output</td>
+<td><code>go.Figure</code></td>
+<td>HTML file / bundle</td>
+</tr>
+<tr>
+<td>Feature coverage</td>
+<td>Bounded subset; fails closed</td>
+<td>Broader native subset; fails closed on unsupported scenes</td>
+</tr>
+<tr>
+<td>Interactive</td>
+<td>Hover on supported painted marker batches carrying metadata; fixed viewport (no pan/zoom). HTML-only pick carriers are not included.</td>
+<td>Pan/zoom and hover/click identity where recorded and within the limits below</td>
+</tr>
+</tbody>
+</table>
+<p>The public <code>to_plotly()</code> renderer fixes both axis ranges and disables dragging: its native geometry is compiled for one viewport. Preserve the compiled Figure dimensions rather than treating it as a navigable or responsive scene. Use <code>export_html()</code> for the interactive browser view.</p>
+<p>Scalar markers and custom-symbol batches may use separate HTML-only pick carriers. A successfully created Figure does not imply that those carriers or true-size DSO or celestial path identities were reproduced. Interactive polygon path identity is supported by the HTML renderer, not the bounded standard Figure renderer; use <code>export_html()</code> for such paths.</p>
+<h2 id="interaction-limits">Interaction limits</h2>
+<ul>
+<li>Large marker batches use typed columns and bounded rendering strategies. Preflight rejects known over-budget plans, including dense paint plans requiring more than 65,536 paths. The browser recomputes scale-dependent plans during navigation, so a later view can also reach a runtime rendering limit.</li>
+<li>Moderate fields of translucent, stroked circular markers can use individual SVG circles within a scene-wide row budget to preserve faint-star coverage. They still use the same interactive identity grid; larger catalogs retain the bounded dense renderer.</li>
+<li>Sparse native marker batches of at most 1,000 rows use Plotly's pick surface and per-row labels. Dense leaf-painted batches, dashed basic-shape batches and pick-only carriers use a shared spatial grid even below that count. The grid resolves retained source rows from typed columns without per-row hover payload objects; its labels use field names and values. This is geometric marker picking, not a test of individual painted pixels.</li>
+<li>Spatial indexes warm in bounded tasks rather than one blocking build. Before an index is complete, hover and click use an exact scan of retained rows, preserving identity without finishing the index inside an input handler. This pending-index fallback is O(rows), so large layers can still have higher input latency during warming; completed indexes query only the relevant grid cells.</li>
+<li>Identity metadata is retained for layers with fewer than <strong>4,000,000 rows</strong> (<code>NATIVE_MAX_IDENTITY_ROWS</code>). At or above that cap the compiler suppresses the layer's metadata outright and emits a <code>UserWarning</code>; those points still paint but do not hover or click.</li>
+<li>The public <code>to_plotly()</code> path materializes per-row <code>customdata</code> and hover text for every retained interactive row; it does not apply the legacy adapter's 100k rich-label cap. This can be expensive for large scenes. Prefer <code>export_html()</code> and its typed-column spatial pick grid for catalog-scale charts.</li>
+<li>Very dense marker fields may rasterize subpixel dots with slightly different coverage than the SVG export; data is never dropped. Dense batches normally paint through order-exact chunks: rows only share a compound <code>&lt;path&gt;</code> when no painted-extent overlap could expose the batching, preserving source draw order, per-row alpha compositing, stroke rings, and per-glyph gradient bounds. For eligible large, flat-color stroked circle batches, the HTML renderer can instead composite bounded raster samples of native SVG circles in original row order within the same clipped SVG layer. This redraws from the full typed columns on navigation and does not change the geometric pick index. Unsupported styles, device scaling, or resource limits retain the vector renderer. Circle radii are rounded at the native batch's source-pixel <code>precision</code> before mapping through the current axis scale, matching the SVG export's rounding rather than quantizing in data space. Marker diameters remain fixed in screen pixels during zoom. For static image output use Starplot's native <code>export()</code>; Plotly's own image serialization is not guaranteed to include the embedded canvas.</li>
+<li>Native HTML labels follow the outlined glyph layout used by Starplot's native PNG rendering: integral font sizes, unkerned individual glyph advances, preserved spaces, and fixed line spacing. When the exact local DejaVu Serif regular face is delivered, its native SVG text uses <code>text-rendering: geometricPrecision</code> to better preserve outlined-glyph coverage without changing the font, weight, fill, or opacity. Other bundled faces and ordinary Plotly text retain their existing rendering. SVG exports still honor Starplot's original SVG text settings; exact anti-aliasing and browser text shaping can differ from outlined paths.</li>
+<li>Marker grid picking uses circle/square footprints with stroke-width allowance and pointer tolerance, and respects the data clip. Public complex symbols use a circle-shaped identity carrier rather than an exact symbol silhouette; transparent holes and dash gaps are not individually tested for paint coverage.</li>
+<li>True-size DSO path picking uses a bounded candidate index followed by the browser's SVG fill/stroke hit tests, with paint visibility and clip checks. MultiPolygon parts share the object's catalog ID. The compiler suppresses identity, warns, and still paints any individual layer with at least 4,000,000 rows. For the remaining identity-bearing path leaves, HTML preflight refuses scenes with more than 65,536 leaves or more than 4,000,000 aggregate vertex rows. Path callbacks need not have a Plotly trace/point index: <code>-1</code> means there is no corresponding trace row, not that object identity is missing.</li>
+</ul>
+<h2 id="native-html-support-matrix">Native HTML support matrix</h2>
+<p><code>export_html()</code> checks the compiled native display against the supported subset before writing artifacts. Known unsupported features raise <code>NotImplementedError</code> naming the node, layer, and clip. The table distinguishes native Scene-node restrictions from public drawing calls: public methods can convert symbols into supported paint leaves plus a separate identity carrier. Python/browser parity checks are maintained in <code>tests/test_interactive/test_native_html.py</code> and <code>web/tests/native-render.test.mjs</code>; they are structural checks, not universal visual acceptance.</p>
+<table>
+<thead>
+<tr>
+<th>Feature</th>
+<th>Behavior</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Circle/square marker batches</td>
+<td>Supported — sparse batches become Plotly traces; dense batches preserve source draw order through vector chunks or the bounded native-circle raster compositor</td>
+</tr>
+<tr>
+<td>Public complex symbols (<code>star</code>, <code>plus</code>, <code>ellipse</code>, <code>satellite</code>, <code>circle_cross</code>, …)</td>
+<td>Paint through native leaves at fixed screen-pixel dimensions during navigation, including compound child offsets. Supplied supported metadata uses a separate pick carrier. Other scene restrictions still apply.</td>
+</tr>
+<tr>
+<td>Direct native marker nodes other than circle/square</td>
+<td>Refused — <code>compound/unsupported symbol</code>; public symbol conversion normally avoids these nodes</td>
+</tr>
+<tr>
+<td>Dashed scalar markers and complex-symbol leaf paint</td>
+<td>Supported through native leaves, subject to the other scene limits</td>
+</tr>
+<tr>
+<td>Dashed circle/square batches in the data plane</td>
+<td>Native basic-shape paint plus grid picking; original butt/round/square caps supported. Budget: visible rows plus wrapper and referenced gradient-definition overhead must not exceed 65,536. This does not extend <code>to_plotly()</code> support.</td>
+</tr>
+<tr>
+<td>Non-miter joins on direct native marker batches</td>
+<td>Refused — <code>marker stroke join</code>; non-miter join is not an original <code>MarkerStyle</code> option</td>
+</tr>
+<tr>
+<td>Marker batches forcing &gt;65,536 paint chunks</td>
+<td>Refused — <code>marker paint chunks</code>; pathological overlap graphs would swamp the DOM</td>
+</tr>
+<tr>
+<td>Flat paints (<code>#rgb[a]</code>, <code>rgb()</code>, <code>rgba()</code>, bounded CSS names)</td>
+<td>Supported</td>
+</tr>
+<tr>
+<td>Alpha inside <code>rgb(...)</code> or a 3-arg <code>rgba(...)</code></td>
+<td>Refused — alpha must pair with the <code>rgba()</code> spelling</td>
+</tr>
+<tr>
+<td><code>url(#…)</code> gradient fills on leaf elements</td>
+<td>Supported when the reference resolves to a native gradient definition; anything else is refused</td>
+</tr>
+<tr>
+<td>Gradient fills on sparse data-plane marker traces</td>
+<td>Refused — traces take flat paints. Public gradient-filled batches automatically use leaf paint, even when small, with per-glyph <code>objectBoundingBox</code> bounds.</td>
+</tr>
+<tr>
+<td>One clip silhouette shared by every clipped leaf</td>
+<td>Supported — arbitrary polygon</td>
+</tr>
+<tr>
+<td>Multiple distinct clip regions</td>
+<td>Refused — one clip id per scene</td>
+</tr>
+<tr>
+<td>Nested differing clips, or one clip id folding to different silhouettes</td>
+<td>Refused — would clip the wrong region</td>
+</tr>
+<tr>
+<td><code>rotate(angle, cx, cy)</code> on supported native leaves/groups</td>
+<td>Supported when descendants retain supported paint semantics, including native complex-symbol groups</td>
+</tr>
+<tr>
+<td>Rotated square marker batches or rotated <code>&lt;svg&gt;</code> viewports</td>
+<td>Refused — not equivalent to supported rotated native leaf geometry</td>
+</tr>
+<tr>
+<td>Scaled or skewed transforms</td>
+<td>Refused</td>
+</tr>
+<tr>
+<td>Isolated <code>&lt;svg&gt;</code> group opacity</td>
+<td>Refused — traces cannot join SVG opacity groups</td>
+</tr>
+<tr>
+<td>Interactive markers on the paper plane</td>
+<td>Refused — ordinary public markers use the clipped data plane; paper decorations such as legend symbols have no identity</td>
+</tr>
+<tr>
+<td>Interaction requested on other non-marker layers</td>
+<td>Refused except for supported data-plane polygon paths carrying one object identity per leaf</td>
+</tr>
+<tr>
+<td>Paper background painted after an axes background</td>
+<td>Refused — background fold order must match z-order</td>
+</tr>
+<tr>
+<td>A clipped leaf painted after unclipped paper content</td>
+<td>Refused — paint planes must not interleave</td>
+</tr>
+<tr>
+<td>Viewport with <code>source_axes_width</code> ≠ <code>target_axes_width</code></td>
+<td>Refused — rescaled viewports cannot render exactly</td>
+</tr>
+<tr>
+<td>Nested <code>&lt;svg&gt;</code> viewport not matching the axes bounds</td>
+<td>Refused</td>
+</tr>
+<tr>
+<td>Negative stroke width, negative marker diameter, palette index out of range</td>
+<td>Refused — invalid geometry data</td>
+</tr>
+<tr>
+<td>Missing marker columns (<code>size</code>, <code>color_index</code>, <code>opacity</code>)</td>
+<td>Refused</td>
+</tr>
+<tr>
+<td>A layer whose clip/style disagrees with its leaf node</td>
+<td>Refused — scenes must be self-consistent</td>
+</tr>
+</tbody>
+</table>
+<p>The listed unsupported combinations are rejected explicitly. Passing preflight establishes supported structure, not universal pixel equality; the rendering and interaction limits above still apply.</p>
+<h2 id="internal-native-text-attachment">Internal native text attachment</h2>
+<p>An internal finalized <code>Composition</code> may explicitly select
+<code>native_paint_surface="unified-leaf"</code> before <code>compile_composition()</code>. This emits
+native descriptor version 3 (loader 1.4), or version 4 when fixed marker
+anchors are present, and paints admitted vector leaves in
+source order on one figure-screen host, including interleaved clipped data,
+fixed content and attached text within isolated opacity groups. The default
+remains unchanged. This mode refuses visible sparse Plotly marker traces,
+interactive paths and the standard Figure route; it does not add a public
+Canvas option or establish complete Skytools, example or performance support.</p>
+<p>Native HTML supports an explicit internal typed <code>Text.data_anchor=(x, y)</code> for
+one unclipped, noninteractive SVG-pixel text row under translation-only
+ancestors. Its data anchor follows navigation while its original origin-to-anchor
+pixel offset and glyph size remain screen-fixed, including figure resize.
+This does not change ordinary fixed-paper text, clipped text, or static SVG.
+Attached text uses native descriptor version 2 and requires loader 1.3; older
+loaders refuse it. Rotated/scaled/skewed or clipped attachments and the standard
+Plotly Figure route refuse explicitly. Existing paint-order restrictions still
+apply; this is not a public Cartesian Canvas or complete Skytools adapter.</p>
+<p>Native path/dense-leaf navigation uses the pinned Plotly linear axes' private
+<code>_m</code>/<code>_b</code> coefficients: <code>l2p</code> rounds to two decimal pixels, so subtracting its
+values would amplify rounding across source-pixel coordinates. Native pick
+broadphase scales use those same exact coefficients; final per-point picking
+still uses Plotly's converters. Nonlinear, degenerate, nonfinite or range-break
+axes refuse explicitly. Bundle upgrades must revalidate this private contract
+with fractional zoom/pan, reversed axes, fixed-size dense glyphs and real picks.</p>
+<p>For public marker symbols represented by native paths or compound leaves, the
+recorder stores the original marker's explicit world anchor. Native descriptor
+version 4 (loader 1.7) keeps all child geometry screen-fixed around that anchor
+while retaining data-plane clipping, paint order and identity carriers. True-size
+celestial objects and ordinary data polygons continue to scale with the axes.
+This feature is available through <code>export_html()</code>; the standard Figure adapter
+refuses fixed-anchor descriptors rather than changing their geometry.</p>
+<h2 id="internal-typed-business-metadata">Internal typed business metadata</h2>
+<p>An internal <code>DeferredMarkerBatch</code> can explicitly opt in with a frozen
+<code>BusinessMetadataSchema</code>. Every row must contain exactly its declared fields.
+Supported values are finite Float64 numbers, JavaScript-safe integers
+(Int64 on wire), strings, booleans, explicit nullable scalar values, and at
+most one fixed-key boolean map. Schemas have at most 32 fields and 32 map
+keys; identifiers exclude geometry and prototype names, and strings retain
+the existing 64 KiB bound. Lists, arbitrary objects, nested maps, unsafe
+integers, NaN/infinity, undeclared fields and absent nullable keys refuse.</p>
+<p>This opt-in preserves zero, <code>None</code>, false and empty string distinctly through
+normal compile, typed Arrow validity/Struct buffers, provider subsets and the
+native marker event paths. <code>point.customdata</code> contains original raw values in
+<code>layer.hover_fields</code> order; boolean maps are detached, frozen plain objects
+(including retained small-trace callback rows). Tooltip text is escaped
+separately and is never a raw HTML channel.
+Only validated built-in SceneSources and native marker HTML are admitted;
+the legacy nonnative renderer and custom unvalidated SceneSources refuse.
+Python standard Figure entry points also refuse opted metadata before Figure
+or trace construction; this does not newly admit Struct callbacks in Figures.</p>
+<p>The hash-bound <code>extensions.business_metadata</code> version 1 requires loader 1.5
+without changing the native display descriptor version. Old loaders refuse
+before loading Arrow. With no explicit schema, existing metadata handling,
+minimum loader floors, Scene manifests and Arrow bytes remain unchanged.
+This is an internal bounded contract, not generic JSON metadata support or
+complete full-map visual/performance acceptance.</p>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                
+              </article>
+            </div>
+          
+          
+<script>var target=document.getElementById(location.hash.slice(1));target&&target.name&&(target.checked=target.name.startsWith("__tabbed_"))</script>
+        </div>
+        
+      </main>
+      
+        <footer class="md-footer">
+  
+    
+      
+      <nav class="md-footer__inner md-grid" aria-label="Footer" >
+        
+          
+          <a href="../installation/" class="md-footer__link md-footer__link--prev" aria-label="Previous: Installation">
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-left" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></svg>
+            </div>
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Previous
+              </span>
+              <div class="md-ellipsis">
+                Installation
+              </div>
+            </div>
+          </a>
+        
+        
+          
+          <a href="../gallery/" class="md-footer__link md-footer__link--next" aria-label="Next: Plotly Gallery · 25 live charts">
+            <div class="md-footer__title">
+              <span class="md-footer__direction">
+                Next
+              </span>
+              <div class="md-ellipsis">
+                Plotly Gallery · 25 live charts
+              </div>
+            </div>
+            <div class="md-footer__button md-icon">
+              
+              <svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" class="lucide lucide-arrow-right" viewBox="0 0 24 24"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+            </div>
+          </a>
+        
+      </nav>
+    
+  
+  <div class="md-footer-meta md-typeset">
+    <div class="md-footer-meta__inner md-grid">
+      <div class="md-copyright">
+  
+  
+    Made with
+    <a href="https://zensical.org/" target="_blank" rel="noopener">
+      Zensical
+    </a>
+  
+</div>
+      
+    </div>
+  </div>
+</footer>
+      
+    </div>
+    <div class="md-dialog" data-md-component="dialog" role="status" aria-atomic="true">
+      <div class="md-dialog__inner md-typeset"></div>
+    </div>
+    
+    
+    
+      
+      
+      
+      
+        
+        
+      <script id="__config" type="application/json">{"annotate":null,"base":"..","features":["content.code.copy","navigation.footer","navigation.indexes"],"redirect":null,"search":"../assets/javascripts/workers/search.719e0d91.min.js","tags":null,"translations":{"clipboard.copied":"Copied to clipboard","clipboard.copy":"Copy to clipboard","clipboard.error":"Could not copy to clipboard","search.result.more.one":"1 more on this page","search.result.more.other":"# more on this page","search.result.none":"No matching documents","search.result.one":"1 matching document","search.result.other":"# matching documents","search.result.placeholder":"Type to start searching","search.result.term.missing":"Missing","select.version":"Select version"},"version":null}</script>
+    
+    
+    
+      <script src="../assets/javascripts/bundle.40ef154a.min.js"></script>
+      
+      
+    
+    <script>
+
+        // document.addEventListener('DOMContentLoaded', function() {
+        //     const sidebar = document.querySelector("div.md-sidebar__scrollwrap");
+        //     const div = document.createElement("div");
+        //     const a = document.createElement("a");
+        //     const p = document.createElement("p");
+        //     const img = document.createElement("img");
+            
+        //     img.src = "/images/cover-front-sm-360.png";
+        //     img.style.maxWidth = '100px';
+        //     // img.style.marginTop = '4px';
+        //     img.style.opacity = '90%';
+        //     img.style.marginBottom = '16px';
+
+        //     div.style.marginTop = '60px';
+        //     div.style.marginLeft = '10px';
+        //     div.style.marginRight = '50px';
+
+        //     div.style.borderTop = '1px solid #c5c5c5';
+        //     div.style.borderBottom = '1px solid #c5c5c5';
+
+        //     p.innerText = "Help support Starplot by purchasing the All Sky Map, which was made with Starplot!"
+        //     p.style.lineHeight = "1.25em";
+        //     p.style.fontSize = "15px";
+        //     p.classList.add("md-typeset");
+
+        //     a.href = "https://steveberardimaps.com/products/all-sky-map";
+        //     a.target = "_blank";
+
+        //     // a.innerText = "Help support Starplot by purchasing the All Sky Map!";
+            
+        //     a.appendChild(img);
+        //     div.appendChild(p);
+        //     div.appendChild(a);
+        //     sidebar.appendChild(div);
+        // });
+
+    </script>
+
+
+  </body>
+</html>
