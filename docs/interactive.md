@@ -1,12 +1,16 @@
-# Interactive Plots
+# Interactive Plots with Plotly
+
+[Open all 25 interactive examples](gallery.md){ .md-button .md-button--primary }
 
 Starplot's interactive classes retain the standard plot classes' drawing API. They record the same finalized geometry, so `export()` keeps producing identical SVG/PNG files. They also offer an interactive HTML export with zoom, pan, and hover powered by [Plotly](https://plotly.com/javascript/), subject to the rendering and interaction limits below.
 
 ## Installation
 
-These instructions target this fork of Starplot 0.23.1. From the checkout root, install the `interactive` extra, which includes Plotly for Python:
+These instructions target the Skylook fork of Starplot 0.23.1. Clone the fork and install its `interactive` extra, which includes Plotly for Python:
 
 ```
+git clone https://github.com/skylook/starplot.git
+cd starplot
 python -m pip install ".[interactive]"
 ```
 

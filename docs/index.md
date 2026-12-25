@@ -2,7 +2,10 @@
 title: Star Charts and Maps of the Sky in Python
 ---
 
-# Welcome to Starplot
+# Starplot 0.23.1 · Skylook edition
+
+[Explore 25 live Plotly charts](gallery.md){ .md-button .md-button--primary }
+[Plotly quick start](interactive.md){ .md-button }
 
 Starplot is a Python library for creating star charts and maps of the sky
 {.text-subtitle}
@@ -47,14 +50,14 @@ Starplot is a Python library for creating star charts and maps of the sky
 
 <div class="dotted-line"></div>
 
-!!! question inline end "Help"
+!!! question inline end "Upstream Starplot help"
     - [Open an Issue on GitHub](https://github.com/steveberardi/starplot/issues){:target=_blank}
     - [Chat on Discord](https://discord.gg/WewJJjshFu){:target=_blank}
     - [Email us](https://steveberardi.com/contact/){:target=_blank}
 
 <span class="title-icon" markdown>:material-rocket-launch: __Getting Started__{.ms-1}</span>
 
-  1. [Installation](installation.md) - `pip install starplot`
+  1. [Install the Plotly fork](interactive.md#installation) or [install upstream Starplot](installation.md)
   2. [Tutorial](tutorial/index.md) - quick 30-minute intro to Starplot
   3. [Examples](examples.md) - examples of more plots and features
   4. Reference - see links on left
@@ -68,6 +71,8 @@ Starplot is a Python library for creating star charts and maps of the sky
 
 <div class="solid-line"></div>
 
+
+Upstream project:
 
 ![Python](https://img.shields.io/pypi/pyversions/starplot?style=for-the-badge&color=6388b0){.rounded}
 ![PyPI](https://img.shields.io/pypi/v/starplot?style=for-the-badge&color=57a8a8){.rounded}

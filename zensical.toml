@@ -1,12 +1,14 @@
 [project]
-site_name = "Starplot"
-site_url = "https://starplot.dev"
-repo_url = "https://github.com/steveberardi/starplot"
+site_name = "Starplot 0.23.1 · Skylook"
+site_url = "https://skylook.github.io/starplot/"
+repo_url = "https://github.com/skylook/starplot"
+exclude_docs = "plans/"
 
 nav = [
   { "Overview" = "index.md" },
   { "Installation" = "installation.md" },
   { "Interactive Plots" = "interactive.md" },
+  { "Plotly Gallery · 25 live charts" = "gallery.md" },
   { "Examples" = "examples.md" },
   { "Tutorial" = [
         "tutorial/index.md",

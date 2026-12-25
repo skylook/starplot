@@ -131,6 +131,12 @@ docs-serve:
 docs-build:
 	uv run $(DOTENV) zensical build -c
 
+.PHONY: docs-pages
+docs-pages:
+	@test -d "$(CHARTS)" || (echo "Set CHARTS to a directory of interactive HTML exports"; exit 1)
+	zensical build --clean --strict
+	node tools/package_pages.mjs "$(CHARTS)"
+
 docs-references:
 	uv run $(DOTENV) docs/scripts/data.py
 	uv run $(DOTENV) docs/scripts/markers.py

@@ -86,7 +86,38 @@ of standalone Plotly figures, or browse the [converted examples](examples/intera
 
 ## Documentation
 
-[https://starplot.dev](https://starplot.dev)
+[Skylook 0.23.1 documentation](https://skylook.github.io/starplot/) ·
+[25 live Plotly examples](https://skylook.github.io/starplot/gallery/) ·
+[Upstream documentation](https://starplot.dev)
+
+### Building the fork's GitHub Pages site
+
+Use the repository root, a development environment with the interactive and
+documentation dependencies (`uv sync --all-groups --all-extras`), Cairo and Node 24.
+Activate the environment first. On a fresh checkout, run `make dev`, then
+`make examples tutorial docs-references` to prepare the catalogs, thumbnails,
+tutorial and reference assets. Keep generated files out of the source commit.
+
+To generate a fresh set of charts from the same checkout (macOS/Linux):
+
+```sh
+export PYTHONPATH="$PWD/src"
+export STARPLOT_DATA_PATH="$PWD/data"
+charts=$(mktemp -d)
+for script in "$PWD"/examples/interactive/*_interactive.py; do
+    (cd "$charts" && python "$script") || break
+done
+make docs-pages CHARTS="$charts"
+```
+
+Alternatively pass an existing directory of trusted, reviewed inline HTML
+exports to `make docs-pages CHARTS=/path/to/exports`. The Gemini example writes
+`gem.html`. The target rebuilds `site/` from scratch and splits large Arrow
+payloads into integrity-checked scripts without sampling. Verify the gallery
+with `python -m http.server --directory site` at <http://localhost:8000/gallery/>.
+Only publish a successful build's **contents**, including `.nojekyll`, to the
+root of `skylook/starplot:gh-pages`. The upstream `Publish Docs` workflow targets
+different infrastructure; do not run it for this fork.
 
 
 ## Getting Help / Updates
