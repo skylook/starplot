@@ -1,31 +1,65 @@
-"""Orthographic full-sky map - interactive version (corresponds to map_orthographic.py)
-Includes constellation lines, borders, DSOs, ecliptic, celestial equator, milky way"""
+"""Interactive version of examples/map_orthographic.py
+
+Identical draw/data/style calls; only the plot class import/constructor
+changed (Interactive*Plot) plus export_html() added.
+"""
+
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-from starplot.interactive import InteractiveMapPlot
 from starplot import Orthographic, Observer, _
+from starplot.interactive import InteractiveMapPlot
 from starplot.styles import PlotStyle, extensions
 
-style = PlotStyle().extend(extensions.BLUE_MEDIUM, extensions.MAP)
+
+style = PlotStyle().extend(
+    extensions.BLUE_MEDIUM,
+    extensions.MAP,
+    extensions.FIGURE_TRANSPARENT,
+)
+
 tz = ZoneInfo("America/Los_Angeles")
 dt = datetime(2024, 10, 19, 21, 00, tzinfo=tz)
 
-observer = Observer(dt=dt, lat=32.97, lon=-117.038611)
+observer = Observer(
+    dt=dt,
+    lat=32.97,
+    lon=-117.038611,
+)
 p = InteractiveMapPlot(
-    projection=Orthographic(center_ra=observer.lst, center_dec=observer.lat),
-    observer=observer, style=style, resolution=2800, scale=0.86,
+    projection=Orthographic(
+        center_ra=observer.lst,
+        center_dec=observer.lat,
+    ),
+    observer=observer,
+    style=style,
+    scale=1.1,
 )
 p.gridlines(labels=False)
 p.constellations()
 p.constellation_borders()
-p.stars(where=[_.magnitude < 7], where_labels=[False])
-p.open_clusters(where=[_.magnitude < 12], where_labels=[False], where_true_size=[False])
-p.galaxies(where=[_.magnitude < 12], where_labels=[False], where_true_size=[False])
-p.nebula(where=[_.magnitude < 12], where_labels=[False], where_true_size=[False])
+
+p.stars(where=[_.magnitude < 7], where_labels=False)
+p.open_clusters(
+    where=[_.magnitude < 12],
+    where_labels=False,
+    where_true_size=False,
+)
+p.galaxies(
+    where=[_.magnitude < 12],
+    where_labels=False,
+    where_true_size=False,
+)
+p.nebula(
+    where=[_.magnitude < 12],
+    where_labels=False,
+    where_true_size=False,
+)
+
 p.ecliptic()
 p.celestial_equator()
 p.milky_way()
 
-p.export("map_orthographic.png", padding=0.3, transparent=True)
-p.export_html("map_orthographic.html", width=1000, height=1000, transparent=True)
+p.export("map_orthographic.png")
+
+p.export_html("map_orthographic.html", data_mode="inline", library_mode="inline")

@@ -40,6 +40,121 @@ test("all SceneSources expose one contract and yield validated Arrow RecordBatch
   assert.ok(fetchCalls.some((url) => url.endsWith("api/scenes/test-scene/manifest")));
 });
 
+test("static layer pack shares one read and still validates each stream", async () => {
+  const fixture = await sceneFixture();
+  const other = structuredClone(fixture.layer);
+  other.id = "other";
+  const bytes = Arrow.tableToIPC(tableWithSceneMetadata({
+    x: new Float64Array([7, 8]), y: new Float64Array([3, 4]),
+    size: new Float32Array([2, 3]), color_index: new Uint8Array([0, 1]),
+    opacity: new Float32Array([1, 0.5]),
+  }, { id: other.id, kind: other.kind, coordinateEncoding: other.coordinate_encoding }), "stream");
+  other.content_hash = await sha256(bytes);
+  other.byte_length = bytes.byteLength;
+  other.data_source.uri = "layers/other.arrow";
+  fixture.manifest.layers.push(other);
+  const manifestJson = await bindManifestHash(fixture.manifest);
+  const pack = Buffer.concat([fixture.bytes, bytes]);
+  const packName = "layers-" + "a".repeat(64) + ".bin";
+  const calls = [];
+  const runtime = await loadRuntime(["starplot-scene-loader.js"]);
+  async function collect(source, layer) {
+    const x = [];
+    for await (const batch of source.loadLayer(layer)) x.push(...batch.getChild("x").toArray());
+    return x;
+  }
+  function sourceFor(body) {
+    return new runtime.StaticSceneSource({
+      baseUrl: "https://example.test/chart.scene/", smallLayerPackV1: packName,
+      fetch: async (url) => {
+        const file = new URL(url).pathname.split("/").at(-1);
+        calls.push(file);
+        if (file === "manifest.json") return response(manifestJson);
+        assert.equal(file, packName);
+        return response(body);
+      },
+    });
+  }
+  const source = sourceFor(pack);
+  const { layers } = await source.loadManifest();
+  assert.deepEqual(await Promise.all([collect(source, layers[1]), collect(source, layers[0])]), [[7, 8], [1, 2]]);
+  assert.deepEqual(calls, ["manifest.json", packName]);
+  const corrupt = Buffer.from(pack);
+  corrupt[fixture.bytes.byteLength + 8] ^= 1;
+  const bad = sourceFor(corrupt);
+  await bad.loadManifest();
+  assert.deepEqual(await collect(bad, layers[0]), [1, 2]);
+  await assert.rejects(collect(bad, layers[1]), /SHA-256/);
+  const short = sourceFor(pack.subarray(0, -1));
+  await short.loadManifest();
+  await assert.rejects(collect(short, layers[0]), /pack length mismatch/);
+  assert.throws(() => new runtime.StaticSceneSource({
+    baseUrl: "https://example.test/chart.scene/", smallLayerPackV1: packName.replace(".", "/"),
+    fetch: async () => { throw new Error("must not fetch"); },
+  }), /invalid static small-layer pack name/);
+});
+
+test("inline Arrow uses direct typed-array base64 decoding when available", async () => {
+  const fixture = await sceneFixture();
+  let fastCalls = 0, fallbackCalls = 0;
+  class Bytes extends Uint8Array {
+    static fromBase64(value) {
+      fastCalls++;
+      return new Bytes(Buffer.from(value, "base64"));
+    }
+  }
+  const base = Buffer.from(fixture.bytes).toString("base64");
+  class LegacyBytes extends Uint8Array {
+    static fromBase64 = undefined;
+  }
+  for (const Type of [Bytes, LegacyBytes]) {
+    const runtime = await loadRuntime(["starplot-scene-loader.js"], {
+      Uint8Array: Type,
+      atob(value) {
+        fallbackCalls++;
+        return Buffer.from(value, "base64").toString("binary");
+      },
+    });
+    const source = new runtime.InlineSceneSource({
+      manifest: fixture.manifest, manifestJson: fixture.manifestJson,
+      layers: { stars: base },
+    });
+    const manifest = await source.loadManifest();
+    const table = await runtime.collectLayerTable(source, manifest.layers[0]);
+    assert.deepEqual([...table.getChild("x").toArray()], [1, 2]);
+  }
+  assert.equal(fastCalls, 1);
+  assert.equal(fallbackCalls, 1);
+});
+
+test("loader preserves categorical hover strings with narrow dictionary indices", async () => {
+  const runtime = await loadRuntime(["starplot-scene-loader.js"]);
+  for (const indexType of [new Arrow.Int8(), new Arrow.Int16()]) {
+    const values = ["恒星", "deep-sky", "恒星"];
+    const fixture = await sceneFixture({
+      x: new Float64Array([0, 1, 2]), y: new Float64Array([0, 1, 2]),
+      size: new Float32Array([1, 1, 1]), color_index: new Uint8Array([0, 0, 0]),
+      opacity: new Float32Array([1, 1, 1]),
+      type: Arrow.vectorFromArray(values, new Arrow.Dictionary(new Arrow.Utf8(), indexType)),
+    });
+    fixture.layer.hover_fields = ["type"];
+    fixture.layer.interactive = true;
+    fixture.layer.interaction = "hover";
+    const manifestJson = await bindManifestHash(fixture.manifest);
+    const source = new runtime.InlineSceneSource({
+      manifest: fixture.manifest, manifestJson,
+      layers: { stars: Buffer.from(fixture.bytes).toString("base64") },
+    });
+    await source.loadManifest();
+    const decoded = [];
+    for await (const batch of source.loadLayer(fixture.layer)) {
+      const vector = batch.getChild("type");
+      for (let row = 0; row < batch.numRows; row += 1) decoded.push(vector.get(row));
+    }
+    assert.deepEqual(decoded, values);
+  }
+});
+
 test("all SceneSources reject incompatible manifests and corrupt layer payloads", async () => {
   const fixture = await sceneFixture();
   const runtime = await loadRuntime(["starplot-scene-loader.js"]);
@@ -248,6 +363,54 @@ test("loader rejects wrong Arrow field order, type, and nullability", async () =
   await assert.rejects(async () => {
     for await (const _batch of source.loadLayer(wrongDtypeLayer)) { /* consume */ }
   }, /does not match NumPy dtype/);
+});
+
+test("loader enforces the per-row string byte cap without materializing values", async () => {
+  const runtime = await loadRuntime(["starplot-scene-loader.js"]);
+  const xy = {
+    x: { kind: "absolute-f64", origin: 0, scale: 1, max_error_pixels: 0 },
+    y: { kind: "absolute-f64", origin: 0, scale: 1, max_error_pixels: 0 },
+  };
+  const makeSource = async (columns, maxStringBytes) => {
+    const fixture = await inlineLayerFixture("strings", "scatter", columns, xy);
+    const source = new runtime.InlineSceneSource({
+      manifest: { schema_version: "1.0", minimum_loader_version: "1.0", content_hash: `sha256:${"0".repeat(64)}`, layers: [fixture.layer], styles: [], palettes: [], clips: [] },
+      layers: { strings: Buffer.from(fixture.bytes).toString("base64") },
+      loaderLimits: { max_string_bytes: maxStringBytes },
+    });
+    return { fixture, source };
+  };
+  const base = {
+    x: new Float64Array([1, 2, 3]),
+    y: new Float64Array([3, 4, 5]),
+    size: new Float32Array([1, 1, 1]),
+    color_index: new Uint8Array([0, 0, 0]),
+    opacity: new Float32Array([1, 1, 1]),
+  };
+
+  // Plain Utf8: byte length comes from the offsets buffer.
+  let { fixture, source } = await makeSource(
+    { ...base, name: ["ok", "exceeds-the-cap", "fine"] }, 8,
+  );
+  await assert.rejects(async () => {
+    for await (const _batch of source.loadLayer(fixture.layer)) { /* consume */ }
+  }, /string exceeding the configured byte limit/);
+  ({ fixture, source } = await makeSource(
+    { ...base, name: ["ok", "fine", "good"] }, 8,
+  ));
+  for await (const _batch of source.loadLayer(fixture.layer)) { /* consume */ }
+
+  // Dictionary<*, Utf8>: every decoded value is a dictionary member, so the
+  // cap only has to be checked against the dictionary.
+  const dictionary = (values) => Arrow.vectorFromArray(
+    values, new Arrow.Dictionary(new Arrow.Utf8(), new Arrow.Int32()),
+  );
+  ({ fixture, source } = await makeSource(
+    { ...base, name: dictionary(["ok", "exceeds-the-cap", "ok"]) }, 8,
+  ));
+  await assert.rejects(async () => {
+    for await (const _batch of source.loadLayer(fixture.layer)) { /* consume */ }
+  }, /string exceeding the configured byte limit/);
 });
 
 test("loader binds Arrow schema metadata to manifest layer identity and encoding", async () => {

@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
-from concurrent.futures import ThreadPoolExecutor
+import hashlib
 import json
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
 from threading import Barrier
 
 import numpy as np
+import pyarrow as pa
 import pytest
 
 from starplot.interactive import (
@@ -17,13 +20,22 @@ from starplot.interactive import (
     ScenePackage,
     export_scene_html,
 )
+from starplot.interactive.arrow_transport import (
+    decode_layer_stream,
+    encode_layer_stream,
+)
 from starplot.interactive.commands import CoordinateSpace
 from starplot.interactive.scene import (
     CoordinateEncoding,
     CoordinateEncodingKind,
     ViewportRequest,
 )
-from starplot.interactive.scene_manifest import SceneManifestModel
+from starplot.interactive.scene_manifest import (
+    CapabilitiesModel,
+    SceneManifestModel,
+    build_scene_manifest,
+    canonical_manifest_bytes,
+)
 from starplot.interactive.scene_provider import SceneProvider
 
 
@@ -85,6 +97,45 @@ def test_complete_scene_provider_preserves_exported_bytes(provider, exported):
     for layer in manifest.layers:
         body = provider.layer(layer.id).body_bytes()
         assert body == result.layer_bytes[layer.id]
+
+
+@pytest.mark.parametrize("version", ["1.0", "1.1", "1.2"])
+def test_filtered_style_encoding_never_exceeds_parent_loader_capability(version):
+    rows = 8192
+    original = _scene().layers[0]
+    columns = {name: np.resize(value, rows) for name, value in original.data.columns.items()}
+    columns["x"] = np.arange(rows, dtype=np.float64)
+    columns["size"] = np.concatenate((np.full(4096, 4, np.float32), np.arange(4096, 8192, dtype=np.float32)))
+    columns["opacity"] = np.arange(rows, dtype=np.float32) / rows
+    layer = replace(original, data=ColumnarData.from_mapping(columns))
+    payload = encode_layer_stream(layer)
+    assert pa.ipc.open_stream(payload).schema.field("size").type == pa.float32()
+
+    def manifest_for(selected_layer, data):
+        return build_scene_manifest(
+            scene_id="style-capability", layers=(selected_layer,),
+            layer_bytes={"stars": data}, viewport={}, coordinate_spaces={}, clips=(),
+            minimum_loader_version=version,
+            capabilities=CapabilitiesModel(viewport_query=True, lod=False,
+                magnitude_filter=False, catalog_detail=False, max_batch_rows=250_000),
+        )
+
+    manifest = manifest_for(layer, payload)
+    provider = SceneProvider(manifest, canonical_manifest_bytes(manifest), {"stars": payload})
+    selected = provider.layer("stars", ViewportRequest(x_min=0, x_max=4095)).body_bytes()
+    schema = pa.ipc.open_stream(selected).schema
+    if version == "1.2":
+        assert pa.types.is_dictionary(schema.field("size").type)
+    else:
+        assert schema.field("size").type == pa.float32()
+        assert schema.field("opacity").type == pa.float32()
+    selected_layer = replace(layer, data=ColumnarData.from_mapping({
+        name: values[:4096] for name, values in layer.data.columns.items()
+    }))
+    resolved = replace(manifest_for(selected_layer, selected).resolve_layer("stars"), minimum_loader_version=version)
+    restored = decode_layer_stream(selected, resolved)
+    np.testing.assert_array_equal(restored.data["size"], columns["size"][:4096])
+    assert provider.layer("stars").body_bytes() == payload
 
 
 def test_etags_unknown_ids_and_detail_policy(provider):
@@ -173,6 +224,34 @@ def test_viewport_cache_is_byte_bounded_and_evicts_least_recently_used(exported)
     assert len(provider._dynamic_cache) == 1
 
 
+def test_cached_viewport_reuses_verified_etag_for_get_and_not_modified(exported, monkeypatch):
+    provider = _provider_with_cache(exported, _CountingPolicy(), 1_000_000)
+    request = ViewportRequest(x_min=0)
+    real_etag = provider._etag
+    hashed_payloads = []
+
+    def record_hash(payload):
+        hashed_payloads.append(payload)
+        return real_etag(payload)
+
+    monkeypatch.setattr(provider, "_etag", record_hash)
+    first = provider.layer("stars", request)
+    payload = first.body_bytes()
+    expected = f'"sha256:{hashlib.sha256(payload).hexdigest()}"'
+    assert first.headers["ETag"] == expected
+    assert first.headers["Content-Length"] == str(len(payload))
+
+    repeated = provider.layer("stars", request)
+    unchanged = provider.layer("stars", request, if_none_match=expected)
+    assert repeated.status == 200
+    assert repeated.body_bytes() == payload
+    assert repeated.headers == first.headers
+    assert unchanged.status == 304
+    assert unchanged.body_bytes() == b""
+    assert unchanged.headers == first.headers
+    assert hashed_payloads == [payload]
+
+
 def test_oversized_viewport_payload_is_not_cached(exported):
     policy = _CountingPolicy()
     provider = _provider_with_cache(exported, policy, 1)
@@ -208,7 +287,7 @@ def test_concurrent_same_viewport_cache_fill_keeps_exact_byte_accounting(exporte
     assert len(provider._dynamic_cache) == 1
     assert provider._dynamic_cache_bytes == payload_size
     assert provider._dynamic_cache_bytes == sum(
-        len(payload) for payload in provider._dynamic_cache.values()
+        len(response.body_bytes()) for response in provider._dynamic_cache.values()
     )
 
 

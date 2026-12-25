@@ -22,7 +22,6 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
-
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_PROVENANCE = (
     ROOT / "src/starplot/interactive/assets/vendor/PLOTLY_CUSTOM_BUNDLE.txt"
@@ -34,6 +33,9 @@ _INLINE_CSS_ABSOLUTE_ID = "const styleID = sha256(sourcePath);"
 _INLINE_CSS_RELATIVE_ID = (
     "const styleID = sha256(path.relative(process.cwd(), sourcePath));"
 )
+PATCHED_BUILD_KIND = "Starplot-patched non-strict custom bundle from official source"
+PATCH_RECIPE = "tools/plotly_bundle_patches/scalar-color-cache-v2.json"
+PATCH_TARGETS = ("src/lib/gl_format_color.js", "node_modules/regl-scatter2d/bundle.js")
 
 
 @dataclass(frozen=True)
@@ -72,6 +74,18 @@ def _bundle_provenance(path: Path) -> dict[str, str]:
         if not match:
             raise ValueError(f"{path} is missing {label}")
         provenance[key] = match.group(1).strip()
+    if provenance["build_kind"] == PATCHED_BUILD_KIND:
+        for label, key in (
+            ("Source patch recipe", "source_patch_recipe"),
+            ("Source patch recipe SHA-256", "source_patch_recipe_sha256"),
+            ("Source patch SHA-256", "source_patch_sha256"),
+        ):
+            match = re.search(rf"^{re.escape(label)}: (.*)$", text, re.MULTILINE)
+            if not match:
+                raise ValueError(f"{path} is missing {label}")
+            provenance[key] = match.group(1).strip()
+    elif re.search(r"^Source patch", text, re.MULTILINE):
+        raise ValueError("Source patch metadata requires the patched Build kind")
     return provenance
 
 
@@ -84,13 +98,18 @@ def bundle_contract(provenance_path: Path = DEFAULT_PROVENANCE) -> BundleContrac
     version = source.group(1)
     if version != "3.3.1":
         raise ValueError("Source package must be plotly.js@3.3.1")
+    if provenance["build_node_version"] != "v26.5.0" or provenance["build_npm_version"] != "11.17.0":
+        raise ValueError("Build toolchain must remain Node.js v26.5.0 and npm 11.17.0")
     traces = tuple(trace.strip() for trace in provenance["included_traces"].split(","))
     if not traces or any(not trace for trace in traces) or len(set(traces)) != len(traces):
         raise ValueError("Included traces must be a non-empty comma-separated list without duplicates")
     if traces != DEFAULT_TRACES:
         raise ValueError("Included traces must be scatter,scattergl,heatmap,table")
-    if provenance["build_kind"] != "official non-strict custom bundle":
-        raise ValueError("Build kind must be official non-strict custom bundle")
+    patched = provenance["build_kind"] == PATCHED_BUILD_KIND
+    if not patched and provenance["build_kind"] != "official non-strict custom bundle":
+        raise ValueError("Build kind must identify an official or Starplot-patched custom bundle")
+    if patched:
+        verify_source_patch_recipe(provenance)
 
     command = re.fullmatch(
         r"npm run custom-bundle -- --out(?:=| )([^ ]+) --traces(?:=| )([^ ]+)",
@@ -106,6 +125,8 @@ def bundle_contract(provenance_path: Path = DEFAULT_PROVENANCE) -> BundleContrac
 
     output_filename = provenance["output_filename"]
     expected_filename = _versioned_bundle_name(version, out_name)
+    if patched:
+        expected_filename = expected_filename.replace(".min.js", "-starplot-color-v2.min.js")
     if output_filename != expected_filename:
         raise ValueError(
             "Output filename does not match source package version and build command: "
@@ -138,11 +159,78 @@ def _sha256(path: Path) -> str:
 
 
 def _sha1(path: Path) -> str:
-    digest = hashlib.sha1()  # noqa: S324
+    digest = hashlib.sha1()
     with path.open("rb") as file:
         for chunk in iter(lambda: file.read(64 * 1024), b""):
             digest.update(chunk)
     return digest.hexdigest()
+
+
+def _safe_file(root: Path, relative: str) -> Path:
+    """Require a regular file below root, without any symlink components."""
+    if root.is_symlink():
+        raise ValueError("source patch root symlink is forbidden")
+    path = Path(relative)
+    if path.is_absolute() or ".." in path.parts or not path.parts:
+        raise ValueError(f"unsafe source patch path: {relative}")
+    current = root
+    for part in path.parts:
+        current = current / part
+        if current.is_symlink():
+            raise ValueError(f"source patch symlink is forbidden: {relative}")
+    if not current.is_file() or not current.resolve().is_relative_to(root.resolve()):
+        raise ValueError(f"source patch file missing or unsafe: {relative}")
+    return current
+
+
+def verify_source_patch_recipe(provenance: dict[str, str]) -> dict:
+    """Verify the committed source recipe offline; no npm or source tree needed."""
+    if provenance.get("source_patch_recipe") != PATCH_RECIPE:
+        raise ValueError("unexpected source patch recipe")
+    manifest = _safe_file(ROOT, PATCH_RECIPE)
+    if _sha256(manifest) != provenance["source_patch_recipe_sha256"]:
+        raise ValueError("source patch recipe SHA-256 mismatch")
+    recipe = json.loads(manifest.read_text(encoding="utf-8"))
+    if recipe.get("upstream_version") != "3.3.1" or recipe.get("patch_revision") != "scalar-color-cache-v2":
+        raise ValueError("unexpected source patch version or revision")
+    if recipe.get("patch_path") != PATCH_RECIPE.replace(".json", ".patch"):
+        raise ValueError("unexpected source patch path")
+    targets = recipe.get("targets", [])
+    if tuple(target.get("path") for target in targets) != PATCH_TARGETS:
+        raise ValueError("unexpected source patch targets")
+    for target in targets:
+        for key in ("preimage_sha256", "postimage_sha256"):
+            if not re.fullmatch(r"[0-9a-f]{64}", target.get(key, "")):
+                raise ValueError(f"invalid source patch {key}")
+    patch = _safe_file(ROOT, recipe["patch_path"])
+    if _sha256(patch) != recipe.get("patch_sha256") or _sha256(patch) != provenance["source_patch_sha256"]:
+        raise ValueError("source patch SHA-256 mismatch")
+    # git's own parser supplies the actual affected paths, not a homegrown
+    # hunk engine. Only the two declared source targets may be touched.
+    result = _run("git", "apply", "--numstat", str(patch), cwd=ROOT)
+    paths = tuple(line.split("\t")[-1] for line in result.stdout.splitlines())
+    if paths != PATCH_TARGETS:
+        raise ValueError("source patch changes unexpected paths")
+    return recipe
+
+
+def apply_source_patch(package_root: Path, provenance: dict[str, str]) -> None:
+    """Apply exactly once to verified preimages, then require exact postimages."""
+    recipe = verify_source_patch_recipe(provenance)
+    for target in recipe["targets"]:
+        source = _safe_file(package_root, target["path"])
+        if _sha256(source) != target["preimage_sha256"]:
+            raise ValueError(f"source patch preimage mismatch: {target['path']}")
+    patch = _safe_file(ROOT, recipe["patch_path"])
+    for check in (True, False):
+        command = ["git", "apply", "--no-index"]
+        if check:
+            command.append("--check")
+        _run(*command, str(patch), cwd=package_root)
+    for target in recipe["targets"]:
+        source = _safe_file(package_root, target["path"])
+        if _sha256(source) != target["postimage_sha256"]:
+            raise ValueError(f"source patch postimage mismatch: {target['path']}")
 
 
 def _sri_sha384_bytes(content: bytes) -> str:
@@ -186,8 +274,7 @@ def _run(
         list(args),
         cwd=cwd,
         check=check,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.PIPE,
+        capture_output=True,
         text=True,
         env=full_env,
     )
@@ -226,7 +313,7 @@ def fetch_plotly_tarball(
     meta = pack_info[0]
     filename = meta.get("filename")
     if not isinstance(filename, str):
-        raise RuntimeError(f"npm pack did not return a filename: {meta}")
+        raise RuntimeError(f"npm pack did not return a filename: {meta}")  # noqa: TRY004 - malformed external command output
     tarball = destination / filename
     if not tarball.is_file():
         raise RuntimeError(f"npm pack did not create {tarball}")
@@ -463,6 +550,8 @@ def build_bundle(
             pass
         install_build_dependencies(package_root, npm=npm_path, lock_path=lock_path)
         normalize_inline_css_ids(package_root)
+        if provenance["build_kind"] == PATCHED_BUILD_KIND:
+            apply_source_patch(package_root, provenance)
         bundle_path = build_custom_bundle(
             package_root,
             out_name=contract.out_name,

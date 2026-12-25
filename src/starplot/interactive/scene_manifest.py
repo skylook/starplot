@@ -2,15 +2,14 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator
-from dataclasses import dataclass
 import hashlib
 import json
 import re
+from collections.abc import Iterator, Mapping, Sequence
+from dataclasses import dataclass
 from types import MappingProxyType
-from typing import Any, Literal, Mapping, Sequence
+from typing import Any, Literal
 
-import numpy as np
 from pydantic import (
     BaseModel,
     ConfigDict,
@@ -29,13 +28,12 @@ from starplot.interactive.scene import (
     SceneLayer,
 )
 
-
 SCENE_SCHEMA_VERSION = "1.0"
 _SUPPORTED_SCHEMA_MAJOR = 1
-_CURRENT_LOADER_VERSION = (1, 0)
+_CURRENT_LOADER_VERSION = (1, 7)
 _VERSION_PATTERN = re.compile(r"^(?P<major>0|[1-9][0-9]*)\.(?P<minor>0|[1-9][0-9]*)$")
 _HASH_PATTERN = re.compile(r"^sha256:[0-9a-f]{64}$")
-_COMPATIBLE_EXTENSION_KEYS = frozenset({"description", "attribution"})
+_COMPATIBLE_EXTENSION_KEYS = frozenset({"description", "attribution", "native_display", "business_metadata"})
 _COORDINATE_KINDS = frozenset(
     {
         SceneKind.SCATTER,
@@ -104,13 +102,13 @@ class CoordinateEncodingModel(_WireModel):
     max_error_pixels: float
 
     @model_validator(mode="after")
-    def _scene_coordinate_contract(self) -> "CoordinateEncodingModel":
+    def _scene_coordinate_contract(self) -> CoordinateEncodingModel:
         # Reuse the Scene authority for finite, positive-scale, and error checks.
         self.to_scene()
         return self
 
     @classmethod
-    def from_scene(cls, value: CoordinateEncoding) -> "CoordinateEncodingModel":
+    def from_scene(cls, value: CoordinateEncoding) -> CoordinateEncodingModel:
         return cls(
             kind=value.kind,
             origin=value.origin,
@@ -198,7 +196,7 @@ class LayerManifestModel(_WireModel):
         return _serialize_wire_value(value, info.mode)
 
     @model_validator(mode="after")
-    def _layer_contract(self) -> "LayerManifestModel":
+    def _layer_contract(self) -> LayerManifestModel:
         if not self.interactive and self.hover_fields:
             raise ValueError("hover_fields must be empty for a noninteractive layer")
         expected_interactive = self.interaction is not InteractionPolicy.NONE
@@ -222,7 +220,7 @@ class LayerManifestModel(_WireModel):
         content_hash: str,
         data_source: DataSourceModel | Mapping[str, Any],
         style_id: str | None,
-    ) -> "LayerManifestModel":
+    ) -> LayerManifestModel:
         if not isinstance(layer, SceneLayer):
             raise TypeError("layer must be a SceneLayer")
         return cls(
@@ -254,6 +252,8 @@ class _ResolvedLayerContext:
     wire: LayerManifestModel
     style: Mapping[str, Any]
     palette: tuple[str, ...] | None
+    minimum_loader_version: str = "1.0"
+    metadata_schema: Any = None
 
     def __post_init__(self):
         object.__setattr__(self, "style", _freeze_mapping(self.style))
@@ -335,7 +335,70 @@ class SceneManifestModel(_WireModel):
         return value
 
     @model_validator(mode="after")
-    def _asset_and_layer_contract(self) -> "SceneManifestModel":
+    def _asset_and_layer_contract(self) -> SceneManifestModel:
+        images = {layer.id for layer in self.layers if layer.kind is SceneKind.IMAGE}
+        if images:
+            from starplot.interactive.native_image import MAX_IMAGES, MAX_PNG_BYTES
+
+            display = self.extensions.get("native_display")
+            required_floor = "1.7" if isinstance(display, Mapping) and display.get("version") == 4 else "1.6"
+            if "native_display" not in self.extensions or self.minimum_loader_version != required_floor:
+                raise ValueError("image overlays require native display and minimum loader version 1.6")
+            if len(images) > MAX_IMAGES or any(
+                layer.interactive or not layer.required or not 57 <= layer.row_count <= MAX_PNG_BYTES
+                or layer.byte_length > MAX_PNG_BYTES + 64 * 1024
+                for layer in self.layers if layer.kind is SceneKind.IMAGE
+            ):
+                raise ValueError("invalid image overlay budget or layer policy")
+        if "business_metadata" in self.extensions:
+            from starplot.interactive.business_metadata import BusinessMetadataSchema
+
+            extension = self.extensions["business_metadata"]
+            if set(extension) != {"version", "layers"} or type(extension["version"]) is not int or extension["version"] != 1 or not isinstance(extension["layers"], Mapping) or not extension["layers"]:
+                raise ValueError("invalid business metadata extension")
+            if _parse_version(self.minimum_loader_version, "minimum_loader_version") < (1, 5):
+                raise ValueError("business metadata requires minimum loader version 1.5")
+            known = {layer.id: layer for layer in self.layers}
+            for layer_id, value in extension["layers"].items():
+                if layer_id not in known or not isinstance(value, Mapping) or set(value) != {"fields"}:
+                    raise ValueError("business metadata references unknown layer or schema")
+                schema = BusinessMetadataSchema(value["fields"])
+                if set(known[layer_id].hover_fields) != {field["name"] for field in schema.fields}:
+                    raise ValueError("business metadata fields must exactly match hover_fields")
+                if known[layer_id].kind != SceneKind.SCATTER:
+                    raise ValueError("business metadata is supported only for scatter layers")
+        if any("native_attrs" in asset.value for asset in self.styles) and "native_display" not in self.extensions:
+            raise ValueError("native layer styles require native display descriptors")
+        if "native_display" in self.extensions:
+            from starplot.interactive.native_display import (
+                validate_attrs,
+                validate_native_display,
+            )
+
+            if _parse_version(self.minimum_loader_version, "minimum_loader_version") < (1, 1):
+                raise ValueError("native display requires minimum loader version 1.1")
+            validate_native_display(
+                self.extensions["native_display"],
+                [layer.id for layer in self.layers],
+                layer_planes={
+                    layer.id: (layer.coordinate_space, layer.clip_id)
+                    for layer in self.layers
+                },
+            )
+            if images != {node["layer"] for node in self.extensions["native_display"]["nodes"] if node["kind"] == "image"}:
+                raise ValueError("image overlay layer mismatch")
+            if self.extensions["native_display"]["version"] == 3 and _parse_version(self.minimum_loader_version, "minimum_loader_version") < (1, 4):
+                raise ValueError("native display version 3 requires minimum loader version 1.4")
+            if self.extensions["native_display"]["version"] == 2 and _parse_version(self.minimum_loader_version, "minimum_loader_version") < (1, 3):
+                raise ValueError("native display version 2 requires minimum loader version 1.3")
+            if self.extensions["native_display"]["version"] == 4 and _parse_version(self.minimum_loader_version, "minimum_loader_version") < (1, 7):
+                raise ValueError("native display version 4 requires minimum loader version 1.7")
+            definitions = self.extensions["native_display"]["definitions"]
+            for asset in self.styles:
+                validate_attrs(asset.value.get("native_attrs", {}), definitions)
+            for asset in self.palettes:
+                for paint in asset.colors:
+                    validate_attrs({"fill": paint}, definitions)
         _require_unique((layer.id for layer in self.layers), "layer")
         _require_unique((style.id for style in self.styles), "style")
         _require_unique((palette.id for palette in self.palettes), "palette")
@@ -351,7 +414,7 @@ class SceneManifestModel(_WireModel):
         return self
 
     @model_validator(mode="after")
-    def _content_hash_contract(self) -> "SceneManifestModel":
+    def _content_hash_contract(self) -> SceneManifestModel:
         if self.content_hash != _declared_scene_hash(self):
             raise ValueError("scene content hash does not match canonical manifest")
         return self
@@ -363,14 +426,41 @@ class SceneManifestModel(_WireModel):
             raise KeyError(f"unknown Scene layer id: {layer_id}") from error
         styles = {asset.id: asset.value for asset in self.styles}
         palettes = {asset.id: asset.colors for asset in self.palettes}
-        style = {} if layer.style_id is None else styles[layer.style_id]
-        palette_id = style.get("palette_id")
-        palette = None if palette_id is None else palettes[palette_id]
-        return _ResolvedLayerContext(
-            wire=layer,
-            style=style,
-            palette=palette,
-        )
+        return _resolved_layer_context(self, layer, styles, palettes)
+
+    def _metadata_schema(self, layer_id):
+        from starplot.interactive.business_metadata import BusinessMetadataSchema
+
+        value = self.extensions.get("business_metadata", {}).get("layers", {}).get(layer_id)
+        return None if value is None else BusinessMetadataSchema(value["fields"])
+
+
+def _resolved_layer_context(
+    manifest: SceneManifestModel,
+    layer: LayerManifestModel,
+    styles: Mapping[str, Mapping[str, Any]],
+    palettes: Mapping[str, tuple[str, ...]],
+) -> _ResolvedLayerContext:
+    style = {} if layer.style_id is None else styles[layer.style_id]
+    palette_id = style.get("palette_id")
+    palette = None if palette_id is None else palettes[palette_id]
+    return _ResolvedLayerContext(
+        wire=layer,
+        style=style,
+        palette=palette,
+        minimum_loader_version=manifest.minimum_loader_version,
+        metadata_schema=manifest._metadata_schema(layer.id),
+    )
+
+
+def _iter_resolved_layers(
+    manifest: SceneManifestModel,
+) -> Iterator[_ResolvedLayerContext]:
+    """Resolve validated manifest layers in order using build-local indexes."""
+    styles = {asset.id: asset.value for asset in manifest.styles}
+    palettes = {asset.id: asset.colors for asset in manifest.palettes}
+    for layer in manifest.layers:
+        yield _resolved_layer_context(manifest, layer, styles, palettes)
 
 
 def build_scene_manifest(
@@ -384,9 +474,23 @@ def build_scene_manifest(
     capabilities: CapabilitiesModel,
     data_sources: Mapping[str, DataSourceModel | Mapping[str, Any]] | None = None,
     minimum_loader_version: str = SCENE_SCHEMA_VERSION,
+    native_display: Mapping[str, Any] | None = None,
 ) -> SceneManifestModel:
     """Build a strict final manifest from resolved Scene assets and exact bytes."""
     layers = tuple(layers)
+    if any(layer.kind is SceneKind.IMAGE for layer in layers) and _parse_version(minimum_loader_version, "minimum_loader_version") < (1, 6):
+        minimum_loader_version = "1.6"
+    business_layers = {layer.id: {"fields": layer.metadata_schema.descriptors()} for layer in layers if layer.metadata_schema is not None}
+    if business_layers and _parse_version(minimum_loader_version, "minimum_loader_version") < (1, 5):
+        minimum_loader_version = "1.5"
+    if native_display is not None and _parse_version(minimum_loader_version, "minimum_loader_version") < (1, 1):
+        minimum_loader_version = "1.1"
+    if native_display is not None and native_display["version"] == 2 and _parse_version(minimum_loader_version, "minimum_loader_version") < (1, 3):
+        minimum_loader_version = "1.3"
+    if native_display is not None and native_display["version"] == 3 and _parse_version(minimum_loader_version, "minimum_loader_version") < (1, 4):
+        minimum_loader_version = "1.4"
+    if native_display is not None and native_display["version"] == 4 and _parse_version(minimum_loader_version, "minimum_loader_version") < (1, 7):
+        minimum_loader_version = "1.7"
     layer_ids = {layer.id for layer in layers}
     if set(layer_bytes) != layer_ids:
         raise ValueError("layer_bytes keys must exactly match Scene layer ids")
@@ -415,6 +519,23 @@ def build_scene_manifest(
             if existing != layer.palette:
                 raise ValueError("palette ids must reference identical colors")
         payload = layer_bytes[layer.id]
+        # Capability follows the actual wire schema, not source cardinality
+        # or caller guesses. Opening a stream reads its schema only, without
+        # decoding or duplicating the catalog-sized table.
+        import pyarrow as pa
+
+        try:
+            with pa.ipc.open_stream(payload) as reader:
+                numeric_styles = any(
+                    field.name in {"size", "opacity", "magnitude"}
+                    and pa.types.is_dictionary(field.type)
+                    and not pa.types.is_string(field.type.value_type)
+                    for field in reader.schema
+                )
+        except (pa.ArrowInvalid, pa.ArrowIOError) as error:
+            raise ValueError("payload is not a valid Arrow IPC Stream") from error
+        if numeric_styles and _parse_version(minimum_loader_version, "minimum_loader_version") < (1, 2):
+            minimum_loader_version = "1.2"
         source = (
             data_sources[layer.id]
             if data_sources is not None
@@ -445,20 +566,19 @@ def build_scene_manifest(
         ],
         "layers": [layer.model_dump(mode="python") for layer in manifest_layers],
         "capabilities": capabilities.model_dump(mode="python"),
-        "extensions": {},
+        "extensions": {} if native_display is None else {"native_display": _plain_json_value(native_display)},
     }
     ordered_hashes = tuple(layer.content_hash for layer in manifest_layers)
+    if business_layers:
+        raw_values["extensions"]["business_metadata"] = {"version": 1, "layers": business_layers}
     raw_values["content_hash"] = _declared_scene_hash(raw_values, ordered_hashes)
     manifest = SceneManifestModel.model_validate(raw_values)
     # A final manifest must never bless opaque or cross-wired payload bytes.
     # The local import avoids an import cycle while keeping validation shared.
-    from starplot.interactive.arrow_transport import decode_layer_stream
+    from starplot.interactive.arrow_transport import _layer_stream_matches
 
-    for layer in layers:
-        decoded_layer = decode_layer_stream(
-            layer_bytes[layer.id], manifest.resolve_layer(layer.id)
-        )
-        if not _scene_layers_equal(layer, decoded_layer):
+    for layer, resolved in zip(layers, _iter_resolved_layers(manifest), strict=True):
+        if not _layer_stream_matches(layer_bytes[layer.id], resolved, layer):
             raise ValueError(
                 f"Arrow payload data does not match supplied SceneLayer {layer.id!r}"
             )
@@ -556,7 +676,7 @@ def _declared_scene_hash(
 
 def _parse_version(value: str, name: str) -> tuple[int, int]:
     if not isinstance(value, str):
-        raise ValueError(f"{name} must use major.minor syntax")
+        raise ValueError(f"{name} must use major.minor syntax")  # noqa: TRY004 - preserve validation contract
     match = _VERSION_PATTERN.fullmatch(value)
     if match is None:
         raise ValueError(f"{name} must use major.minor syntax")
@@ -614,7 +734,7 @@ def _plain_json_value(value):
     return value
 
 
-def _scene_layers_equal(expected: SceneLayer, actual: SceneLayer) -> bool:
+def _scene_layer_semantics_equal(expected: SceneLayer, actual: SceneLayer) -> bool:
     semantic_fields = (
         "id",
         "kind",
@@ -629,23 +749,8 @@ def _scene_layers_equal(expected: SceneLayer, actual: SceneLayer) -> bool:
         "required",
         "coordinate_encoding",
         "palette",
+        "metadata_schema",
     )
-    if any(
-        getattr(expected, field) != getattr(actual, field) for field in semantic_fields
-    ):
-        return False
-    if expected.data.row_count != actual.data.row_count:
-        return False
-    if set(expected.data.columns) != set(actual.data.columns):
-        return False
-    for name, expected_values in expected.data.columns.items():
-        actual_values = actual.data[name]
-        if expected_values.dtype != actual_values.dtype:
-            return False
-        if expected_values.dtype.kind in {"f", "c"}:
-            equal = np.array_equal(expected_values, actual_values, equal_nan=True)
-        else:
-            equal = np.array_equal(expected_values, actual_values)
-        if not equal:
-            return False
-    return True
+    return all(
+        getattr(expected, field) == getattr(actual, field) for field in semantic_fields
+    )

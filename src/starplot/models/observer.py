@@ -1,11 +1,12 @@
-from datetime import datetime, timezone
-from functools import cached_property, cache
-from typing import Callable
+from collections.abc import Callable
+from datetime import UTC, datetime
+from functools import cache, cached_property
 
-
-from pydantic import BaseModel, AwareDatetime, Field, computed_field
+import numpy as np
+from pydantic import AwareDatetime, BaseModel, Field, computed_field
+from skyfield.api import Star as SkyfieldStar
+from skyfield.api import wgs84
 from skyfield.timelib import Timescale
-from skyfield.api import wgs84, Star as SkyfieldStar
 
 from starplot.data import load
 
@@ -15,19 +16,9 @@ ts = load.timescale()
 class Observer(BaseModel):
     """
     Represents an observer at a specific time and place.
-
-    Example:
-
-    ```python
-    obs = Observer(
-        dt=datetime(2025, 10, 13, 21, 0, 0, tzinfo=ZoneInfo('US/Pacific')),
-        lat=33.363484,
-        lon=-116.836394,
-    )
-    ```
     """
 
-    dt: AwareDatetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    dt: AwareDatetime = Field(default_factory=lambda: datetime.now(UTC))
     """
     Date and time of observation (**must be timezone-aware**).
     
@@ -86,7 +77,7 @@ class Observer(BaseModel):
         return Observer(dt=ts.J(epoch).utc_datetime())
 
     @cache
-    def position(self, ephemeris: str = "de421.bsp"):
+    def position(self, ephemeris: str = "de440s.bsp"):
         """
         Returns a Skyfield position for this observer.
 
@@ -104,22 +95,40 @@ class Observer(BaseModel):
         return earth + wgs84.latlon(self.lat, self.lon, self.elevation)
 
     @cache
-    def observe(self, ephemeris: str = "de421.bsp") -> Callable:
+    def observe(self, ephemeris: str = "de440s.bsp") -> Callable:
         return self.position(ephemeris).at(self.timescale).observe
 
-    def _astrometric(self, obj: SkyfieldStar, ephemeris: str = "de421.bsp"):
+    def _astrometric(self, obj: SkyfieldStar, ephemeris: str = "de440s.bsp"):
         ra, dec, distance = self.observe(ephemeris)(obj).radec()
         return ra, dec, distance
 
-    def _apparent(self, obj: SkyfieldStar, ephemeris: str = "de421.bsp"):
+    def _apparent(self, obj: SkyfieldStar, ephemeris: str = "de440s.bsp"):
         """Returns apparent AZ, ALT of object"""
         pressure_mbar = self.pressure if self.pressure is not None else "standard"
-        pos_alt, pos_az, _ = (
-            self.observe(ephemeris)(obj)
-            .apparent()
-            .altaz(
-                temperature_C=self.temperature,
-                pressure_mbar=pressure_mbar,
-            )
+        apparent = self.observe(ephemeris)(obj).apparent()
+        geometric_alt, pos_az, _ = apparent.altaz()
+        geometric_degrees = np.asarray(geometric_alt.degrees)
+
+        # Skyfield's refraction cuts off abruptly below -1 degrees altitude, which makes anything
+        # crossing that altitude jump. Holding refraction constant below the horizon (instead of dropping to zero)
+        # keeps apparent positions continuous
+        above_horizon = np.maximum(geometric_degrees, 0)
+        refracted = apparent.center.refract(
+            above_horizon,
+            self.temperature,
+            pressure_mbar,
         )
-        return pos_az.degrees, pos_alt.degrees
+        pos_alt = geometric_degrees + (refracted.degrees - above_horizon)
+
+        if pos_alt.ndim == 0:
+            pos_alt = float(pos_alt)
+
+        return pos_az.degrees, pos_alt
+
+    def radec(
+        self, az: float, alt: float, ephemeris: str = "de440s.bsp"
+    ) -> tuple[float, float]:
+        observer = self.position(ephemeris).at(self.timescale)
+        p = observer.from_altaz(alt_degrees=alt, az_degrees=az)
+        ra, dec, _ = p.radec()
+        return ra.hours * 15, dec.degrees

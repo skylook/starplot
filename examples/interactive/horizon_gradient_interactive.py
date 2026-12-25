@@ -1,25 +1,66 @@
-"""Gradient horizon chart - interactive version (corresponds to horizon_gradient.py)"""
+"""Interactive version of examples/horizon_gradient.py
+
+Identical draw/data/style calls; only the plot class import/constructor
+changed (Interactive*Plot) plus export_html() added.
+"""
+
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
+from starplot import Observer, callables, _
 from starplot.interactive import InteractiveHorizonPlot
-from starplot import Observer, _
-from starplot.styles import PlotStyle, extensions
+from starplot.styles import PlotStyle, extensions, gradients
 
-style = PlotStyle().extend(extensions.BLUE_GOLD, extensions.MAP, extensions.GRADIENT_PRE_DAWN)
-dt = datetime(2025, 7, 26, 23, 30, 0, 0, tzinfo=ZoneInfo("Europe/London"))
-observer = Observer(lat=55.079112, lon=-2.327469, dt=dt)
+style = PlotStyle().extend(
+    extensions.BLUE_GOLD,
+    extensions.HORIZON,
+    extensions.GRADIENT_PRE_DAWN,
+)
+style.figure.padding = 40
+style.constellation.line.width = 4
+style.star.marker.stroke_width = 0
+
+dt = datetime(2025, 8, 20, 21, 0, 0, 0, tzinfo=ZoneInfo("Pacific/Honolulu"))
+
+observer = Observer(
+    lat=19.8222,  # Mauna Kea Observatories
+    lon=-155.4749,
+    dt=dt,
+)
 
 p = InteractiveHorizonPlot(
-    altitude=(0, 60), azimuth=(135, 225),
-    observer=observer, style=style, resolution=3200, scale=0.9,
+    altitude=(0, 60),
+    azimuth=(155, 250),
+    observer=observer,
+    style=style,
+    scale=1.2,
+)
+
+p.ground(
+    min_altitude=3.5,
+    max_altitude=6,
+    style__fill={
+        "stops": gradients.GROUND,
+        "type": "linear",
+    },
 )
 p.constellations()
 p.milky_way()
-p.stars(where=[_.magnitude < 5], where_labels=[_.magnitude < 2], style__marker__symbol="star_4")
-p.messier(where=[_.magnitude < 11], where_true_size=[False])
-p.constellation_labels()
-p.horizon(labels={180: "SOUTH"})
+p.gridlines()
 
-p.export("horizon_gradient.png", padding=0.1)
-p.export_html("horizon_gradient.html", width=1400, height=1082)
+p.stars(
+    where=[_.magnitude < 4.6],
+    where_labels=[_.magnitude < 2],
+    color_fn=callables.color_by_bv_gradient,
+)
+
+p.messier(
+    where=[_.magnitude < 11],
+    where_true_size=[False],
+)
+
+p.constellation_labels()
+
+p.export("horizon_gradient.png")
+
+p.export_html("horizon_gradient.html", data_mode="inline", library_mode="inline")

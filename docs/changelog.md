@@ -1,11 +1,51 @@
-## Unreleased
+## v0.23.x
+[Documentation](https://archives.starplot.dev/0.23.0/)
 
-- Adds interactive Plotly output for map, zenith, horizon, and optic plots,
-  including notebook figures and inline, external, or remote Arrow Scene HTML
-  delivery. See the [interactive web export guide](reference/interactive-web-export.md)
-  and [migration notes](migrations/plotly-6-arrow-export.md).
+- Adds an `image` overlay plotting function to map, horizon, and optic plots
+- Normalizes sizing of circle-based markers
+- Adds support for defining `where_*` kwargs as string SQL `WHERE` clauses
+- Improved smoothing in the `ellipse` function
+- Updates default DSO catalog to fix a bug with galaxy geometries
+- **Breaking:** Restructures some `PlotStyle` fields:
+    - `bayer_labels` and `flamsteed_labels` are now `star.bayer_label` and `star.flamsteed_label`
+    - `constellation_lines`, `constellation_labels`, and `constellation_borders` are now `constellation.line`, `constellation.label`, and `constellation.border`
+    - `planets` is now `planet`
+- [**v0.23.1**] Fixes a bug with plotting the Milky Way
+
+---
+
+## v0.22.x
+[Documentation](https://archives.starplot.dev/0.22.0/)
+
+- Adds support for "naked eye" optic plots, increasing FOV limit to 60 degrees
+- Adds support for plotting constellations, gridlines, and horizon on optic plots
+- Updates default catalog for Milky Way
+- Adds missing German translation for Pisces
+- Fixes bug with grouping star label SVG elements
+- Adds a double border circle marker
+- Drops official support for Python 3.10 (EOL)
+
+---
+
+## v0.21.x
+[Documentation](https://archives.starplot.dev/0.21.4/) | [Migration Guide](migration-guides/0.21.0.md)
+
+- Replaces the plotting backend (matplotlib + cartopy) with an SVG-first backend
+- Adds support for gradient backgrounds on markers, polygons, and the figure background
+- Adds support for styling the axes border
+- Adds the Gnomonic projection
+- Refactors styling framework with more consistent naming
+- Removed fonts from PyPI package, to reduce our filesize
+- Adds support for Python 3.14
+- [**v0.21.1**] Fixes a couple bugs with a few azimuthal projections
+- [**v0.21.2**] Adds German translation
+- [**v0.21.3**] Adds support for Pandas 3+
+- [**v0.21.4**] Fixes character encoding issue on exports
+
+---
 
 ## v0.20.x
+[Documentation](https://archives.starplot.dev/0.20.7/)
 
 - Adds a `GalaxyPlot` for plotting in galactic coordinates
 - Adds label support to lines with automatic angle adjustment
@@ -22,6 +62,10 @@
 - [**v0.20.3**] Fixes bugs with styling and class variables
 - [**v0.20.4**] Makes deserializing star data more reliable across environments
 - [**v0.20.5**] Adds Italian translation
+- [**v0.20.6**] Pins `cartopy` version to `<= 0.24.1`
+- [**v0.20.7**] Adds Dutch translation
+
+---
 
 ## v0.19.x
 [Documentation](https://archives.starplot.dev/0.19.6/)

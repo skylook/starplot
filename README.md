@@ -6,30 +6,34 @@
 
 **Starplot** is a Python library for creating star charts and maps of the sky
 
-- 🗺️ **Maps** - including 10+ customizable projections
-- ⭐ **Zenith Charts** - shows the entire sky at a specific time and place
-- 🌅 **Horizon Charts** - shows the horizon at a specific time and place
-- 🔭 **Optic Simulations** - shows what you'll see through an optic (e.g. telescope) at a specific time and place
-- 🌌 **Galactic Charts** - shows a Mollweide projection in galactic coordinates
-- 🪐 **Planets and Deep Sky Objects (DSOs)** - with support for plotting their true extent
-- ☄️ **Comets and Satellites** - easy trajectory plotting
-- 🎨 **Custom Styles** - for all objects and with 8+ built-in themes
-- 📥 **Export** - png, svg, jpeg
-- 🌐 **Interactive web export** - Plotly 6 charts backed by compact Arrow Scene bundles
-- 🚀 **Data Backend** - powered by DuckDB + Ibis for fast object lookup
-- 📓 **Custom Data Catalogs** - with helpers for building and optimizing
-- 🧭 **Label Collision Avoidance** - ensuring all labels are readable
-- 🌐 **Localization** - label translations for Chinese, French, Italian, Lithuanian, Persian, and Spanish
+- **Maps** - including 10+ customizable projections
+- **Zenith Charts** - shows the entire sky at a specific time and place
+- **Horizon Charts** - shows the horizon at a specific time and place
+- **Optic Simulations** - shows what you'll see through an optic (e.g. telescope) at a specific time and place
+- **Galactic Charts** - shows a Mollweide projection in galactic coordinates
+- **Planets and Deep Sky Objects (DSOs)** - with support for plotting their true extent
+- **Comets and Satellites** - easy trajectory plotting
+- **Custom Styles** - for all objects and with 8+ built-in themes
+- **Export to SVG or PNG** - with easy scaling for png exports
+- **Interactive web charts** - Plotly HTML with pan, zoom, hover and selection in this fork
+- **Image overlays** - given a set of control points
+- **Data Backend** - powered by DuckDB + Ibis for fast object lookup
+- **Custom Data Catalogs** - with helpers for building and optimizing
+- **Label Collision Avoidance** - ensuring all labels are readable
+- **Localization** - label translations for Chinese, Dutch, French, German, Italian, Lithuanian, Persian, and Spanish
 
 ## Examples
-*Zenith chart of the stars from a specific time/location:*
-![starchart-blue](https://starplot.dev/images/examples/star_chart_basic.png)
+*Zenith chart of the stars from a specific time and place:*
+![starchart](https://starplot.dev/images/examples/star_chart_basic.png)
 
 *Map around the constellation Orion:*
 ![map-orion](https://starplot.dev/images/examples/map_orion.png)
 
-*The Pleiades star cluster, as seen through a refractor telescope from a specific time and location:*
-![optic-pleiades](https://starplot.dev/images/examples/optic_m45.png)
+*Horizon at a specific time and place:*
+![horizon-plot](https://starplot.dev/images/examples/horizon_gradient.png)
+
+*Andromeda Galaxy image overlay, as seen through a refractor telescope from a specific time and place:*
+![optic-image](https://starplot.dev/images/examples/optic_image_overlay.png)
 
 ## Basic Usage
 
@@ -56,53 +60,34 @@ p = ZenithPlot(
         styles.extensions.BLUE_MEDIUM,
     ),
     resolution=4096,
-    autoscale=True,
 )
 p.constellations()
 p.stars(where=[_.magnitude < 4.6])
 p.constellation_labels()
 p.horizon()
-p.export("starchart.png")
+p.export("starchart.svg")
 ```
 
-## Interactive web charts
+## Interactive web charts in this fork
 
-The interactive plot classes compile the final Matplotlib geometry into one
-backend-neutral Scene. `to_plotly()` returns a Plotly figure for notebooks,
-while `export_html()` writes a web chart. External Scene bundles are the
-default: serve them over HTTP with `starplot serve`.
+Install from this checkout with `python -m pip install ".[interactive]"`.
+In the example above, import `InteractiveZenithPlot` as `ZenithPlot`
+from `starplot.interactive` instead of importing `ZenithPlot` from `starplot`.
+Keep the drawing calls and add:
 
 ```python
-from starplot.interactive import InteractiveMapPlot
-
-# Build and draw an InteractiveMapPlot as usual, then:
-plot.export_html("chart.html")  # chart.html and chart.scene/
-plot.export_html("chart-inline.html", data_mode="inline")  # works with file://
-plot.export_html(
-    "chart-api.html", data_mode="remote",
-    data_url="https://example.org/api/scenes/orion",
-)
-figure = plot.to_plotly()
+p.export_html("starchart.html", data_mode="inline", library_mode="inline")
 ```
 
-```bash
-starplot serve . --port 8000
-```
-
-See [interactive web export](docs/reference/interactive-web-export.md) for
-remote `SceneProvider` integration, caching, viewport/LOD behavior, and
-security limits. Users upgrading an existing Plotly workflow should also read
-the [Plotly 6 and Arrow migration notes](docs/migrations/plotly-6-arrow-export.md).
+For larger charts, use `p.export_html("starchart.html", library_mode="directory")`
+and run `starplot serve starchart.scene`. See the [interactive guide](docs/interactive.md)
+for migration from the Matplotlib-based fork, remote delivery and the limits
+of standalone Plotly figures, or browse the [converted examples](examples/interactive/).
 
 ## Documentation
 
 [https://starplot.dev](https://starplot.dev)
 
-
-## Demo
-For a demo of Starplot's zenith charts, check out: 
-
-[Sky Atlas - Star Chart Creator](https://skyatlas.app/star-charts/)
 
 ## Getting Help / Updates
 

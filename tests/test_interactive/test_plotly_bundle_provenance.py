@@ -9,6 +9,20 @@ import pytest
 import tools.build_plotly_bundle as build
 
 
+def test_shipped_bundle_has_source_patch_provenance_and_distinct_cache_name():
+    contract = build.bundle_contract()
+    assert contract.provenance["build_kind"] == build.PATCHED_BUILD_KIND
+    assert contract.output_filename == "plotly-starplot-3.3.1-starplot-color-v2.min.js"
+    recipe = build.verify_source_patch_recipe(contract.provenance)
+    assert tuple(target["path"] for target in recipe["targets"]) == build.PATCH_TARGETS
+
+
+def test_builder_refuses_tracked_vendor_overwrite_before_fetch(monkeypatch):
+    monkeypatch.setattr(build, "fetch_plotly_tarball", lambda **_: pytest.fail("fetched"))
+    with pytest.raises(ValueError, match="refusing to overwrite"):
+        build.build_bundle(output_path=build.DEFAULT_PROVENANCE.parent / build.bundle_contract().output_filename)
+
+
 def _fixture(tmp_path: Path, content: bytes) -> tuple[Path, Path]:
     provenance = build.DEFAULT_PROVENANCE.read_text(encoding="utf-8")
     provenance = provenance.replace(
@@ -18,7 +32,8 @@ def _fixture(tmp_path: Path, content: bytes) -> tuple[Path, Path]:
         build.bundle_contract().provenance["output_sri"],
         build._sri_sha384_bytes(content),
     ).replace(
-        "Output bytes: 1533024", f"Output bytes: {len(content)}"
+        f"Output bytes: {build.bundle_contract().provenance['output_bytes']}",
+        f"Output bytes: {len(content)}"
     )
     provenance_path = tmp_path / "PLOTLY_CUSTOM_BUNDLE.txt"
     provenance_path.write_text(provenance, encoding="utf-8")

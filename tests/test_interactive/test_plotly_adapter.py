@@ -3,15 +3,15 @@
 from __future__ import annotations
 
 import base64
+import json
 from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
 from dataclasses import replace
-import json
 from pathlib import Path
 
 import numpy as np
 import pytest
-from matplotlib.colors import to_rgba
+from pydantic_extra_types.color import Color
 from shapely.geometry import Point, Polygon
 
 from starplot.interactive.commands import CoordinateSpace, DrawingCommand
@@ -24,7 +24,6 @@ from starplot.interactive.scene import (
     ScenePackage,
 )
 from starplot.interactive.scene_compiler import SceneCompiler
-
 
 PROJECTION = {
     "x_min": -2.0,
@@ -167,7 +166,10 @@ def _css_colors(colors, opacity, colorscale):
     opacity_values = opacity if isinstance(opacity, list) else [opacity] * len(colors)
     result = []
     for color_index, alpha in zip(colors, opacity_values):
-        red, green, blue, base_alpha = to_rgba(palette[int(color_index)])
+        red_byte, green_byte, blue_byte, base_alpha = Color(
+            palette[int(color_index)]
+        ).as_rgb_tuple(alpha=True)
+        red, green, blue = red_byte / 255, green_byte / 255, blue_byte / 255
         css_alpha = f"{base_alpha * float(alpha):.8f}".rstrip("0").rstrip(".") or "0"
         result.append(
             f"rgba({round(red * 255)},{round(green * 255)},{round(blue * 255)},{css_alpha})"
@@ -984,6 +986,7 @@ def test_tessellation_roundoff_tolerance_does_not_accept_filled_holes():
 def test_projected_polygon_tessellation_accepts_only_roundoff_area():
     import math
     import random
+
     from starplot.interactive.plotly_adapter import _PlotlyRenderContext
 
     # Projected metre coordinates, a concave border and a tiny triangular hole

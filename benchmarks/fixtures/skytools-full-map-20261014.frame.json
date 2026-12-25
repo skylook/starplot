@@ -1,0 +1,6983 @@
+{
+  "schema": 1,
+  "scope": "FIXED_OLD_NATIVE_REFERENCE_METRICS_NOT_PRODUCT_PAINT",
+  "when": "2026-10-14T12:00:00+00:00",
+  "units": "SVG points,72 per inch,y-down",
+  "provenance": {
+    "fingerprints": {
+      "/Users/skylook/Develop/skylook.org/skytools/server/core/starmap/data/hyg_v38.csv": {
+        "path": "/Users/skylook/Develop/skylook.org/skytools/server/core/starmap/data/hyg_v38.csv",
+        "bytes": 33932423,
+        "sha256": "f85288f582e0fcd3043b51de6da85eea5e2e56c02601feb87bf3dbb033c83a45"
+      },
+      "/Users/skylook/Develop/skylook.org/skytools/server/core/starmap/data/constellations.bounds.json": {
+        "path": "/Users/skylook/Develop/skylook.org/skytools/server/core/starmap/data/constellations.bounds.json",
+        "bytes": 40715,
+        "sha256": "c8784cc7be117b96a3e5b4926e414501f001df2128827ef3a708a52bec60a2bd"
+      },
+      "/Users/skylook/Develop/skylook.org/skytools/server/core/starmap/data/constellations.json": {
+        "path": "/Users/skylook/Develop/skylook.org/skytools/server/core/starmap/data/constellations.json",
+        "bytes": 50581,
+        "sha256": "ab4ae692027cbc042c0d6791a84456a65eb7c55656107fd00c58ff6e55d4d8b2"
+      },
+      "/Users/skylook/Develop/skylook.org/skytools/data/constellationship.fab": {
+        "path": "/Users/skylook/Develop/skylook.org/skytools/data/constellationship.fab",
+        "bytes": 10882,
+        "sha256": "ea70df9c191baeffe3b45eea21396341600c42718ca9c62292ce1ca8faa9526c"
+      },
+      "/Users/skylook/Develop/skylook.org/skytools/data/hip_main.dat": {
+        "path": "/Users/skylook/Develop/skylook.org/skytools/data/hip_main.dat",
+        "bytes": 4469849,
+        "sha256": "cdd27ec321ed0c2dca4ce749bbd0ae58852e31e9efbd195039ccd85d557d3188"
+      },
+      "/Users/skylook/Develop/skylook.org/skytools/server/core/starmap/config/starmap.json": {
+        "path": "/Users/skylook/Develop/skylook.org/skytools/server/core/starmap/config/starmap.json",
+        "bytes": 1327,
+        "sha256": "182201e4767019b75d307e7dfd90ca8fbf849635861e31eec1104e6f9223fd81"
+      },
+      "/Users/skylook/Develop/skylook.org/skytools/server/core/starmap/plotting.py": {
+        "path": "/Users/skylook/Develop/skylook.org/skytools/server/core/starmap/plotting.py",
+        "bytes": 9563,
+        "sha256": "456a537e5bd6ac4c50690b103c6c59738c019925f519daf8ff1969c360fc3ac0"
+      },
+      "/Users/skylook/Develop/skylook.org/skytools/server/core/starmap/data_loaders.py": {
+        "path": "/Users/skylook/Develop/skylook.org/skytools/server/core/starmap/data_loaders.py",
+        "bytes": 7854,
+        "sha256": "bb4498b72440af7d66afd7ae86aed9edefe8231effae9ed60e43c84b400f6c50"
+      },
+      "/Users/skylook/Develop/skylook.org/skytools/server/core/starmap/coordinate_utils.py": {
+        "path": "/Users/skylook/Develop/skylook.org/skytools/server/core/starmap/coordinate_utils.py",
+        "bytes": 4225,
+        "sha256": "ba190f7bdcb8a2a60378dc36d10b99900716ff9980608a85a14f6d7d9f5b440d"
+      },
+      "/Users/skylook/Develop/skylook.org/skytools/server/core/starmap/config.py": {
+        "path": "/Users/skylook/Develop/skylook.org/skytools/server/core/starmap/config.py",
+        "bytes": 2315,
+        "sha256": "2fdc8fb9a9e3203249dfff7e32f3576a374eab4ddc24a021cc909b7c3b34e6d7"
+      },
+      "/Users/skylook/Develop/skylook.org/skytools/server/utils/data_manager.py": {
+        "path": "/Users/skylook/Develop/skylook.org/skytools/server/utils/data_manager.py",
+        "bytes": 13931,
+        "sha256": "484ae681e52ae730b5ede04005a5c5bc4ddd5dd34cfcaf830d3dd17c66459876"
+      },
+      "/Users/skylook/Develop/skylook.org/skytools/server/core/constellations/constellation_lines_loader.py": {
+        "path": "/Users/skylook/Develop/skylook.org/skytools/server/core/constellations/constellation_lines_loader.py",
+        "bytes": 11099,
+        "sha256": "3fed8477988ed6e3f674d9d98406b9a73670a1835acaf3974ff2296debb4a12d"
+      },
+      "/Users/skylook/Develop/skylook.org/skytools/server/utils/format.py": {
+        "path": "/Users/skylook/Develop/skylook.org/skytools/server/utils/format.py",
+        "bytes": 9122,
+        "sha256": "5e0f4d4b86f02c18b559e63c9ba22f06ac2426dbf2cf5912aa84a90bba4c22c1"
+      },
+      "/Users/skylook/Develop/skylook.org/skytools/__init__.py": {
+        "path": "/Users/skylook/Develop/skylook.org/skytools/__init__.py",
+        "bytes": 61,
+        "sha256": "6779c6ce7e31d3b419367c041da9cac1372cd75f4daac0e0b96df144be734912"
+      },
+      "/Users/skylook/Develop/skylook.org/skytools/server/__init__.py": {
+        "path": "/Users/skylook/Develop/skylook.org/skytools/server/__init__.py",
+        "bytes": 340,
+        "sha256": "36ec1657b18afb11576c45a91617b820c5aa2d9025b70e27441e081df3618875"
+      },
+      "/Users/skylook/Develop/skylook.org/skytools/server/core/__init__.py": {
+        "path": "/Users/skylook/Develop/skylook.org/skytools/server/core/__init__.py",
+        "bytes": 0,
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      "/Users/skylook/Develop/skylook.org/skytools/server/core/starmap/__init__.py": {
+        "path": "/Users/skylook/Develop/skylook.org/skytools/server/core/starmap/__init__.py",
+        "bytes": 156,
+        "sha256": "88a7408f1f026c7d6fa0c7cf47765acd8648b6369715e5666dffe0327b80340d"
+      },
+      "/Users/skylook/Develop/skylook.org/skytools/server/core/constellations/__init__.py": {
+        "path": "/Users/skylook/Develop/skylook.org/skytools/server/core/constellations/__init__.py",
+        "bytes": 135,
+        "sha256": "3e43da8cabdf3ddf97b9807b3fb71a2ca713674b97cbe6f5b0b2c5535e17a14f"
+      },
+      "/Users/skylook/Develop/skylook.org/skytools/server/utils/__init__.py": {
+        "path": "/Users/skylook/Develop/skylook.org/skytools/server/utils/__init__.py",
+        "bytes": 306,
+        "sha256": "426a05237312483ddf886590d08e8a5f224a15ab7c52b37613c42e2837d143dc"
+      },
+      "/opt/anaconda3/envs/skytools/lib/python3.12/site-packages/matplotlib/mpl-data/fonts/ttf/DejaVuSerif.ttf": {
+        "path": "/opt/anaconda3/envs/skytools/lib/python3.12/site-packages/matplotlib/mpl-data/fonts/ttf/DejaVuSerif.ttf",
+        "bytes": 379740,
+        "sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa"
+      },
+      "/opt/anaconda3/envs/skytools/lib/python3.12/site-packages/matplotlib/mpl-data/fonts/ttf/LICENSE_DEJAVU": {
+        "path": "/opt/anaconda3/envs/skytools/lib/python3.12/site-packages/matplotlib/mpl-data/fonts/ttf/LICENSE_DEJAVU",
+        "bytes": 4816,
+        "sha256": "d75938dec098f06f0ac3c00853065d94f020be1c3c62ef1dc2975ba15b4d9b0e"
+      }
+    },
+    "source_inputs_unchanged": true,
+    "reference_svg": {
+      "path": "/private/tmp/starplot-skytools-reference-metrics-20261018.VJkULD/run02/original.svg",
+      "bytes": 1965886,
+      "sha256": "0bc36a54fd0e025480ab3ec72c20532524a8fde89f86baa947f0d012f120f060"
+    },
+    "versions": {
+      "python": "3.12.8 | packaged by Anaconda, Inc. | (main, Dec 11 2024, 11:37:13) [Clang 14.0.6 ]",
+      "matplotlib": "3.10.5",
+      "numpy": "2.1.3",
+      "pandas": "2.2.3",
+      "skyfield": "1.49"
+    }
+  },
+  "frame": {
+    "figure_inches": [
+      12.0,
+      8.0
+    ],
+    "source_default_dpi": 100.0,
+    "requested_savefig_dpi": 300,
+    "svg_effective_dpi": 72,
+    "svg_viewbox": [
+      0,
+      0,
+      734.543225,
+      503.536562
+    ],
+    "axes_svg_pt": [
+      49.125,
+      22.318124999999895,
+      669.6,
+      443.52
+    ],
+    "source_xlim": [
+      0.0,
+      360.0
+    ],
+    "source_ylim": [
+      -90.0,
+      90.0
+    ],
+    "axes_fraction_bounds": [
+      0.125,
+      0.10999999999999999,
+      0.775,
+      0.77
+    ],
+    "svg_pre_crop_tight_bbox_inches": [
+      0.9177083333333333,
+      0.45641059027777764,
+      10.001989236111113,
+      6.793563368055555
+    ],
+    "svg_final_tight_bbox_inches": [
+      0.09999999999999994,
+      0.09999999999999994,
+      10.001989236111113,
+      6.793563368055556
+    ],
+    "pad_inches": 0.1,
+    "full_figure_crop_origin_svg_pt": [
+      58.875,
+      46.80187500000011
+    ],
+    "default_agg_tight_bbox_inches": [
+      0.9108159722222222,
+      0.443315972222222,
+      10.009775694444446,
+      6.810017361111111
+    ],
+    "clip_rects_svg": [
+      {
+        "x": "49.125",
+        "y": "22.318125",
+        "width": "669.6",
+        "height": "443.52"
+      }
+    ]
+  },
+  "defaults": {
+    "xticks": [
+      0.0,
+      50.0,
+      100.0,
+      150.0,
+      200.0,
+      250.0,
+      300.0,
+      350.0,
+      400.0
+    ],
+    "yticks": [
+      -100.0,
+      -80.0,
+      -60.0,
+      -40.0,
+      -20.0,
+      0.0,
+      20.0,
+      40.0,
+      60.0,
+      80.0,
+      100.0
+    ],
+    "axis_zorders": [
+      1.5,
+      1.5
+    ],
+    "backgrounds": {
+      "figure": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ],
+      "axes": [
+        0.0,
+        0.0,
+        0.0,
+        1.0
+      ]
+    },
+    "scatter_defaults": {
+      "zorder": 1,
+      "linewidths": [
+        1.0
+      ],
+      "facecolors": [
+        [
+          1.0,
+          1.0,
+          1.0,
+          0.8
+        ]
+      ],
+      "edgecolors": [
+        [
+          1.0,
+          1.0,
+          1.0,
+          0.8
+        ]
+      ],
+      "clip_on": true
+    }
+  },
+  "ticks_source_public_default_dpi": {
+    "x": [
+      {
+        "value": 0.0,
+        "tick1": {
+          "marker": 3,
+          "markersize": 3.5,
+          "markeredgewidth": 0.8,
+          "color": "#808080",
+          "visible": true,
+          "display_vertices": [
+            [
+              150.0,
+              87.99999999999999
+            ]
+          ]
+        },
+        "tick2_visible": false,
+        "pad_pt": 3.5
+      },
+      {
+        "value": 50.0,
+        "tick1": {
+          "marker": 3,
+          "markersize": 3.5,
+          "markeredgewidth": 0.8,
+          "color": "#808080",
+          "visible": true,
+          "display_vertices": [
+            [
+              279.1666666666667,
+              87.99999999999999
+            ]
+          ]
+        },
+        "tick2_visible": false,
+        "pad_pt": 3.5
+      },
+      {
+        "value": 100.0,
+        "tick1": {
+          "marker": 3,
+          "markersize": 3.5,
+          "markeredgewidth": 0.8,
+          "color": "#808080",
+          "visible": true,
+          "display_vertices": [
+            [
+              408.33333333333337,
+              87.99999999999999
+            ]
+          ]
+        },
+        "tick2_visible": false,
+        "pad_pt": 3.5
+      },
+      {
+        "value": 150.0,
+        "tick1": {
+          "marker": 3,
+          "markersize": 3.5,
+          "markeredgewidth": 0.8,
+          "color": "#808080",
+          "visible": true,
+          "display_vertices": [
+            [
+              537.5,
+              87.99999999999999
+            ]
+          ]
+        },
+        "tick2_visible": false,
+        "pad_pt": 3.5
+      },
+      {
+        "value": 200.0,
+        "tick1": {
+          "marker": 3,
+          "markersize": 3.5,
+          "markeredgewidth": 0.8,
+          "color": "#808080",
+          "visible": true,
+          "display_vertices": [
+            [
+              666.6666666666667,
+              87.99999999999999
+            ]
+          ]
+        },
+        "tick2_visible": false,
+        "pad_pt": 3.5
+      },
+      {
+        "value": 250.0,
+        "tick1": {
+          "marker": 3,
+          "markersize": 3.5,
+          "markeredgewidth": 0.8,
+          "color": "#808080",
+          "visible": true,
+          "display_vertices": [
+            [
+              795.8333333333334,
+              87.99999999999999
+            ]
+          ]
+        },
+        "tick2_visible": false,
+        "pad_pt": 3.5
+      },
+      {
+        "value": 300.0,
+        "tick1": {
+          "marker": 3,
+          "markersize": 3.5,
+          "markeredgewidth": 0.8,
+          "color": "#808080",
+          "visible": true,
+          "display_vertices": [
+            [
+              925.0,
+              87.99999999999999
+            ]
+          ]
+        },
+        "tick2_visible": false,
+        "pad_pt": 3.5
+      },
+      {
+        "value": 350.0,
+        "tick1": {
+          "marker": 3,
+          "markersize": 3.5,
+          "markeredgewidth": 0.8,
+          "color": "#808080",
+          "visible": true,
+          "display_vertices": [
+            [
+              1054.1666666666667,
+              87.99999999999999
+            ]
+          ]
+        },
+        "tick2_visible": false,
+        "pad_pt": 3.5
+      },
+      {
+        "value": 400.0,
+        "tick1": {
+          "marker": 3,
+          "markersize": 3.5,
+          "markeredgewidth": 0.8,
+          "color": "#808080",
+          "visible": true,
+          "display_vertices": [
+            [
+              1183.3333333333335,
+              87.99999999999999
+            ]
+          ]
+        },
+        "tick2_visible": false,
+        "pad_pt": 3.5
+      }
+    ],
+    "y": [
+      {
+        "value": -100.0,
+        "tick1": {
+          "marker": 0,
+          "markersize": 3.5,
+          "markeredgewidth": 0.8,
+          "color": "#808080",
+          "visible": true,
+          "display_vertices": [
+            [
+              150.0,
+              53.77777777777777
+            ]
+          ]
+        },
+        "tick2_visible": false,
+        "pad_pt": 3.5
+      },
+      {
+        "value": -80.0,
+        "tick1": {
+          "marker": 0,
+          "markersize": 3.5,
+          "markeredgewidth": 0.8,
+          "color": "#808080",
+          "visible": true,
+          "display_vertices": [
+            [
+              150.0,
+              122.22222222222217
+            ]
+          ]
+        },
+        "tick2_visible": false,
+        "pad_pt": 3.5
+      },
+      {
+        "value": -60.0,
+        "tick1": {
+          "marker": 0,
+          "markersize": 3.5,
+          "markeredgewidth": 0.8,
+          "color": "#808080",
+          "visible": true,
+          "display_vertices": [
+            [
+              150.0,
+              190.66666666666666
+            ]
+          ]
+        },
+        "tick2_visible": false,
+        "pad_pt": 3.5
+      },
+      {
+        "value": -40.0,
+        "tick1": {
+          "marker": 0,
+          "markersize": 3.5,
+          "markeredgewidth": 0.8,
+          "color": "#808080",
+          "visible": true,
+          "display_vertices": [
+            [
+              150.0,
+              259.1111111111111
+            ]
+          ]
+        },
+        "tick2_visible": false,
+        "pad_pt": 3.5
+      },
+      {
+        "value": -20.0,
+        "tick1": {
+          "marker": 0,
+          "markersize": 3.5,
+          "markeredgewidth": 0.8,
+          "color": "#808080",
+          "visible": true,
+          "display_vertices": [
+            [
+              150.0,
+              327.55555555555554
+            ]
+          ]
+        },
+        "tick2_visible": false,
+        "pad_pt": 3.5
+      },
+      {
+        "value": 0.0,
+        "tick1": {
+          "marker": 0,
+          "markersize": 3.5,
+          "markeredgewidth": 0.8,
+          "color": "#808080",
+          "visible": true,
+          "display_vertices": [
+            [
+              150.0,
+              396.0
+            ]
+          ]
+        },
+        "tick2_visible": false,
+        "pad_pt": 3.5
+      },
+      {
+        "value": 20.0,
+        "tick1": {
+          "marker": 0,
+          "markersize": 3.5,
+          "markeredgewidth": 0.8,
+          "color": "#808080",
+          "visible": true,
+          "display_vertices": [
+            [
+              150.0,
+              464.44444444444446
+            ]
+          ]
+        },
+        "tick2_visible": false,
+        "pad_pt": 3.5
+      },
+      {
+        "value": 40.0,
+        "tick1": {
+          "marker": 0,
+          "markersize": 3.5,
+          "markeredgewidth": 0.8,
+          "color": "#808080",
+          "visible": true,
+          "display_vertices": [
+            [
+              150.0,
+              532.8888888888889
+            ]
+          ]
+        },
+        "tick2_visible": false,
+        "pad_pt": 3.5
+      },
+      {
+        "value": 60.0,
+        "tick1": {
+          "marker": 0,
+          "markersize": 3.5,
+          "markeredgewidth": 0.8,
+          "color": "#808080",
+          "visible": true,
+          "display_vertices": [
+            [
+              150.0,
+              601.3333333333334
+            ]
+          ]
+        },
+        "tick2_visible": false,
+        "pad_pt": 3.5
+      },
+      {
+        "value": 80.0,
+        "tick1": {
+          "marker": 0,
+          "markersize": 3.5,
+          "markeredgewidth": 0.8,
+          "color": "#808080",
+          "visible": true,
+          "display_vertices": [
+            [
+              150.0,
+              669.7777777777778
+            ]
+          ]
+        },
+        "tick2_visible": false,
+        "pad_pt": 3.5
+      },
+      {
+        "value": 100.0,
+        "tick1": {
+          "marker": 0,
+          "markersize": 3.5,
+          "markeredgewidth": 0.8,
+          "color": "#808080",
+          "visible": true,
+          "display_vertices": [
+            [
+              150.0,
+              738.2222222222222
+            ]
+          ]
+        },
+        "tick2_visible": false,
+        "pad_pt": 3.5
+      }
+    ]
+  },
+  "spines_source_public_default_dpi": {
+    "left": {
+      "visible": true,
+      "zorder": 2.5,
+      "linewidth": 0.8,
+      "edgecolor": [
+        0.5019607843137255,
+        0.5019607843137255,
+        0.5019607843137255,
+        1.0
+      ],
+      "display_vertices": [
+        [
+          150.0,
+          88.0
+        ],
+        [
+          150.0,
+          704.0
+        ]
+      ]
+    },
+    "right": {
+      "visible": true,
+      "zorder": 2.5,
+      "linewidth": 0.8,
+      "edgecolor": [
+        0.5019607843137255,
+        0.5019607843137255,
+        0.5019607843137255,
+        1.0
+      ],
+      "display_vertices": [
+        [
+          1080.0,
+          88.0
+        ],
+        [
+          1080.0,
+          704.0
+        ]
+      ]
+    },
+    "bottom": {
+      "visible": true,
+      "zorder": 2.5,
+      "linewidth": 0.8,
+      "edgecolor": [
+        0.5019607843137255,
+        0.5019607843137255,
+        0.5019607843137255,
+        1.0
+      ],
+      "display_vertices": [
+        [
+          150.0,
+          87.99999999999999
+        ],
+        [
+          1080.0,
+          87.99999999999999
+        ]
+      ]
+    },
+    "top": {
+      "visible": true,
+      "zorder": 2.5,
+      "linewidth": 0.8,
+      "edgecolor": [
+        0.5019607843137255,
+        0.5019607843137255,
+        0.5019607843137255,
+        1.0
+      ],
+      "display_vertices": [
+        [
+          150.0,
+          704.0
+        ],
+        [
+          1080.0,
+          704.0
+        ]
+      ]
+    }
+  },
+  "line_style_classes": [
+    {
+      "color": "#666666",
+      "alpha": 0.5,
+      "linewidth": 0.4,
+      "linestyle": "-",
+      "solid_capstyle": "projecting",
+      "dash_capstyle": "butt",
+      "solid_joinstyle": "round",
+      "dash_joinstyle": "round",
+      "zorder": 2,
+      "clip_on": true
+    },
+    {
+      "color": "#666666",
+      "alpha": 0.8,
+      "linewidth": 0.6,
+      "linestyle": "--",
+      "solid_capstyle": "projecting",
+      "dash_capstyle": "butt",
+      "solid_joinstyle": "round",
+      "dash_joinstyle": "round",
+      "zorder": 2,
+      "clip_on": true
+    },
+    {
+      "color": "#4169E1",
+      "alpha": 0.8,
+      "linewidth": 0.8,
+      "linestyle": "-",
+      "solid_capstyle": "projecting",
+      "dash_capstyle": "butt",
+      "solid_joinstyle": "round",
+      "dash_joinstyle": "round",
+      "zorder": 2,
+      "clip_on": true
+    },
+    {
+      "color": "#F5DEB3",
+      "alpha": 0.8,
+      "linewidth": 0.8,
+      "linestyle": "-",
+      "solid_capstyle": "projecting",
+      "dash_capstyle": "butt",
+      "solid_joinstyle": "round",
+      "dash_joinstyle": "round",
+      "zorder": 2,
+      "clip_on": true
+    }
+  ],
+  "svg_path_style_classes": [
+    "fill: none; stroke-dasharray: 2.22,0.96; stroke-dashoffset: 0; stroke: #666666; stroke-opacity: 0.8; stroke-width: 0.6",
+    "fill: none; stroke: #4169e1; stroke-opacity: 0.8; stroke-width: 0.8; stroke-linecap: square",
+    "fill: none; stroke: #666666; stroke-opacity: 0.5; stroke-width: 0.4; stroke-linecap: square",
+    "fill: none; stroke: #808080; stroke-width: 0.8; stroke-linejoin: miter; stroke-linecap: square",
+    "fill: none; stroke: #f5deb3; stroke-opacity: 0.8; stroke-width: 0.8; stroke-linecap: square",
+    "stroke: #808080; stroke-width: 0.8",
+    "stroke: #ffffff; stroke-opacity: 0.8"
+  ],
+  "relevant_rcParams": {
+    "axes.autolimit_mode": "data",
+    "axes.axisbelow": "line",
+    "axes.edgecolor": "#808080",
+    "axes.facecolor": "#000000",
+    "axes.formatter.limits": [
+      -5,
+      6
+    ],
+    "axes.formatter.min_exponent": 0,
+    "axes.formatter.offset_threshold": 4,
+    "axes.formatter.use_locale": false,
+    "axes.formatter.use_mathtext": false,
+    "axes.formatter.useoffset": true,
+    "axes.grid": false,
+    "axes.grid.axis": "both",
+    "axes.grid.which": "major",
+    "axes.labelcolor": "#808080",
+    "axes.labelpad": 4.0,
+    "axes.labelsize": "medium",
+    "axes.labelweight": "normal",
+    "axes.linewidth": 0.8,
+    "axes.prop_cycle": "cycler('color', ['#8dd3c7', '#feffb3', '#bfbbd9', '#fa8174', '#81b1d2', '#fdb462', '#b3de69', '#bc82bd', '#ccebc4', '#ffed6f'])",
+    "axes.spines.bottom": true,
+    "axes.spines.left": true,
+    "axes.spines.right": true,
+    "axes.spines.top": true,
+    "axes.titlecolor": "auto",
+    "axes.titlelocation": "center",
+    "axes.titlepad": 6.0,
+    "axes.titlesize": "large",
+    "axes.titleweight": "normal",
+    "axes.titley": null,
+    "axes.unicode_minus": true,
+    "axes.xmargin": 0.05,
+    "axes.ymargin": 0.05,
+    "axes.zmargin": 0.05,
+    "font.cursive": [
+      "Apple Chancery",
+      "Textile",
+      "Zapf Chancery",
+      "Sand",
+      "Script MT",
+      "Felipa",
+      "Comic Neue",
+      "Comic Sans MS",
+      "cursive"
+    ],
+    "font.family": [
+      "serif"
+    ],
+    "font.fantasy": [
+      "Chicago",
+      "Charcoal",
+      "Impact",
+      "Western",
+      "xkcd script",
+      "fantasy"
+    ],
+    "font.monospace": [
+      "DejaVu Sans Mono",
+      "Bitstream Vera Sans Mono",
+      "Computer Modern Typewriter",
+      "Andale Mono",
+      "Nimbus Mono L",
+      "Courier New",
+      "Courier",
+      "Fixed",
+      "Terminal",
+      "monospace"
+    ],
+    "font.sans-serif": [
+      "DejaVu Sans",
+      "Bitstream Vera Sans",
+      "Computer Modern Sans Serif",
+      "Lucida Grande",
+      "Verdana",
+      "Geneva",
+      "Lucid",
+      "Arial",
+      "Helvetica",
+      "Avant Garde",
+      "sans-serif"
+    ],
+    "font.serif": [
+      "DejaVu Serif",
+      "Bitstream Vera Serif",
+      "Computer Modern Roman",
+      "New Century Schoolbook",
+      "Century Schoolbook L",
+      "Utopia",
+      "ITC Bookman",
+      "Bookman",
+      "Nimbus Roman No9 L",
+      "Times New Roman",
+      "Times",
+      "Palatino",
+      "Charter",
+      "serif"
+    ],
+    "font.size": 10.0,
+    "font.stretch": "normal",
+    "font.style": "normal",
+    "font.variant": "normal",
+    "font.weight": "normal",
+    "lines.antialiased": true,
+    "lines.color": "white",
+    "lines.dash_capstyle": "butt",
+    "lines.dash_joinstyle": "round",
+    "lines.dashdot_pattern": [
+      6.4,
+      1.6,
+      1.0,
+      1.6
+    ],
+    "lines.dashed_pattern": [
+      3.7,
+      1.6
+    ],
+    "lines.dotted_pattern": [
+      1.0,
+      1.65
+    ],
+    "lines.linestyle": "-",
+    "lines.linewidth": 1.5,
+    "lines.marker": "None",
+    "lines.markeredgecolor": "auto",
+    "lines.markeredgewidth": 1.0,
+    "lines.markerfacecolor": "auto",
+    "lines.markersize": 6.0,
+    "lines.scale_dashes": true,
+    "lines.solid_capstyle": "projecting",
+    "lines.solid_joinstyle": "round",
+    "savefig.bbox": null,
+    "savefig.directory": "~",
+    "savefig.dpi": "figure",
+    "savefig.edgecolor": "auto",
+    "savefig.facecolor": "auto",
+    "savefig.format": "png",
+    "savefig.orientation": "portrait",
+    "savefig.pad_inches": 0.1,
+    "savefig.transparent": false,
+    "svg.fonttype": "path",
+    "svg.hashsalt": null,
+    "svg.id": null,
+    "svg.image_inline": true,
+    "text.antialiased": true,
+    "text.color": "white",
+    "text.hinting": "force_autohint",
+    "text.hinting_factor": 8,
+    "text.kerning_factor": 0,
+    "text.latex.preamble": "",
+    "text.parse_math": true,
+    "text.usetex": false,
+    "xtick.alignment": "center",
+    "xtick.bottom": true,
+    "xtick.color": "#808080",
+    "xtick.direction": "out",
+    "xtick.labelbottom": true,
+    "xtick.labelcolor": "inherit",
+    "xtick.labelsize": "medium",
+    "xtick.labeltop": false,
+    "xtick.major.bottom": true,
+    "xtick.major.pad": 3.5,
+    "xtick.major.size": 3.5,
+    "xtick.major.top": true,
+    "xtick.major.width": 0.8,
+    "xtick.minor.bottom": true,
+    "xtick.minor.ndivs": "auto",
+    "xtick.minor.pad": 3.4,
+    "xtick.minor.size": 2.0,
+    "xtick.minor.top": true,
+    "xtick.minor.visible": false,
+    "xtick.minor.width": 0.6,
+    "xtick.top": false,
+    "ytick.alignment": "center_baseline",
+    "ytick.color": "#808080",
+    "ytick.direction": "out",
+    "ytick.labelcolor": "inherit",
+    "ytick.labelleft": true,
+    "ytick.labelright": false,
+    "ytick.labelsize": "medium",
+    "ytick.left": true,
+    "ytick.major.left": true,
+    "ytick.major.pad": 3.5,
+    "ytick.major.right": true,
+    "ytick.major.size": 3.5,
+    "ytick.major.width": 0.8,
+    "ytick.minor.left": true,
+    "ytick.minor.ndivs": "auto",
+    "ytick.minor.pad": 3.4,
+    "ytick.minor.right": true,
+    "ytick.minor.size": 2.0,
+    "ytick.minor.visible": false,
+    "ytick.minor.width": 0.6,
+    "ytick.right": false
+  },
+  "text_metrics": [
+    {
+      "key": {
+        "text": "0",
+        "ha": "center",
+        "va": "top",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 10.0
+        }
+      },
+      "role": "tick_label",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        6.362500000000001,
+        7.5640625,
+        0.1421875
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -3.1812499999999986,
+        7.598437000000104
+      ],
+      "bbox_from_baseline_svg_pt": [
+        0.0,
+        -7.598437000000104,
+        6.362499999999997,
+        9.678125000000001
+      ],
+      "color": "#808080",
+      "alpha": null,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_1",
+      "fixed_baseline_svg_pt": [
+        45.94375,
+        480.436562
+      ]
+    },
+    {
+      "key": {
+        "text": "50",
+        "ha": "center",
+        "va": "top",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 10.0
+        }
+      },
+      "role": "tick_label",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        12.725000000000001,
+        7.5640625,
+        0.1421875
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -6.362500000000011,
+        7.598437000000104
+      ],
+      "bbox_from_baseline_svg_pt": [
+        0.0,
+        -7.598437000000104,
+        12.725000000000023,
+        9.678125000000001
+      ],
+      "color": "#808080",
+      "alpha": null,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_2",
+      "fixed_baseline_svg_pt": [
+        135.7625,
+        480.436562
+      ]
+    },
+    {
+      "key": {
+        "text": "100",
+        "ha": "center",
+        "va": "top",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 10.0
+        }
+      },
+      "role": "tick_label",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        19.087500000000002,
+        7.5640625,
+        0.1421875
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -9.543749999999989,
+        7.598437000000104
+      ],
+      "bbox_from_baseline_svg_pt": [
+        0.0,
+        -7.598437000000104,
+        19.087499999999977,
+        9.678125000000001
+      ],
+      "color": "#808080",
+      "alpha": null,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_3",
+      "fixed_baseline_svg_pt": [
+        225.58125,
+        480.436562
+      ]
+    },
+    {
+      "key": {
+        "text": "150",
+        "ha": "center",
+        "va": "top",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 10.0
+        }
+      },
+      "role": "tick_label",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        19.087500000000002,
+        7.5640625,
+        0.1421875
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -9.543749999999989,
+        7.598437000000104
+      ],
+      "bbox_from_baseline_svg_pt": [
+        0.0,
+        -7.598437000000104,
+        19.087499999999977,
+        9.678125000000001
+      ],
+      "color": "#808080",
+      "alpha": null,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_4",
+      "fixed_baseline_svg_pt": [
+        318.58125,
+        480.436562
+      ]
+    },
+    {
+      "key": {
+        "text": "200",
+        "ha": "center",
+        "va": "top",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 10.0
+        }
+      },
+      "role": "tick_label",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        19.087500000000002,
+        7.5640625,
+        0.1421875
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -9.543749999999989,
+        7.598437000000104
+      ],
+      "bbox_from_baseline_svg_pt": [
+        0.0,
+        -7.598437000000104,
+        19.087499999999977,
+        9.678125000000001
+      ],
+      "color": "#808080",
+      "alpha": null,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_5",
+      "fixed_baseline_svg_pt": [
+        411.58125,
+        480.436562
+      ]
+    },
+    {
+      "key": {
+        "text": "250",
+        "ha": "center",
+        "va": "top",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 10.0
+        }
+      },
+      "role": "tick_label",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        19.087500000000002,
+        7.5640625,
+        0.1421875
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -9.543749999999989,
+        7.598437000000104
+      ],
+      "bbox_from_baseline_svg_pt": [
+        0.0,
+        -7.598437000000104,
+        19.087500000000034,
+        9.678125000000001
+      ],
+      "color": "#808080",
+      "alpha": null,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_6",
+      "fixed_baseline_svg_pt": [
+        504.58125,
+        480.436562
+      ]
+    },
+    {
+      "key": {
+        "text": "300",
+        "ha": "center",
+        "va": "top",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 10.0
+        }
+      },
+      "role": "tick_label",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        19.087500000000002,
+        7.5640625,
+        0.1421875
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -9.543750000000045,
+        7.598437000000104
+      ],
+      "bbox_from_baseline_svg_pt": [
+        0.0,
+        -7.598437000000104,
+        19.08750000000009,
+        9.678125000000001
+      ],
+      "color": "#808080",
+      "alpha": null,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_7",
+      "fixed_baseline_svg_pt": [
+        597.58125,
+        480.436562
+      ]
+    },
+    {
+      "key": {
+        "text": "350",
+        "ha": "center",
+        "va": "top",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 10.0
+        }
+      },
+      "role": "tick_label",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        19.087500000000002,
+        7.5640625,
+        0.1421875
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -9.543750000000045,
+        7.598437000000104
+      ],
+      "bbox_from_baseline_svg_pt": [
+        0.0,
+        -7.598437000000104,
+        19.08750000000009,
+        9.678125000000001
+      ],
+      "color": "#808080",
+      "alpha": null,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_8",
+      "fixed_baseline_svg_pt": [
+        690.58125,
+        480.436562
+      ]
+    },
+    {
+      "key": {
+        "text": "Right Ascension (degrees)",
+        "ha": "center",
+        "va": "top",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 10.0
+        }
+      },
+      "role": "axis_label",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        133.321875,
+        9.8203125,
+        2.2218750000000003
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -66.66093699999999,
+        7.598437000000104
+      ],
+      "bbox_from_baseline_svg_pt": [
+        -4.999999987376214e-07,
+        -7.598437000000104,
+        133.32187499999998,
+        9.8203125
+      ],
+      "color": "#808080",
+      "alpha": null,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_9",
+      "fixed_baseline_svg_pt": [
+        317.264063,
+        494.114687
+      ]
+    },
+    {
+      "key": {
+        "text": "−80",
+        "ha": "right",
+        "va": "center_baseline",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 10.0
+        }
+      },
+      "role": "tick_label",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        21.1046875,
+        7.5640625,
+        0.1421875
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -21.104688,
+        3.7992190000001074
+      ],
+      "bbox_from_baseline_svg_pt": [
+        4.999999987376214e-07,
+        -7.59843775000013,
+        21.1046875,
+        9.678124999999994
+      ],
+      "color": "#808080",
+      "alpha": null,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_10",
+      "fixed_baseline_svg_pt": [
+        21.020312,
+        444.997344
+      ]
+    },
+    {
+      "key": {
+        "text": "−60",
+        "ha": "right",
+        "va": "center_baseline",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 10.0
+        }
+      },
+      "role": "tick_label",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        21.1046875,
+        7.5640625,
+        0.1421875
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -21.104688,
+        3.7992190000001074
+      ],
+      "bbox_from_baseline_svg_pt": [
+        4.999999987376214e-07,
+        -7.59843775000013,
+        21.1046875,
+        9.678124999999994
+      ],
+      "color": "#808080",
+      "alpha": null,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_11",
+      "fixed_baseline_svg_pt": [
+        21.020312,
+        395.717344
+      ]
+    },
+    {
+      "key": {
+        "text": "−40",
+        "ha": "right",
+        "va": "center_baseline",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 10.0
+        }
+      },
+      "role": "tick_label",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        21.1046875,
+        7.5640625,
+        0.1421875
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -21.104688,
+        3.7992190000001074
+      ],
+      "bbox_from_baseline_svg_pt": [
+        4.999999987376214e-07,
+        -7.598437750000073,
+        21.1046875,
+        9.678124999999994
+      ],
+      "color": "#808080",
+      "alpha": null,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_12",
+      "fixed_baseline_svg_pt": [
+        21.020312,
+        346.437344
+      ]
+    },
+    {
+      "key": {
+        "text": "−20",
+        "ha": "right",
+        "va": "center_baseline",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 10.0
+        }
+      },
+      "role": "tick_label",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        21.1046875,
+        7.5640625,
+        0.1421875
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -21.104688,
+        3.799219000000164
+      ],
+      "bbox_from_baseline_svg_pt": [
+        4.999999987376214e-07,
+        -7.598437750000187,
+        21.1046875,
+        9.678124999999994
+      ],
+      "color": "#808080",
+      "alpha": null,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_13",
+      "fixed_baseline_svg_pt": [
+        21.020312,
+        297.157344
+      ]
+    },
+    {
+      "key": {
+        "text": "0",
+        "ha": "right",
+        "va": "center_baseline",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 10.0
+        }
+      },
+      "role": "tick_label",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        6.362500000000001,
+        7.5640625,
+        0.1421875
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -6.362499999999997,
+        3.7992190000001074
+      ],
+      "bbox_from_baseline_svg_pt": [
+        0.0,
+        -7.59843775000013,
+        6.362499999999997,
+        9.678125000000023
+      ],
+      "color": "#808080",
+      "alpha": null,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_14",
+      "fixed_baseline_svg_pt": [
+        35.7625,
+        247.877344
+      ]
+    },
+    {
+      "key": {
+        "text": "20",
+        "ha": "right",
+        "va": "center_baseline",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 10.0
+        }
+      },
+      "role": "tick_label",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        12.725000000000001,
+        7.5640625,
+        0.1421875
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -12.725000000000001,
+        3.799219000000136
+      ],
+      "bbox_from_baseline_svg_pt": [
+        0.0,
+        -7.5984377500001585,
+        12.725000000000001,
+        9.678125000000023
+      ],
+      "color": "#808080",
+      "alpha": null,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_15",
+      "fixed_baseline_svg_pt": [
+        29.4,
+        198.597344
+      ]
+    },
+    {
+      "key": {
+        "text": "40",
+        "ha": "right",
+        "va": "center_baseline",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 10.0
+        }
+      },
+      "role": "tick_label",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        12.725000000000001,
+        7.5640625,
+        0.1421875
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -12.725000000000001,
+        3.7992190000001074
+      ],
+      "bbox_from_baseline_svg_pt": [
+        0.0,
+        -7.59843775000013,
+        12.725000000000001,
+        9.678125000000023
+      ],
+      "color": "#808080",
+      "alpha": null,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_16",
+      "fixed_baseline_svg_pt": [
+        29.4,
+        149.317344
+      ]
+    },
+    {
+      "key": {
+        "text": "60",
+        "ha": "right",
+        "va": "center_baseline",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 10.0
+        }
+      },
+      "role": "tick_label",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        12.725000000000001,
+        7.5640625,
+        0.1421875
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -12.725000000000001,
+        3.799219000000093
+      ],
+      "bbox_from_baseline_svg_pt": [
+        0.0,
+        -7.598437750000116,
+        12.725000000000001,
+        9.678125000000023
+      ],
+      "color": "#808080",
+      "alpha": null,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_17",
+      "fixed_baseline_svg_pt": [
+        29.4,
+        100.037344
+      ]
+    },
+    {
+      "key": {
+        "text": "80",
+        "ha": "right",
+        "va": "center_baseline",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 10.0
+        }
+      },
+      "role": "tick_label",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        12.725000000000001,
+        7.5640625,
+        0.1421875
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -12.725000000000001,
+        3.7992190000001216
+      ],
+      "bbox_from_baseline_svg_pt": [
+        0.0,
+        -7.598437750000144,
+        12.725000000000001,
+        9.678125000000023
+      ],
+      "color": "#808080",
+      "alpha": null,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_18",
+      "fixed_baseline_svg_pt": [
+        29.4,
+        50.757344
+      ]
+    },
+    {
+      "key": {
+        "text": "Declination (degrees)",
+        "ha": "center",
+        "va": "bottom",
+        "rotation": 90.0,
+        "rotation_mode": "anchor",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 10.0
+        }
+      },
+      "role": "axis_label",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        109.465625,
+        9.8203125,
+        2.2218750000000003
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -2.2218754999999994,
+        54.73281200000014
+      ],
+      "bbox_from_baseline_svg_pt": [
+        -7.598437000000004,
+        -109.46562450000013,
+        9.820312500000007,
+        109.46562500000002
+      ],
+      "color": "#808080",
+      "alpha": null,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_19",
+      "fixed_baseline_svg_pt": [
+        14.798437,
+        298.810937
+      ]
+    },
+    {
+      "key": {
+        "text": "Sol",
+        "ha": "left",
+        "va": "baseline",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 6.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        9.64125,
+        4.644375,
+        0.0853125
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        0.0,
+        1.1368683772161603e-13
+      ],
+      "bbox_from_baseline_svg_pt": [
+        0.0,
+        -4.5590625000000955,
+        9.64125,
+        5.806874999999991
+      ],
+      "color": "#FFA500",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_20",
+      "offset_points": [
+        3,
+        3
+      ]
+    },
+    {
+      "key": {
+        "text": "Achernar",
+        "ha": "left",
+        "va": "baseline",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 6.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        28.28625,
+        4.644375,
+        0.0853125
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -4.0000000467443897e-07,
+        -2.479999352544837e-07
+      ],
+      "bbox_from_baseline_svg_pt": [
+        4.0000000467443897e-07,
+        -4.559062252000103,
+        28.286249999999995,
+        5.806874999999991
+      ],
+      "color": "#FFA500",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_21",
+      "offset_points": [
+        3,
+        3
+      ]
+    },
+    {
+      "key": {
+        "text": "Aldebaran",
+        "ha": "left",
+        "va": "baseline",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 6.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        31.3725,
+        4.644375,
+        0.0853125
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -3.000000106112566e-07,
+        -3.3599991411392693e-07
+      ],
+      "bbox_from_baseline_svg_pt": [
+        3.000000106112566e-07,
+        -4.559062164000068,
+        31.372500000000002,
+        5.806874999999991
+      ],
+      "color": "#FFA500",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_22",
+      "offset_points": [
+        3,
+        3
+      ]
+    },
+    {
+      "key": {
+        "text": "Rigel",
+        "ha": "left",
+        "va": "baseline",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 6.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        15.748125,
+        5.8921874999999995,
+        1.333125
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -2.000000165480742e-07,
+        4.000014541816199e-08
+      ],
+      "bbox_from_baseline_svg_pt": [
+        2.000000165480742e-07,
+        -4.559062540000127,
+        15.748124999999987,
+        5.892187500000006
+      ],
+      "color": "#FFA500",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_23",
+      "offset_points": [
+        3,
+        3
+      ]
+    },
+    {
+      "key": {
+        "text": "Capella",
+        "ha": "left",
+        "va": "baseline",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 6.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        22.97625,
+        5.806875,
+        1.2478125
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        0.0,
+        -1.7599985824290343e-07
+      ],
+      "bbox_from_baseline_svg_pt": [
+        0.0,
+        -4.559062324000124,
+        22.976249999999993,
+        5.806874999999991
+      ],
+      "color": "#FFA500",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_24",
+      "offset_points": [
+        3,
+        3
+      ]
+    },
+    {
+      "key": {
+        "text": "Betelgeuse",
+        "ha": "left",
+        "va": "baseline",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 6.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        33.7284375,
+        5.8921874999999995,
+        1.333125
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -1.0000002248489182e-07,
+        2.320001328826038e-07
+      ],
+      "bbox_from_baseline_svg_pt": [
+        1.0000002248489182e-07,
+        -4.559062732000115,
+        33.728437499999984,
+        5.892187499999977
+      ],
+      "color": "#FFA500",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_25",
+      "offset_points": [
+        3,
+        3
+      ]
+    },
+    {
+      "key": {
+        "text": "Canopus",
+        "ha": "left",
+        "va": "baseline",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 6.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        26.4290625,
+        5.7009375,
+        1.2478125
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -4.999999703159119e-07,
+        -2.399999061708513e-07
+      ],
+      "bbox_from_baseline_svg_pt": [
+        4.999999703159119e-07,
+        -4.559062260000076,
+        26.429062499999986,
+        5.806875000000019
+      ],
+      "color": "#FFA500",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_26",
+      "offset_points": [
+        3,
+        3
+      ]
+    },
+    {
+      "key": {
+        "text": "Sirius",
+        "ha": "left",
+        "va": "baseline",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 6.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        17.7590625,
+        4.5384375,
+        0.0853125
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        9.999996564147295e-08,
+        1.7600012824914302e-07
+      ],
+      "bbox_from_baseline_svg_pt": [
+        -9.999996564147295e-08,
+        -4.55906267600011,
+        17.7590625,
+        5.806875000000019
+      ],
+      "color": "#FFA500",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_27",
+      "offset_points": [
+        3,
+        3
+      ]
+    },
+    {
+      "key": {
+        "text": "Adhara",
+        "ha": "left",
+        "va": "baseline",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 6.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        22.061249999999998,
+        4.644375,
+        0.0853125
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -3.000000106112566e-07,
+        2.4000144094316056e-08
+      ],
+      "bbox_from_baseline_svg_pt": [
+        3.000000106112566e-07,
+        -4.559062524000126,
+        22.061249999999973,
+        5.806875000000019
+      ],
+      "color": "#FFA500",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_28",
+      "offset_points": [
+        3,
+        3
+      ]
+    },
+    {
+      "key": {
+        "text": "Procyon",
+        "ha": "left",
+        "va": "baseline",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 6.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        24.7434375,
+        5.7075,
+        1.333125
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        3.000000106112566e-07,
+        -2.479999068327743e-07
+      ],
+      "bbox_from_baseline_svg_pt": [
+        -3.000000106112566e-07,
+        -4.473749752000089,
+        24.743437500000027,
+        5.806874999999991
+      ],
+      "color": "#FFA500",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_29",
+      "offset_points": [
+        3,
+        3
+      ]
+    },
+    {
+      "key": {
+        "text": "Pollux",
+        "ha": "left",
+        "va": "baseline",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 6.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        18.495,
+        4.644375,
+        0.0853125
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -3.000000106112566e-07,
+        3.360000846441835e-07
+      ],
+      "bbox_from_baseline_svg_pt": [
+        3.000000106112566e-07,
+        -4.5590628360000665,
+        18.495000000000005,
+        5.806874999999991
+      ],
+      "color": "#FFA500",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_30",
+      "offset_points": [
+        3,
+        3
+      ]
+    },
+    {
+      "key": {
+        "text": "Regulus",
+        "ha": "left",
+        "va": "baseline",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 6.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        24.6365625,
+        5.8921874999999995,
+        1.333125
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        1.9999998812636477e-07,
+        4.80000892366661e-08
+      ],
+      "bbox_from_baseline_svg_pt": [
+        -1.9999998812636477e-07,
+        -4.559062548000071,
+        24.636562500000025,
+        5.892187499999977
+      ],
+      "color": "#FFA500",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_31",
+      "offset_points": [
+        3,
+        3
+      ]
+    },
+    {
+      "key": {
+        "text": "Acrux",
+        "ha": "left",
+        "va": "baseline",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 6.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        17.80875,
+        4.4596875,
+        0.0853125
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        1.0000002248489182e-07,
+        3.1200011108012404e-07
+      ],
+      "bbox_from_baseline_svg_pt": [
+        -1.0000002248489182e-07,
+        -4.559062812000093,
+        17.808749999999975,
+        5.806874999999991
+      ],
+      "color": "#FFA500",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_32",
+      "offset_points": [
+        3,
+        3
+      ]
+    },
+    {
+      "key": {
+        "text": "Mimosa",
+        "ha": "left",
+        "va": "baseline",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 6.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        24.020625,
+        4.5,
+        0.0853125
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -1.0000002248489182e-07,
+        -4.959999273523863e-07
+      ],
+      "bbox_from_baseline_svg_pt": [
+        1.0000002248489182e-07,
+        -4.559062004000111,
+        24.020624999999995,
+        5.806874999999991
+      ],
+      "color": "#FFA500",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_33",
+      "offset_points": [
+        3,
+        3
+      ]
+    },
+    {
+      "key": {
+        "text": "Spica",
+        "ha": "left",
+        "va": "baseline",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 6.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        16.8075,
+        5.7009375,
+        1.2478125
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        2.999999537678377e-07,
+        -4.079998916495242e-07
+      ],
+      "bbox_from_baseline_svg_pt": [
+        -2.999999537678377e-07,
+        -4.55906209200009,
+        16.807500000000005,
+        5.806875000000019
+      ],
+      "color": "#FFA500",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_34",
+      "offset_points": [
+        3,
+        3
+      ]
+    },
+    {
+      "key": {
+        "text": "Hadar",
+        "ha": "left",
+        "va": "baseline",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 6.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        19.095937499999998,
+        4.644375,
+        0.0853125
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -1.0000002248489182e-07,
+        -9.59998942562379e-08
+      ],
+      "bbox_from_baseline_svg_pt": [
+        1.0000002248489182e-07,
+        -4.5590624040000876,
+        19.09593749999999,
+        5.806874999999991
+      ],
+      "color": "#FFA500",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_35",
+      "offset_points": [
+        3,
+        3
+      ]
+    },
+    {
+      "key": {
+        "text": "Arcturus",
+        "ha": "left",
+        "va": "baseline",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 6.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        26.647499999999997,
+        4.4596875,
+        0.0853125
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        0.0,
+        2.4000010512281733e-07
+      ],
+      "bbox_from_baseline_svg_pt": [
+        0.0,
+        -4.559062740000087,
+        26.64749999999998,
+        5.806874999999991
+      ],
+      "color": "#FFA500",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_36",
+      "offset_points": [
+        3,
+        3
+      ]
+    },
+    {
+      "key": {
+        "text": "Toliman",
+        "ha": "left",
+        "va": "baseline",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 6.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        24.1190625,
+        4.644375,
+        0.0853125
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -4.000000330961484e-07,
+        -1.9999987443952705e-07
+      ],
+      "bbox_from_baseline_svg_pt": [
+        4.000000330961484e-07,
+        -4.559062300000107,
+        24.119062499999984,
+        5.806874999999991
+      ],
+      "color": "#FFA500",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_37",
+      "offset_points": [
+        3,
+        3
+      ]
+    },
+    {
+      "key": {
+        "text": "Rigil Kentaurus",
+        "ha": "left",
+        "va": "baseline",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 6.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        47.427187499999995,
+        5.8921874999999995,
+        1.333125
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        4.999999987376214e-07,
+        1.3600009651781875e-07
+      ],
+      "bbox_from_baseline_svg_pt": [
+        -4.999999987376214e-07,
+        -4.559062636000078,
+        47.4271875,
+        5.8921874999999915
+      ],
+      "color": "#FFA500",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_38",
+      "offset_points": [
+        3,
+        3
+      ]
+    },
+    {
+      "key": {
+        "text": "Antares",
+        "ha": "left",
+        "va": "baseline",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 6.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        23.6840625,
+        4.4596875,
+        0.0853125
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -2.0000004496978363e-07,
+        7.2000091222435e-08
+      ],
+      "bbox_from_baseline_svg_pt": [
+        2.0000004496978363e-07,
+        -4.559062572000073,
+        23.684062499999982,
+        5.806875000000019
+      ],
+      "color": "#FFA500",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_39",
+      "offset_points": [
+        3,
+        3
+      ]
+    },
+    {
+      "key": {
+        "text": "Vega",
+        "ha": "left",
+        "va": "baseline",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 6.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        14.755312499999999,
+        5.7075,
+        1.333125
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        0.0,
+        8.800009254628094e-08
+      ],
+      "bbox_from_baseline_svg_pt": [
+        0.0,
+        -4.473750088000088,
+        14.755312499999945,
+        5.806874999999991
+      ],
+      "color": "#FFA500",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_40",
+      "offset_points": [
+        3,
+        3
+      ]
+    },
+    {
+      "key": {
+        "text": "Altair",
+        "ha": "left",
+        "va": "baseline",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 6.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        17.0278125,
+        4.644375,
+        0.0853125
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -2.0000004496978363e-07,
+        4.0800011902319966e-07
+      ],
+      "bbox_from_baseline_svg_pt": [
+        2.0000004496978363e-07,
+        -4.559062908000101,
+        17.027812499999982,
+        5.806874999999991
+      ],
+      "color": "#FFA500",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_41",
+      "offset_points": [
+        3,
+        3
+      ]
+    },
+    {
+      "key": {
+        "text": "Deneb",
+        "ha": "left",
+        "va": "baseline",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 6.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        19.618125,
+        4.644375,
+        0.0853125
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        2.0000004496978363e-07,
+        -1.679999002135446e-07
+      ],
+      "bbox_from_baseline_svg_pt": [
+        -2.0000004496978363e-07,
+        -4.559062332000082,
+        19.618124999999964,
+        5.806874999999991
+      ],
+      "color": "#FFA500",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_42",
+      "offset_points": [
+        3,
+        3
+      ]
+    },
+    {
+      "key": {
+        "text": "Fomalhaut",
+        "ha": "left",
+        "va": "baseline",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 6.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        32.349375,
+        4.644375,
+        0.0853125
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -1.999999312829459e-07,
+        4.960000978826429e-07
+      ],
+      "bbox_from_baseline_svg_pt": [
+        1.999999312829459e-07,
+        -4.55906299600008,
+        32.34937500000001,
+        5.806875000000019
+      ],
+      "color": "#FFA500",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_43",
+      "offset_points": [
+        3,
+        3
+      ]
+    },
+    {
+      "key": {
+        "text": "HD nan",
+        "ha": "left",
+        "va": "baseline",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 6.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        23.255625,
+        4.4596875,
+        0.0853125
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -4.000000330961484e-07,
+        -3.119998979173033e-07
+      ],
+      "bbox_from_baseline_svg_pt": [
+        4.000000330961484e-07,
+        -4.559062188000084,
+        23.25562500000001,
+        5.806874999999991
+      ],
+      "color": "#FFA500",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_44",
+      "offset_points": [
+        3,
+        3
+      ]
+    },
+    {
+      "key": {
+        "text": "Andromeda",
+        "ha": "center",
+        "va": "bottom",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 8.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        46.90375,
+        6.1925,
+        0.11375
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -23.451874999999994,
+        -1.6637499999998795
+      ],
+      "bbox_from_baseline_svg_pt": [
+        -7.105427357601002e-15,
+        -6.078750000000127,
+        46.90375,
+        7.742500000000007
+      ],
+      "color": "#A9A9A9",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_45",
+      "offset_points": [
+        0,
+        2
+      ]
+    },
+    {
+      "key": {
+        "text": "Antlia",
+        "ha": "center",
+        "va": "bottom",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 8.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        24.0325,
+        6.1925,
+        0.11375
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -12.016250000000127,
+        -1.6637503999999126
+      ],
+      "bbox_from_baseline_svg_pt": [
+        1.1368683772161603e-13,
+        -6.078749600000094,
+        24.032500000000027,
+        7.742500000000007
+      ],
+      "color": "#A9A9A9",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_46",
+      "offset_points": [
+        0,
+        2
+      ]
+    },
+    {
+      "key": {
+        "text": "Apus",
+        "ha": "center",
+        "va": "bottom",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 8.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        20.15625,
+        7.49625,
+        1.66375
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -10.078125,
+        -1.6637499999998795
+      ],
+      "bbox_from_baseline_svg_pt": [
+        0.0,
+        -6.078750000000127,
+        20.15625,
+        7.742500000000007
+      ],
+      "color": "#A9A9A9",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_47",
+      "offset_points": [
+        0,
+        2
+      ]
+    },
+    {
+      "key": {
+        "text": "Aquarius",
+        "ha": "center",
+        "va": "bottom",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 8.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        36.46125,
+        7.55,
+        1.66375
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -18.230625000000032,
+        -1.6637499999998795
+      ],
+      "bbox_from_baseline_svg_pt": [
+        0.0,
+        -6.078750000000127,
+        36.461250000000064,
+        7.742500000000007
+      ],
+      "color": "#A9A9A9",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_48",
+      "offset_points": [
+        0,
+        2
+      ]
+    },
+    {
+      "key": {
+        "text": "Aquila",
+        "ha": "center",
+        "va": "bottom",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 8.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        25.93875,
+        7.742500000000001,
+        1.66375
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -12.969375000000014,
+        -1.6637503999998842
+      ],
+      "bbox_from_baseline_svg_pt": [
+        0.0,
+        -6.078749600000123,
+        25.938750000000027,
+        7.742500000000007
+      ],
+      "color": "#A9A9A9",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_49",
+      "offset_points": [
+        0,
+        2
+      ]
+    },
+    {
+      "key": {
+        "text": "Ara",
+        "ha": "center",
+        "va": "bottom",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 8.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        14.37125,
+        5.94625,
+        0.11375
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -7.185624999999959,
+        -1.6637501999998676
+      ],
+      "bbox_from_baseline_svg_pt": [
+        0.0,
+        -6.078749800000139,
+        14.371249999999918,
+        7.742500000000007
+      ],
+      "color": "#A9A9A9",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_50",
+      "offset_points": [
+        0,
+        2
+      ]
+    },
+    {
+      "key": {
+        "text": "Aries",
+        "ha": "center",
+        "va": "bottom",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 8.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        21.0,
+        6.0,
+        0.11375
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -10.500000000000014,
+        -1.663749799999863
+      ],
+      "bbox_from_baseline_svg_pt": [
+        1.4210854715202004e-14,
+        -6.078750200000144,
+        21.0,
+        7.742500000000007
+      ],
+      "color": "#A9A9A9",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_51",
+      "offset_points": [
+        0,
+        2
+      ]
+    },
+    {
+      "key": {
+        "text": "Auriga",
+        "ha": "center",
+        "va": "bottom",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 8.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        27.20375,
+        7.66375,
+        1.7775
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -13.601875000000007,
+        -1.7774999999998897
+      ],
+      "bbox_from_baseline_svg_pt": [
+        0.0,
+        -5.965000000000117,
+        27.203750000000014,
+        7.742500000000007
+      ],
+      "color": "#A9A9A9",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_52",
+      "offset_points": [
+        0,
+        2
+      ]
+    },
+    {
+      "key": {
+        "text": "Boötes",
+        "ha": "center",
+        "va": "bottom",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 8.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        27.56625,
+        6.2425,
+        0.11375
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -13.783125000000041,
+        -1.6637499999998795
+      ],
+      "bbox_from_baseline_svg_pt": [
+        5.684341886080802e-14,
+        -6.078750000000127,
+        27.566249999999968,
+        7.742500000000007
+      ],
+      "color": "#A9A9A9",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_53",
+      "offset_points": [
+        0,
+        2
+      ]
+    },
+    {
+      "key": {
+        "text": "Caelum",
+        "ha": "center",
+        "va": "bottom",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 8.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        30.923750000000002,
+        6.1925,
+        0.11375
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -15.461875000000077,
+        -1.6637497999998914
+      ],
+      "bbox_from_baseline_svg_pt": [
+        8.526512829121202e-14,
+        -6.0787502000001155,
+        30.923749999999984,
+        7.742500000000007
+      ],
+      "color": "#A9A9A9",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_54",
+      "offset_points": [
+        0,
+        2
+      ]
+    },
+    {
+      "key": {
+        "text": "Camelopardalis",
+        "ha": "center",
+        "va": "bottom",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 8.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        63.41625,
+        7.742500000000001,
+        1.66375
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -31.708125000000024,
+        -1.6637499999999221
+      ],
+      "bbox_from_baseline_svg_pt": [
+        2.842170943040401e-14,
+        -6.078750000000085,
+        63.41624999999999,
+        7.742500000000007
+      ],
+      "color": "#A9A9A9",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_55",
+      "offset_points": [
+        0,
+        2
+      ]
+    },
+    {
+      "key": {
+        "text": "Cancer",
+        "ha": "center",
+        "va": "bottom",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 8.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        29.0825,
+        6.0512500000000005,
+        0.11375
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -14.541249999999991,
+        -1.6637497999998914
+      ],
+      "bbox_from_baseline_svg_pt": [
+        0.0,
+        -6.0787502000001155,
+        29.082499999999982,
+        7.742500000000007
+      ],
+      "color": "#A9A9A9",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_56",
+      "offset_points": [
+        0,
+        2
+      ]
+    },
+    {
+      "key": {
+        "text": "Canes Venatici",
+        "ha": "center",
+        "va": "bottom",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 8.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        59.94375,
+        6.0512500000000005,
+        0.11375
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -29.97187500000001,
+        -1.6637497999998914
+      ],
+      "bbox_from_baseline_svg_pt": [
+        0.0,
+        -6.0787502000001155,
+        59.94375000000002,
+        7.742500000000007
+      ],
+      "color": "#A9A9A9",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_57",
+      "offset_points": [
+        0,
+        2
+      ]
+    },
+    {
+      "key": {
+        "text": "Canis Major",
+        "ha": "center",
+        "va": "bottom",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 8.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        49.331250000000004,
+        7.715,
+        1.7775
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -24.665625000000006,
+        -1.7775001999998494
+      ],
+      "bbox_from_baseline_svg_pt": [
+        0.0,
+        -5.964999800000157,
+        49.33125000000001,
+        7.742500000000007
+      ],
+      "color": "#A9A9A9",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_58",
+      "offset_points": [
+        0,
+        2
+      ]
+    },
+    {
+      "key": {
+        "text": "Canis Minor",
+        "ha": "center",
+        "va": "bottom",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 8.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        49.792500000000004,
+        6.0512500000000005,
+        0.11375
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -24.896250000000038,
+        -1.663750199999896
+      ],
+      "bbox_from_baseline_svg_pt": [
+        2.842170943040401e-14,
+        -6.078749800000111,
+        49.79250000000002,
+        7.742500000000007
+      ],
+      "color": "#A9A9A9",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_59",
+      "offset_points": [
+        0,
+        2
+      ]
+    },
+    {
+      "key": {
+        "text": "Capricornus",
+        "ha": "center",
+        "va": "bottom",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 8.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        49.925000000000004,
+        7.60125,
+        1.66375
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -24.962499999999977,
+        -1.6637497999998914
+      ],
+      "bbox_from_baseline_svg_pt": [
+        0.0,
+        -6.0787502000001155,
+        49.924999999999955,
+        7.742500000000007
+      ],
+      "color": "#A9A9A9",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_60",
+      "offset_points": [
+        0,
+        2
+      ]
+    },
+    {
+      "key": {
+        "text": "Carina",
+        "ha": "center",
+        "va": "bottom",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 8.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        27.19625,
+        6.0512500000000005,
+        0.11375
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -13.598125000000039,
+        -1.6637501999998676
+      ],
+      "bbox_from_baseline_svg_pt": [
+        5.684341886080802e-14,
+        -6.078749800000139,
+        27.196249999999964,
+        7.742500000000007
+      ],
+      "color": "#A9A9A9",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_61",
+      "offset_points": [
+        0,
+        2
+      ]
+    },
+    {
+      "key": {
+        "text": "Cassiopeia",
+        "ha": "center",
+        "va": "bottom",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 8.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        43.66125,
+        7.60125,
+        1.66375
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -21.830625000000026,
+        -1.6637499999998653
+      ],
+      "bbox_from_baseline_svg_pt": [
+        2.842170943040401e-14,
+        -6.0787500000001415,
+        43.661249999999995,
+        7.742500000000007
+      ],
+      "color": "#A9A9A9",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_62",
+      "offset_points": [
+        0,
+        2
+      ]
+    },
+    {
+      "key": {
+        "text": "Centaurus",
+        "ha": "center",
+        "va": "bottom",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 8.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        42.2275,
+        6.0512500000000005,
+        0.11375
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -21.113749999999982,
+        -1.6637499999998795
+      ],
+      "bbox_from_baseline_svg_pt": [
+        0.0,
+        -6.078750000000127,
+        42.227499999999964,
+        7.742500000000007
+      ],
+      "color": "#A9A9A9",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_63",
+      "offset_points": [
+        0,
+        2
+      ]
+    },
+    {
+      "key": {
+        "text": "Cepheus",
+        "ha": "center",
+        "va": "bottom",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 8.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        35.1225,
+        7.742500000000001,
+        1.66375
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -17.561249999999973,
+        -1.6637499999998724
+      ],
+      "bbox_from_baseline_svg_pt": [
+        0.0,
+        -6.078750000000134,
+        35.122499999999945,
+        7.742500000000007
+      ],
+      "color": "#A9A9A9",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_64",
+      "offset_points": [
+        0,
+        2
+      ]
+    },
+    {
+      "key": {
+        "text": "Cetus",
+        "ha": "center",
+        "va": "bottom",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 8.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        23.32875,
+        6.0512500000000005,
+        0.11375
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -11.664375000000007,
+        -1.6637499999998795
+      ],
+      "bbox_from_baseline_svg_pt": [
+        0.0,
+        -6.078750000000127,
+        23.328750000000014,
+        7.742500000000007
+      ],
+      "color": "#A9A9A9",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_65",
+      "offset_points": [
+        0,
+        2
+      ]
+    },
+    {
+      "key": {
+        "text": "Chamaeleon",
+        "ha": "center",
+        "va": "bottom",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 8.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        50.3975,
+        6.1925,
+        0.11375
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -25.198750000000018,
+        -1.6637499999998795
+      ],
+      "bbox_from_baseline_svg_pt": [
+        0.0,
+        -6.078750000000127,
+        50.397500000000036,
+        7.742500000000007
+      ],
+      "color": "#A9A9A9",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_66",
+      "offset_points": [
+        0,
+        2
+      ]
+    },
+    {
+      "key": {
+        "text": "Circinus",
+        "ha": "center",
+        "va": "bottom",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 8.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        33.9525,
+        6.0512500000000005,
+        0.11375
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -16.976249999999993,
+        -1.6637495999999032
+      ],
+      "bbox_from_baseline_svg_pt": [
+        0.0,
+        -6.078750400000104,
+        33.952499999999986,
+        7.742500000000007
+      ],
+      "color": "#A9A9A9",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_67",
+      "offset_points": [
+        0,
+        2
+      ]
+    },
+    {
+      "key": {
+        "text": "Columba",
+        "ha": "center",
+        "va": "bottom",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 8.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        36.12625,
+        6.1925,
+        0.11375
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -18.06312500000007,
+        -1.6637495999999032
+      ],
+      "bbox_from_baseline_svg_pt": [
+        5.684341886080802e-14,
+        -6.078750400000104,
+        36.12625000000003,
+        7.742500000000007
+      ],
+      "color": "#A9A9A9",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_68",
+      "offset_points": [
+        0,
+        2
+      ]
+    },
+    {
+      "key": {
+        "text": "Coma Berenices",
+        "ha": "center",
+        "va": "bottom",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 8.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        66.04,
+        6.0512500000000005,
+        0.11375
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -33.02000000000004,
+        -1.6637501999998676
+      ],
+      "bbox_from_baseline_svg_pt": [
+        5.684341886080802e-14,
+        -6.078749800000139,
+        66.03999999999996,
+        7.742500000000007
+      ],
+      "color": "#A9A9A9",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_69",
+      "offset_points": [
+        0,
+        2
+      ]
+    },
+    {
+      "key": {
+        "text": "Corona Austrina",
+        "ha": "center",
+        "va": "bottom",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 8.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        66.5975,
+        6.0512500000000005,
+        0.11375
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -33.29874999999993,
+        -1.6637499999998795
+      ],
+      "bbox_from_baseline_svg_pt": [
+        -1.1368683772161603e-13,
+        -6.078750000000127,
+        66.59750000000008,
+        7.742500000000007
+      ],
+      "color": "#A9A9A9",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_70",
+      "offset_points": [
+        0,
+        2
+      ]
+    },
+    {
+      "key": {
+        "text": "Corona Borealis",
+        "ha": "center",
+        "va": "bottom",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 8.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        65.28875000000001,
+        6.1925,
+        0.11375
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -32.644375000000025,
+        -1.6637503999998842
+      ],
+      "bbox_from_baseline_svg_pt": [
+        0.0,
+        -6.078749600000123,
+        65.28875000000005,
+        7.742500000000007
+      ],
+      "color": "#A9A9A9",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_71",
+      "offset_points": [
+        0,
+        2
+      ]
+    },
+    {
+      "key": {
+        "text": "Corvus",
+        "ha": "center",
+        "va": "bottom",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 8.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        28.53875,
+        6.0512500000000005,
+        0.11375
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -14.269375000000025,
+        -1.6637503999999126
+      ],
+      "bbox_from_baseline_svg_pt": [
+        0.0,
+        -6.078749600000094,
+        28.53875000000005,
+        7.742500000000007
+      ],
+      "color": "#A9A9A9",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_72",
+      "offset_points": [
+        0,
+        2
+      ]
+    },
+    {
+      "key": {
+        "text": "Crater",
+        "ha": "center",
+        "va": "bottom",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 8.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        26.48875,
+        6.0512500000000005,
+        0.11375
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -13.244374999999991,
+        -1.6637499999998795
+      ],
+      "bbox_from_baseline_svg_pt": [
+        0.0,
+        -6.078750000000127,
+        26.488749999999982,
+        7.742500000000007
+      ],
+      "color": "#A9A9A9",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_73",
+      "offset_points": [
+        0,
+        2
+      ]
+    },
+    {
+      "key": {
+        "text": "Crux",
+        "ha": "center",
+        "va": "bottom",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 8.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        19.60875,
+        6.0512500000000005,
+        0.11375
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -9.804374999999993,
+        -1.6637495999999032
+      ],
+      "bbox_from_baseline_svg_pt": [
+        0.0,
+        -6.078750400000104,
+        19.608749999999986,
+        7.742500000000007
+      ],
+      "color": "#A9A9A9",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_74",
+      "offset_points": [
+        0,
+        2
+      ]
+    },
+    {
+      "key": {
+        "text": "Cygnus",
+        "ha": "center",
+        "va": "bottom",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 8.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        30.1725,
+        7.715,
+        1.7775
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -15.08624999999995,
+        -1.777499599999885
+      ],
+      "bbox_from_baseline_svg_pt": [
+        0.0,
+        -5.965000400000122,
+        30.1724999999999,
+        7.742500000000007
+      ],
+      "color": "#A9A9A9",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_75",
+      "offset_points": [
+        0,
+        2
+      ]
+    },
+    {
+      "key": {
+        "text": "Delphinus",
+        "ha": "center",
+        "va": "bottom",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 8.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        40.95,
+        7.742500000000001,
+        1.66375
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -20.475000000000023,
+        -1.663749999999908
+      ],
+      "bbox_from_baseline_svg_pt": [
+        0.0,
+        -6.078750000000099,
+        40.950000000000045,
+        7.742500000000007
+      ],
+      "color": "#A9A9A9",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_76",
+      "offset_points": [
+        0,
+        2
+      ]
+    },
+    {
+      "key": {
+        "text": "Dorado",
+        "ha": "center",
+        "va": "bottom",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 8.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        29.76125,
+        6.1925,
+        0.11375
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -14.88062499999998,
+        -1.6637503999999126
+      ],
+      "bbox_from_baseline_svg_pt": [
+        -2.842170943040401e-14,
+        -6.078749600000094,
+        29.761250000000018,
+        7.742500000000007
+      ],
+      "color": "#A9A9A9",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_77",
+      "offset_points": [
+        0,
+        2
+      ]
+    },
+    {
+      "key": {
+        "text": "Draco",
+        "ha": "center",
+        "va": "bottom",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 8.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        24.30375,
+        5.94625,
+        0.11375
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -12.151875000000018,
+        -1.6637495999999032
+      ],
+      "bbox_from_baseline_svg_pt": [
+        0.0,
+        -6.078750400000104,
+        24.303750000000036,
+        7.742500000000007
+      ],
+      "color": "#A9A9A9",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_78",
+      "offset_points": [
+        0,
+        2
+      ]
+    },
+    {
+      "key": {
+        "text": "Equuleus",
+        "ha": "center",
+        "va": "bottom",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 8.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        37.8175,
+        7.742500000000001,
+        1.66375
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -18.908750000000055,
+        -1.663750199999896
+      ],
+      "bbox_from_baseline_svg_pt": [
+        0.0,
+        -6.078749800000111,
+        37.81750000000011,
+        7.742500000000007
+      ],
+      "color": "#A9A9A9",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_79",
+      "offset_points": [
+        0,
+        2
+      ]
+    },
+    {
+      "key": {
+        "text": "Eridanus",
+        "ha": "center",
+        "va": "bottom",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 8.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        36.52375,
+        6.1925,
+        0.11375
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -18.261875000000003,
+        -1.6637499999998795
+      ],
+      "bbox_from_baseline_svg_pt": [
+        0.0,
+        -6.078750000000127,
+        36.52375000000001,
+        7.742500000000007
+      ],
+      "color": "#A9A9A9",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_80",
+      "offset_points": [
+        0,
+        2
+      ]
+    },
+    {
+      "key": {
+        "text": "Fornax",
+        "ha": "center",
+        "va": "bottom",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 8.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        28.185000000000002,
+        5.94625,
+        0.11375
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -14.092500000000044,
+        -1.6637503999998557
+      ],
+      "bbox_from_baseline_svg_pt": [
+        4.263256414560601e-14,
+        -6.078749600000151,
+        28.184999999999988,
+        7.742500000000007
+      ],
+      "color": "#A9A9A9",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_81",
+      "offset_points": [
+        0,
+        2
+      ]
+    },
+    {
+      "key": {
+        "text": "Gemini",
+        "ha": "center",
+        "va": "bottom",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 8.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        28.9825,
+        6.0512500000000005,
+        0.11375
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -14.491250000000065,
+        -1.6637501999998676
+      ],
+      "bbox_from_baseline_svg_pt": [
+        5.684341886080802e-14,
+        -6.078749800000139,
+        28.982500000000016,
+        7.742500000000007
+      ],
+      "color": "#A9A9A9",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_82",
+      "offset_points": [
+        0,
+        2
+      ]
+    },
+    {
+      "key": {
+        "text": "Grus",
+        "ha": "center",
+        "va": "bottom",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 8.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        19.4725,
+        6.0512500000000005,
+        0.11375
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -9.736250000000041,
+        -1.6637501999999245
+      ],
+      "bbox_from_baseline_svg_pt": [
+        0.0,
+        -6.078749800000082,
+        19.472500000000082,
+        7.742500000000007
+      ],
+      "color": "#A9A9A9",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_83",
+      "offset_points": [
+        0,
+        2
+      ]
+    },
+    {
+      "key": {
+        "text": "Hercules",
+        "ha": "center",
+        "va": "bottom",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 8.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        36.566250000000004,
+        6.1925,
+        0.11375
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -18.28312500000004,
+        -1.6637499999998795
+      ],
+      "bbox_from_baseline_svg_pt": [
+        0.0,
+        -6.078750000000127,
+        36.56625000000008,
+        7.742500000000007
+      ],
+      "color": "#A9A9A9",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_84",
+      "offset_points": [
+        0,
+        2
+      ]
+    },
+    {
+      "key": {
+        "text": "Horologium",
+        "ha": "center",
+        "va": "bottom",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 8.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        48.22625,
+        7.85625,
+        1.7775
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -24.113125000000053,
+        -1.7775001999998494
+      ],
+      "bbox_from_baseline_svg_pt": [
+        5.684341886080802e-14,
+        -6.078749800000139,
+        48.22624999999999,
+        7.856249999999989
+      ],
+      "color": "#A9A9A9",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_85",
+      "offset_points": [
+        0,
+        2
+      ]
+    },
+    {
+      "key": {
+        "text": "Hydra",
+        "ha": "center",
+        "va": "bottom",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 8.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        25.21125,
+        7.85625,
+        1.7775
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -12.605625000000032,
+        -1.7774999999998613
+      ],
+      "bbox_from_baseline_svg_pt": [
+        5.684341886080802e-14,
+        -6.078750000000127,
+        25.21124999999995,
+        7.856249999999989
+      ],
+      "color": "#A9A9A9",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_86",
+      "offset_points": [
+        0,
+        2
+      ]
+    },
+    {
+      "key": {
+        "text": "Hydrus",
+        "ha": "center",
+        "va": "bottom",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 8.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        29.69875,
+        7.85625,
+        1.7775
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -14.849375000000009,
+        -1.777499599999885
+      ],
+      "bbox_from_baseline_svg_pt": [
+        1.4210854715202004e-14,
+        -6.078750400000104,
+        29.69874999999999,
+        7.856250000000003
+      ],
+      "color": "#A9A9A9",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_87",
+      "offset_points": [
+        0,
+        2
+      ]
+    },
+    {
+      "key": {
+        "text": "Indus",
+        "ha": "center",
+        "va": "bottom",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 8.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        22.69125,
+        6.1925,
+        0.11375
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -11.345625000000041,
+        -1.6637499999998795
+      ],
+      "bbox_from_baseline_svg_pt": [
+        0.0,
+        -6.078750000000127,
+        22.691250000000082,
+        7.742500000000007
+      ],
+      "color": "#A9A9A9",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_88",
+      "offset_points": [
+        0,
+        2
+      ]
+    },
+    {
+      "key": {
+        "text": "Lacerta",
+        "ha": "center",
+        "va": "bottom",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 8.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        31.10625,
+        5.94625,
+        0.11375
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -15.553124999999909,
+        -1.6637497999998772
+      ],
+      "bbox_from_baseline_svg_pt": [
+        -1.1368683772161603e-13,
+        -6.07875020000013,
+        31.106250000000045,
+        7.742500000000007
+      ],
+      "color": "#A9A9A9",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_89",
+      "offset_points": [
+        0,
+        2
+      ]
+    },
+    {
+      "key": {
+        "text": "Leo",
+        "ha": "center",
+        "va": "bottom",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 8.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        14.86375,
+        5.94625,
+        0.11375
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -7.431875000000048,
+        -1.663749999999908
+      ],
+      "bbox_from_baseline_svg_pt": [
+        5.684341886080802e-14,
+        -6.078750000000099,
+        14.863749999999982,
+        7.742500000000007
+      ],
+      "color": "#A9A9A9",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_90",
+      "offset_points": [
+        0,
+        2
+      ]
+    },
+    {
+      "key": {
+        "text": "Leo Minor",
+        "ha": "center",
+        "va": "bottom",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 8.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        41.948750000000004,
+        6.0,
+        0.11375
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -20.974375000000066,
+        -1.6637495999998748
+      ],
+      "bbox_from_baseline_svg_pt": [
+        5.684341886080802e-14,
+        -6.078750400000132,
+        41.94875000000002,
+        7.742500000000007
+      ],
+      "color": "#A9A9A9",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_91",
+      "offset_points": [
+        0,
+        2
+      ]
+    },
+    {
+      "key": {
+        "text": "Lepus",
+        "ha": "center",
+        "va": "bottom",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 8.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        24.42625,
+        7.49625,
+        1.66375
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -12.213125000000048,
+        -1.6637501999999245
+      ],
+      "bbox_from_baseline_svg_pt": [
+        5.684341886080802e-14,
+        -6.078749800000082,
+        24.426249999999982,
+        7.742500000000007
+      ],
+      "color": "#A9A9A9",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_92",
+      "offset_points": [
+        0,
+        2
+      ]
+    },
+    {
+      "key": {
+        "text": "Libra",
+        "ha": "center",
+        "va": "bottom",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 8.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        21.58625,
+        6.1925,
+        0.11375
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -10.793125000000032,
+        -1.6637503999998557
+      ],
+      "bbox_from_baseline_svg_pt": [
+        5.684341886080802e-14,
+        -6.078749600000151,
+        21.58624999999995,
+        7.742500000000007
+      ],
+      "color": "#A9A9A9",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_93",
+      "offset_points": [
+        0,
+        2
+      ]
+    },
+    {
+      "key": {
+        "text": "Lupus",
+        "ha": "center",
+        "va": "bottom",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 8.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        24.84375,
+        7.49625,
+        1.66375
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -12.421875000000057,
+        -1.6637495999998464
+      ],
+      "bbox_from_baseline_svg_pt": [
+        5.684341886080802e-14,
+        -6.07875040000016,
+        24.84375,
+        7.742500000000007
+      ],
+      "color": "#A9A9A9",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_94",
+      "offset_points": [
+        0,
+        2
+      ]
+    },
+    {
+      "key": {
+        "text": "Lynx",
+        "ha": "center",
+        "va": "bottom",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 8.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        19.35625,
+        7.61,
+        1.7775
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -9.678125000000023,
+        -1.7774995999998708
+      ],
+      "bbox_from_baseline_svg_pt": [
+        0.0,
+        -5.965000400000136,
+        19.356250000000045,
+        7.742500000000007
+      ],
+      "color": "#A9A9A9",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_95",
+      "offset_points": [
+        0,
+        2
+      ]
+    },
+    {
+      "key": {
+        "text": "Lyra",
+        "ha": "center",
+        "va": "bottom",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 8.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        18.28625,
+        7.61,
+        1.7775
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -9.143125000000055,
+        -1.7774997999998732
+      ],
+      "bbox_from_baseline_svg_pt": [
+        0.0,
+        -5.965000200000134,
+        18.28625000000011,
+        7.742500000000007
+      ],
+      "color": "#A9A9A9",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_96",
+      "offset_points": [
+        0,
+        2
+      ]
+    },
+    {
+      "key": {
+        "text": "Mensa",
+        "ha": "center",
+        "va": "bottom",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 8.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        26.95375,
+        5.94625,
+        0.11375
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -13.476874999999978,
+        -1.6637503999998557
+      ],
+      "bbox_from_baseline_svg_pt": [
+        -2.842170943040401e-14,
+        -6.078749600000151,
+        26.953750000000014,
+        7.742500000000007
+      ],
+      "color": "#A9A9A9",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_97",
+      "offset_points": [
+        0,
+        2
+      ]
+    },
+    {
+      "key": {
+        "text": "Microscopium",
+        "ha": "center",
+        "va": "bottom",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 8.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        57.69,
+        7.55,
+        1.66375
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -28.845000000000027,
+        -1.6637501999998676
+      ],
+      "bbox_from_baseline_svg_pt": [
+        0.0,
+        -6.078749800000139,
+        57.690000000000055,
+        7.742500000000007
+      ],
+      "color": "#A9A9A9",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_98",
+      "offset_points": [
+        0,
+        2
+      ]
+    },
+    {
+      "key": {
+        "text": "Monoceros",
+        "ha": "center",
+        "va": "bottom",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 8.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        44.93625,
+        5.94625,
+        0.11375
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -22.468125000000015,
+        -1.6637499999998795
+      ],
+      "bbox_from_baseline_svg_pt": [
+        2.842170943040401e-14,
+        -6.078750000000127,
+        44.93624999999997,
+        7.742500000000007
+      ],
+      "color": "#A9A9A9",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_99",
+      "offset_points": [
+        0,
+        2
+      ]
+    },
+    {
+      "key": {
+        "text": "Musca",
+        "ha": "center",
+        "va": "bottom",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 8.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        26.69875,
+        5.94625,
+        0.11375
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -13.349375000000009,
+        -1.6637499999998795
+      ],
+      "bbox_from_baseline_svg_pt": [
+        0.0,
+        -6.078750000000127,
+        26.698750000000018,
+        7.742500000000007
+      ],
+      "color": "#A9A9A9",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_100",
+      "offset_points": [
+        0,
+        2
+      ]
+    },
+    {
+      "key": {
+        "text": "Norma",
+        "ha": "center",
+        "va": "bottom",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 8.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        27.99625,
+        5.94625,
+        0.11375
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -13.998125000000073,
+        -1.6637499999998795
+      ],
+      "bbox_from_baseline_svg_pt": [
+        5.684341886080802e-14,
+        -6.078750000000127,
+        27.996250000000032,
+        7.742500000000007
+      ],
+      "color": "#A9A9A9",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_101",
+      "offset_points": [
+        0,
+        2
+      ]
+    },
+    {
+      "key": {
+        "text": "Octans",
+        "ha": "center",
+        "va": "bottom",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 8.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        28.28125,
+        6.0512500000000005,
+        0.11375
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -14.140625000000114,
+        -1.6637499999998795
+      ],
+      "bbox_from_baseline_svg_pt": [
+        1.1368683772161603e-13,
+        -6.078750000000127,
+        28.28125,
+        7.742500000000007
+      ],
+      "color": "#A9A9A9",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_102",
+      "offset_points": [
+        0,
+        2
+      ]
+    },
+    {
+      "key": {
+        "text": "Ophiuchus",
+        "ha": "center",
+        "va": "bottom",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 8.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        43.43375,
+        7.742500000000001,
+        1.66375
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -21.716875000000073,
+        -1.6637499999998795
+      ],
+      "bbox_from_baseline_svg_pt": [
+        1.1368683772161603e-13,
+        -6.078750000000127,
+        43.43374999999992,
+        7.742500000000007
+      ],
+      "color": "#A9A9A9",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_103",
+      "offset_points": [
+        0,
+        2
+      ]
+    },
+    {
+      "key": {
+        "text": "Orion",
+        "ha": "center",
+        "va": "bottom",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 8.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        22.91,
+        6.0512500000000005,
+        0.11375
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -11.454999999999984,
+        -1.663749999999908
+      ],
+      "bbox_from_baseline_svg_pt": [
+        -2.842170943040401e-14,
+        -6.078750000000099,
+        22.910000000000025,
+        7.742500000000007
+      ],
+      "color": "#A9A9A9",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_104",
+      "offset_points": [
+        0,
+        2
+      ]
+    },
+    {
+      "key": {
+        "text": "Pavo",
+        "ha": "center",
+        "va": "bottom",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 8.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        19.12875,
+        5.94625,
+        0.11375
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -9.564375000000041,
+        -1.6637499999998226
+      ],
+      "bbox_from_baseline_svg_pt": [
+        0.0,
+        -6.078750000000184,
+        19.128750000000082,
+        7.742500000000007
+      ],
+      "color": "#A9A9A9",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_105",
+      "offset_points": [
+        0,
+        2
+      ]
+    },
+    {
+      "key": {
+        "text": "Pegasus",
+        "ha": "center",
+        "va": "bottom",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 8.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        33.011250000000004,
+        7.61,
+        1.7775
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -16.50562500000001,
+        -1.7774999999999181
+      ],
+      "bbox_from_baseline_svg_pt": [
+        0.0,
+        -5.965000000000089,
+        33.01125000000002,
+        7.742500000000007
+      ],
+      "color": "#A9A9A9",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_106",
+      "offset_points": [
+        0,
+        2
+      ]
+    },
+    {
+      "key": {
+        "text": "Perseus",
+        "ha": "center",
+        "va": "bottom",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 8.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        31.67875,
+        5.94625,
+        0.11375
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -15.839375000000004,
+        -1.6637501999999245
+      ],
+      "bbox_from_baseline_svg_pt": [
+        0.0,
+        -6.078749800000082,
+        31.678749999999994,
+        7.742500000000007
+      ],
+      "color": "#A9A9A9",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_107",
+      "offset_points": [
+        0,
+        2
+      ]
+    },
+    {
+      "key": {
+        "text": "Phoenix",
+        "ha": "center",
+        "va": "bottom",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 8.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        32.30875,
+        6.1925,
+        0.11375
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -16.154375000000044,
+        -1.6637497999998914
+      ],
+      "bbox_from_baseline_svg_pt": [
+        4.263256414560601e-14,
+        -6.0787502000001155,
+        32.30875,
+        7.742500000000007
+      ],
+      "color": "#A9A9A9",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_108",
+      "offset_points": [
+        0,
+        2
+      ]
+    },
+    {
+      "key": {
+        "text": "Pictor",
+        "ha": "center",
+        "va": "bottom",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 8.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        24.27625,
+        6.0,
+        0.11375
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -12.138125000000002,
+        -1.6637503999998557
+      ],
+      "bbox_from_baseline_svg_pt": [
+        0.0,
+        -6.078749600000151,
+        24.276250000000005,
+        7.742500000000007
+      ],
+      "color": "#A9A9A9",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_109",
+      "offset_points": [
+        0,
+        2
+      ]
+    },
+    {
+      "key": {
+        "text": "Pisces",
+        "ha": "center",
+        "va": "bottom",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 8.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        25.36625,
+        6.0,
+        0.11375
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -12.683125000000004,
+        -1.663749999999908
+      ],
+      "bbox_from_baseline_svg_pt": [
+        7.105427357601002e-15,
+        -6.078750000000099,
+        25.366249999999994,
+        7.742500000000007
+      ],
+      "color": "#A9A9A9",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_110",
+      "offset_points": [
+        0,
+        2
+      ]
+    },
+    {
+      "key": {
+        "text": "Piscis Austrinus",
+        "ha": "center",
+        "va": "bottom",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 8.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        64.775,
+        6.0,
+        0.11375
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -32.387500000000045,
+        -1.6637497999998345
+      ],
+      "bbox_from_baseline_svg_pt": [
+        0.0,
+        -6.078750200000172,
+        64.77500000000009,
+        7.742500000000007
+      ],
+      "color": "#A9A9A9",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_111",
+      "offset_points": [
+        0,
+        2
+      ]
+    },
+    {
+      "key": {
+        "text": "Puppis",
+        "ha": "center",
+        "va": "bottom",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 8.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        27.44125,
+        7.55,
+        1.66375
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -13.720625000000013,
+        -1.6637499999998795
+      ],
+      "bbox_from_baseline_svg_pt": [
+        0.0,
+        -6.078750000000127,
+        27.441249999999997,
+        7.742500000000007
+      ],
+      "color": "#A9A9A9",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_112",
+      "offset_points": [
+        0,
+        2
+      ]
+    },
+    {
+      "key": {
+        "text": "Pyxis",
+        "ha": "center",
+        "va": "bottom",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 8.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        21.0775,
+        7.66375,
+        1.7775
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -10.53875000000005,
+        -1.7775003999998944
+      ],
+      "bbox_from_baseline_svg_pt": [
+        5.684341886080802e-14,
+        -5.964999600000112,
+        21.077499999999986,
+        7.742500000000007
+      ],
+      "color": "#A9A9A9",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_113",
+      "offset_points": [
+        0,
+        2
+      ]
+    },
+    {
+      "key": {
+        "text": "Reticulum",
+        "ha": "center",
+        "va": "bottom",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 8.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        41.4625,
+        6.1925,
+        0.11375
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -20.731250000000017,
+        -1.6637499999998795
+      ],
+      "bbox_from_baseline_svg_pt": [
+        2.842170943040401e-14,
+        -6.078750000000127,
+        41.46249999999998,
+        7.742500000000007
+      ],
+      "color": "#A9A9A9",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_114",
+      "offset_points": [
+        0,
+        2
+      ]
+    },
+    {
+      "key": {
+        "text": "Sagitta",
+        "ha": "center",
+        "va": "bottom",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 8.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        29.13,
+        7.715,
+        1.7775
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -14.565000000000168,
+        -1.777500399999866
+      ],
+      "bbox_from_baseline_svg_pt": [
+        1.1368683772161603e-13,
+        -5.964999600000141,
+        29.13000000000011,
+        7.742500000000007
+      ],
+      "color": "#A9A9A9",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_115",
+      "offset_points": [
+        0,
+        2
+      ]
+    },
+    {
+      "key": {
+        "text": "Sagittarius",
+        "ha": "center",
+        "va": "bottom",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 8.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        44.77,
+        7.715,
+        1.7775
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -22.38499999999999,
+        -1.777499599999885
+      ],
+      "bbox_from_baseline_svg_pt": [
+        0.0,
+        -5.965000400000122,
+        44.76999999999998,
+        7.742500000000007
+      ],
+      "color": "#A9A9A9",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_116",
+      "offset_points": [
+        0,
+        2
+      ]
+    },
+    {
+      "key": {
+        "text": "Scorpius",
+        "ha": "center",
+        "va": "bottom",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 8.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        35.5375,
+        7.60125,
+        1.66375
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -17.768750000000068,
+        -1.6637499999998795
+      ],
+      "bbox_from_baseline_svg_pt": [
+        5.684341886080802e-14,
+        -6.078750000000127,
+        35.537499999999966,
+        7.742500000000007
+      ],
+      "color": "#A9A9A9",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_117",
+      "offset_points": [
+        0,
+        2
+      ]
+    },
+    {
+      "key": {
+        "text": "Sculptor",
+        "ha": "center",
+        "va": "bottom",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 8.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        34.6475,
+        7.742500000000001,
+        1.66375
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -17.323750000000032,
+        -1.6637495999999032
+      ],
+      "bbox_from_baseline_svg_pt": [
+        2.842170943040401e-14,
+        -6.078750400000104,
+        34.64750000000001,
+        7.742500000000007
+      ],
+      "color": "#A9A9A9",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_118",
+      "offset_points": [
+        0,
+        2
+      ]
+    },
+    {
+      "key": {
+        "text": "Scutum",
+        "ha": "center",
+        "va": "bottom",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 8.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        31.06625,
+        6.0512500000000005,
+        0.11375
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -15.533125000000041,
+        -1.6637503999999126
+      ],
+      "bbox_from_baseline_svg_pt": [
+        0.0,
+        -6.078749600000094,
+        31.066250000000082,
+        7.742500000000007
+      ],
+      "color": "#A9A9A9",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_119",
+      "offset_points": [
+        0,
+        2
+      ]
+    },
+    {
+      "key": {
+        "text": "Serpens Caput",
+        "ha": "center",
+        "va": "bottom",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 8.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        60.075,
+        7.60125,
+        1.66375
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -30.03750000000008,
+        -1.6637499999998795
+      ],
+      "bbox_from_baseline_svg_pt": [
+        5.684341886080802e-14,
+        -6.078750000000127,
+        60.075000000000045,
+        7.742500000000007
+      ],
+      "color": "#A9A9A9",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_120",
+      "offset_points": [
+        0,
+        2
+      ]
+    },
+    {
+      "key": {
+        "text": "Serpens Cauda",
+        "ha": "center",
+        "va": "bottom",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 8.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        61.63,
+        7.742500000000001,
+        1.66375
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -30.815000000000055,
+        -1.6637499999998795
+      ],
+      "bbox_from_baseline_svg_pt": [
+        5.684341886080802e-14,
+        -6.078750000000127,
+        61.63000000000005,
+        7.742500000000007
+      ],
+      "color": "#A9A9A9",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_121",
+      "offset_points": [
+        0,
+        2
+      ]
+    },
+    {
+      "key": {
+        "text": "Sextans",
+        "ha": "center",
+        "va": "bottom",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 8.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        31.96875,
+        6.0512500000000005,
+        0.11375
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -15.98437500000017,
+        -1.663749799999863
+      ],
+      "bbox_from_baseline_svg_pt": [
+        1.7053025658242404e-13,
+        -6.078750200000144,
+        31.96875,
+        7.742500000000007
+      ],
+      "color": "#A9A9A9",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_122",
+      "offset_points": [
+        0,
+        2
+      ]
+    },
+    {
+      "key": {
+        "text": "Taurus",
+        "ha": "center",
+        "va": "bottom",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 8.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        27.72,
+        5.94625,
+        0.11375
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -13.860000000000014,
+        -1.663749999999908
+      ],
+      "bbox_from_baseline_svg_pt": [
+        2.842170943040401e-14,
+        -6.078750000000099,
+        27.71999999999997,
+        7.742500000000007
+      ],
+      "color": "#A9A9A9",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_123",
+      "offset_points": [
+        0,
+        2
+      ]
+    },
+    {
+      "key": {
+        "text": "Telescopium",
+        "ha": "center",
+        "va": "bottom",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 8.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        50.565,
+        7.742500000000001,
+        1.66375
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -25.282499999999914,
+        -1.6637495999999032
+      ],
+      "bbox_from_baseline_svg_pt": [
+        -1.1368683772161603e-13,
+        -6.078750400000104,
+        50.565000000000055,
+        7.742500000000007
+      ],
+      "color": "#A9A9A9",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_124",
+      "offset_points": [
+        0,
+        2
+      ]
+    },
+    {
+      "key": {
+        "text": "Triangulum",
+        "ha": "center",
+        "va": "bottom",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 8.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        47.2125,
+        7.85625,
+        1.7775
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -23.60624999999996,
+        -1.777499599999885
+      ],
+      "bbox_from_baseline_svg_pt": [
+        -4.263256414560601e-14,
+        -6.078750400000104,
+        47.212500000000006,
+        7.856249999999989
+      ],
+      "color": "#A9A9A9",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_125",
+      "offset_points": [
+        0,
+        2
+      ]
+    },
+    {
+      "key": {
+        "text": "Triangulum Australe",
+        "ha": "center",
+        "va": "bottom",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 8.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        83.8925,
+        7.85625,
+        1.7775
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -41.94625000000002,
+        -1.7774999999999181
+      ],
+      "bbox_from_baseline_svg_pt": [
+        0.0,
+        -6.0787500000000705,
+        83.89250000000004,
+        7.856250000000003
+      ],
+      "color": "#A9A9A9",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_126",
+      "offset_points": [
+        0,
+        2
+      ]
+    },
+    {
+      "key": {
+        "text": "Tucana",
+        "ha": "center",
+        "va": "bottom",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 8.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        29.66125,
+        5.94625,
+        0.11375
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -14.830625000000168,
+        -1.6637499999998795
+      ],
+      "bbox_from_baseline_svg_pt": [
+        1.1368683772161603e-13,
+        -6.078750000000127,
+        29.66125000000011,
+        7.742500000000007
+      ],
+      "color": "#A9A9A9",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_127",
+      "offset_points": [
+        0,
+        2
+      ]
+    },
+    {
+      "key": {
+        "text": "Ursa Major",
+        "ha": "center",
+        "va": "bottom",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 8.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        46.065,
+        7.66375,
+        1.7775
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -23.032500000000027,
+        -1.7775001999998779
+      ],
+      "bbox_from_baseline_svg_pt": [
+        0.0,
+        -5.964999800000129,
+        46.065000000000055,
+        7.742500000000007
+      ],
+      "color": "#A9A9A9",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_128",
+      "offset_points": [
+        0,
+        2
+      ]
+    },
+    {
+      "key": {
+        "text": "Ursa Minor",
+        "ha": "center",
+        "va": "bottom",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 8.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        46.52625,
+        6.0,
+        0.11375
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -23.26312500000006,
+        -1.6637499999998795
+      ],
+      "bbox_from_baseline_svg_pt": [
+        5.684341886080802e-14,
+        -6.078750000000127,
+        46.526250000000005,
+        7.742500000000007
+      ],
+      "color": "#A9A9A9",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_129",
+      "offset_points": [
+        0,
+        2
+      ]
+    },
+    {
+      "key": {
+        "text": "Vela",
+        "ha": "center",
+        "va": "bottom",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 8.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        17.111250000000002,
+        6.1925,
+        0.11375
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -8.555624999999964,
+        -1.6637497999998914
+      ],
+      "bbox_from_baseline_svg_pt": [
+        -5.684341886080802e-14,
+        -6.0787502000001155,
+        17.11125000000004,
+        7.742500000000007
+      ],
+      "color": "#A9A9A9",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_130",
+      "offset_points": [
+        0,
+        2
+      ]
+    },
+    {
+      "key": {
+        "text": "Virgo",
+        "ha": "center",
+        "va": "bottom",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 8.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        21.9575,
+        7.66375,
+        1.7775
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -10.978750000000048,
+        -1.7774999999998897
+      ],
+      "bbox_from_baseline_svg_pt": [
+        5.684341886080802e-14,
+        -5.965000000000117,
+        21.957499999999982,
+        7.742500000000007
+      ],
+      "color": "#A9A9A9",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_131",
+      "offset_points": [
+        0,
+        2
+      ]
+    },
+    {
+      "key": {
+        "text": "Volans",
+        "ha": "center",
+        "va": "bottom",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 8.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        26.45,
+        6.1925,
+        0.11375
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -13.224999999999994,
+        -1.6637497999998914
+      ],
+      "bbox_from_baseline_svg_pt": [
+        0.0,
+        -6.0787502000001155,
+        26.450000000000017,
+        7.742500000000007
+      ],
+      "color": "#A9A9A9",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_132",
+      "offset_points": [
+        0,
+        2
+      ]
+    },
+    {
+      "key": {
+        "text": "Vulpecula",
+        "ha": "center",
+        "va": "bottom",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 8.0
+        }
+      },
+      "role": "annotation",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        39.79625,
+        7.742500000000001,
+        1.66375
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -19.89812500000005,
+        -1.6637501999998676
+      ],
+      "bbox_from_baseline_svg_pt": [
+        0.0,
+        -6.078749800000139,
+        39.7962500000001,
+        7.742500000000007
+      ],
+      "color": "#A9A9A9",
+      "alpha": 0.8,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_133",
+      "offset_points": [
+        0,
+        2
+      ]
+    },
+    {
+      "key": {
+        "text": "Star Map (2026-10-14 12:00 UTC)",
+        "ha": "center",
+        "va": "baseline",
+        "rotation": 0.0,
+        "rotation_mode": "default",
+        "font": {
+          "name": "DejaVu Serif",
+          "style": "normal",
+          "weight": "normal",
+          "stretch": "normal",
+          "size_pt": 12.0
+        }
+      },
+      "role": "title",
+      "font_sha256": "107244956e9962b9e96faccdc551825e0ae0898ae13737133e1b921a2fd35ffa",
+      "svg_renderer_width_height_descent_pt": [
+        208.749375,
+        11.61375,
+        2.495625
+      ],
+      "baseline_correction_from_public_text_anchor_svg_pt": [
+        -104.374687,
+        1.0302869668521453e-13
+      ],
+      "bbox_from_baseline_svg_pt": [
+        -4.999999987376214e-07,
+        -9.118125000000123,
+        208.749375,
+        11.613750000000039
+      ],
+      "color": "white",
+      "alpha": null,
+      "zorder": 3,
+      "clip_on": true,
+      "svg_source_group": "text_134",
+      "fixed_baseline_svg_pt": [
+        279.550313,
+        16.318125
+      ]
+    }
+  ],
+  "coverage": {
+    "total": 134,
+    "annotations": 114,
+    "fixed": 20,
+    "unique_keys": 134,
+    "all_font_sha_match": true,
+    "missing_metrics": [],
+    "public_measured_including_outside_ticks": 137,
+    "outside_locator_ticks_not_painted": [
+      "400",
+      "−100",
+      "100"
+    ]
+  },
+  "rules": [
+    "No source RA/Dec or star/line geometry in this template. Annotation anchors must originate in actual source helper calls.",
+    "Fixed-frame tick/spine geometry is legitimate reference frame metadata.",
+    "SVG parse is reference audit only, never adapter paint input.",
+    "This template does not imply browser glyph or visual acceptance."
+  ],
+  "drawn_ticks": {
+    "x": [
+      {
+        "value": 0.0,
+        "text": "0",
+        "segment_svg_pt": [
+          [
+            49.125,
+            465.838125
+          ],
+          [
+            49.125,
+            469.338125
+          ]
+        ],
+        "svg_style": "fill: #808080; stroke: #808080; stroke-width: 0.8",
+        "zorder": 1.5
+      },
+      {
+        "value": 50.0,
+        "text": "50",
+        "segment_svg_pt": [
+          [
+            142.125,
+            465.838125
+          ],
+          [
+            142.125,
+            469.338125
+          ]
+        ],
+        "svg_style": "fill: #808080; stroke: #808080; stroke-width: 0.8",
+        "zorder": 1.5
+      },
+      {
+        "value": 100.0,
+        "text": "100",
+        "segment_svg_pt": [
+          [
+            235.125,
+            465.838125
+          ],
+          [
+            235.125,
+            469.338125
+          ]
+        ],
+        "svg_style": "fill: #808080; stroke: #808080; stroke-width: 0.8",
+        "zorder": 1.5
+      },
+      {
+        "value": 150.0,
+        "text": "150",
+        "segment_svg_pt": [
+          [
+            328.125,
+            465.838125
+          ],
+          [
+            328.125,
+            469.338125
+          ]
+        ],
+        "svg_style": "fill: #808080; stroke: #808080; stroke-width: 0.8",
+        "zorder": 1.5
+      },
+      {
+        "value": 200.0,
+        "text": "200",
+        "segment_svg_pt": [
+          [
+            421.125,
+            465.838125
+          ],
+          [
+            421.125,
+            469.338125
+          ]
+        ],
+        "svg_style": "fill: #808080; stroke: #808080; stroke-width: 0.8",
+        "zorder": 1.5
+      },
+      {
+        "value": 250.0,
+        "text": "250",
+        "segment_svg_pt": [
+          [
+            514.125,
+            465.838125
+          ],
+          [
+            514.125,
+            469.338125
+          ]
+        ],
+        "svg_style": "fill: #808080; stroke: #808080; stroke-width: 0.8",
+        "zorder": 1.5
+      },
+      {
+        "value": 300.0,
+        "text": "300",
+        "segment_svg_pt": [
+          [
+            607.125,
+            465.838125
+          ],
+          [
+            607.125,
+            469.338125
+          ]
+        ],
+        "svg_style": "fill: #808080; stroke: #808080; stroke-width: 0.8",
+        "zorder": 1.5
+      },
+      {
+        "value": 350.0,
+        "text": "350",
+        "segment_svg_pt": [
+          [
+            700.125,
+            465.838125
+          ],
+          [
+            700.125,
+            469.338125
+          ]
+        ],
+        "svg_style": "fill: #808080; stroke: #808080; stroke-width: 0.8",
+        "zorder": 1.5
+      }
+    ],
+    "y": [
+      {
+        "value": -80.0,
+        "text": "−80",
+        "segment_svg_pt": [
+          [
+            49.125,
+            441.198125
+          ],
+          [
+            45.625,
+            441.198125
+          ]
+        ],
+        "svg_style": "fill: #808080; stroke: #808080; stroke-width: 0.8",
+        "zorder": 1.5
+      },
+      {
+        "value": -60.0,
+        "text": "−60",
+        "segment_svg_pt": [
+          [
+            49.125,
+            391.918125
+          ],
+          [
+            45.625,
+            391.918125
+          ]
+        ],
+        "svg_style": "fill: #808080; stroke: #808080; stroke-width: 0.8",
+        "zorder": 1.5
+      },
+      {
+        "value": -40.0,
+        "text": "−40",
+        "segment_svg_pt": [
+          [
+            49.125,
+            342.638125
+          ],
+          [
+            45.625,
+            342.638125
+          ]
+        ],
+        "svg_style": "fill: #808080; stroke: #808080; stroke-width: 0.8",
+        "zorder": 1.5
+      },
+      {
+        "value": -20.0,
+        "text": "−20",
+        "segment_svg_pt": [
+          [
+            49.125,
+            293.358125
+          ],
+          [
+            45.625,
+            293.358125
+          ]
+        ],
+        "svg_style": "fill: #808080; stroke: #808080; stroke-width: 0.8",
+        "zorder": 1.5
+      },
+      {
+        "value": 0.0,
+        "text": "0",
+        "segment_svg_pt": [
+          [
+            49.125,
+            244.078125
+          ],
+          [
+            45.625,
+            244.078125
+          ]
+        ],
+        "svg_style": "fill: #808080; stroke: #808080; stroke-width: 0.8",
+        "zorder": 1.5
+      },
+      {
+        "value": 20.0,
+        "text": "20",
+        "segment_svg_pt": [
+          [
+            49.125,
+            194.798125
+          ],
+          [
+            45.625,
+            194.798125
+          ]
+        ],
+        "svg_style": "fill: #808080; stroke: #808080; stroke-width: 0.8",
+        "zorder": 1.5
+      },
+      {
+        "value": 40.0,
+        "text": "40",
+        "segment_svg_pt": [
+          [
+            49.125,
+            145.518125
+          ],
+          [
+            45.625,
+            145.518125
+          ]
+        ],
+        "svg_style": "fill: #808080; stroke: #808080; stroke-width: 0.8",
+        "zorder": 1.5
+      },
+      {
+        "value": 60.0,
+        "text": "60",
+        "segment_svg_pt": [
+          [
+            49.125,
+            96.238125
+          ],
+          [
+            45.625,
+            96.238125
+          ]
+        ],
+        "svg_style": "fill: #808080; stroke: #808080; stroke-width: 0.8",
+        "zorder": 1.5
+      },
+      {
+        "value": 80.0,
+        "text": "80",
+        "segment_svg_pt": [
+          [
+            49.125,
+            46.958125
+          ],
+          [
+            45.625,
+            46.958125
+          ]
+        ],
+        "svg_style": "fill: #808080; stroke: #808080; stroke-width: 0.8",
+        "zorder": 1.5
+      }
+    ]
+  },
+  "spines_svg_pt": {
+    "left": {
+      "visible": true,
+      "zorder": 2.5,
+      "linewidth": 0.8,
+      "edgecolor": [
+        0.5019607843137255,
+        0.5019607843137255,
+        0.5019607843137255,
+        1.0
+      ],
+      "vertices": [
+        [
+          49.125,
+          465.8381249999999
+        ],
+        [
+          49.125,
+          22.318124999999895
+        ]
+      ]
+    },
+    "right": {
+      "visible": true,
+      "zorder": 2.5,
+      "linewidth": 0.8,
+      "edgecolor": [
+        0.5019607843137255,
+        0.5019607843137255,
+        0.5019607843137255,
+        1.0
+      ],
+      "vertices": [
+        [
+          718.725,
+          465.8381249999999
+        ],
+        [
+          718.725,
+          22.318124999999895
+        ]
+      ]
+    },
+    "bottom": {
+      "visible": true,
+      "zorder": 2.5,
+      "linewidth": 0.8,
+      "edgecolor": [
+        0.5019607843137255,
+        0.5019607843137255,
+        0.5019607843137255,
+        1.0
+      ],
+      "vertices": [
+        [
+          49.125,
+          465.8381249999999
+        ],
+        [
+          718.725,
+          465.8381249999999
+        ]
+      ]
+    },
+    "top": {
+      "visible": true,
+      "zorder": 2.5,
+      "linewidth": 0.8,
+      "edgecolor": [
+        0.5019607843137255,
+        0.5019607843137255,
+        0.5019607843137255,
+        1.0
+      ],
+      "vertices": [
+        [
+          49.125,
+          22.318124999999895
+        ],
+        [
+          718.725,
+          22.318124999999895
+        ]
+      ]
+    }
+  }
+}

@@ -4,6 +4,7 @@ import base64
 import hashlib
 import io
 import json
+import subprocess
 import tarfile
 from pathlib import Path
 from types import SimpleNamespace
@@ -11,7 +12,6 @@ from types import SimpleNamespace
 import pytest
 
 import tools.build_plotly_bundle as build
-
 
 PROVENANCE_TEMPLATE = """\
 Starplot Plotly.js custom bundle provenance
@@ -45,7 +45,7 @@ def _make_tarball(content: bytes, filename: str = "plotly.js-3.3.1.tgz") -> tupl
         info.size = len(content)
         archive.addfile(info, io.BytesIO(content))
     tarball_bytes = buffer.getvalue()
-    shasum = hashlib.sha1(tarball_bytes).hexdigest()  # noqa: S324
+    shasum = hashlib.sha1(tarball_bytes).hexdigest()
     sha256 = hashlib.sha256(tarball_bytes).hexdigest()
     return tarball_bytes, shasum, sha256
 
@@ -79,7 +79,7 @@ def _write_provenance(
     *,
     lock_bytes: bytes = b'{"lockfileVersion": 3}\n',
 ) -> None:
-    shasum = hashlib.sha1(tarball_bytes).hexdigest()  # noqa: S324
+    shasum = hashlib.sha1(tarball_bytes).hexdigest()
     tarball_sha256 = hashlib.sha256(tarball_bytes).hexdigest()
     sha256, sri = _bundle_hashes(bundle_bytes)
     path.write_text(
@@ -103,6 +103,9 @@ def _fake_run_factory(
 ):
     def fake_run(*args, cwd, **kwargs):
         cmd = list(args)
+        if cmd[0] == "git":
+            # Offline recipe verification is real even when npm is faked.
+            return subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, check=True)
         completed = SimpleNamespace(returncode=0, stdout="", stderr="")
 
         if cmd[1:3] == ["pack", "plotly.js@3.3.1"]:
@@ -113,7 +116,7 @@ def _fake_run_factory(
                 [
                     {
                         "id": "plotly.js@3.3.1",
-                        "shasum": hashlib.sha1(tarball).hexdigest(),  # noqa: S324
+                        "shasum": hashlib.sha1(tarball).hexdigest(),
                         "filename": "plotly.js-3.3.1.tgz",
                     }
                 ]
@@ -413,3 +416,114 @@ def test_main_cli_rejects_unrecorded_trace_overrides(tmp_path):
 def test_npm_path_requires_existing_executable():
     with pytest.raises(RuntimeError, match="npm executable not found"):
         build._npm_path("/does/not/exist/npm")
+
+
+def _patch_recipe(tmp_path, monkeypatch):
+    """Small real git-apply fixture, exercising the same manifest contract."""
+    import difflib
+
+    monkeypatch.setattr(build, "ROOT", tmp_path)
+    paths = ("src/lib/gl_format_color.js", "node_modules/regl-scatter2d/bundle.js")
+    before, after = "original\n", "patched\n"
+    patch = "".join("".join(difflib.unified_diff(
+        before.splitlines(True), after.splitlines(True),
+        fromfile=f"a/{path}", tofile=f"b/{path}",
+    )) for path in paths)
+    recipe_dir = tmp_path / "tools/plotly_bundle_patches"
+    recipe_dir.mkdir(parents=True)
+    patch_path = recipe_dir / "scalar-color-cache-v2.patch"
+    patch_path.write_text(patch)
+    recipe = {
+        "upstream_version": "3.3.1", "patch_revision": "scalar-color-cache-v2",
+        "patch_path": "tools/plotly_bundle_patches/scalar-color-cache-v2.patch",
+        "patch_sha256": hashlib.sha256(patch.encode()).hexdigest(),
+        "targets": [{"path": path,
+                     "preimage_sha256": hashlib.sha256(before.encode()).hexdigest(),
+                     "postimage_sha256": hashlib.sha256(after.encode()).hexdigest()}
+                    for path in paths],
+    }
+    manifest = recipe_dir / "scalar-color-cache-v2.json"
+    manifest.write_text(json.dumps(recipe))
+    package = tmp_path / "package"
+    for path in paths:
+        target = package / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(before)
+    provenance = {
+        "source_patch_recipe": "tools/plotly_bundle_patches/scalar-color-cache-v2.json",
+        "source_patch_recipe_sha256": build._sha256(manifest),
+        "source_patch_sha256": build._sha256(patch_path),
+    }
+    return package, manifest, patch_path, recipe, provenance
+
+
+def test_source_patch_applies_once_with_exact_postimages(tmp_path, monkeypatch):
+    package, _, _, recipe, provenance = _patch_recipe(tmp_path, monkeypatch)
+    build.apply_source_patch(package, provenance)
+    for target in recipe["targets"]:
+        assert build._sha256(package / target["path"]) == target["postimage_sha256"]
+    with pytest.raises(ValueError, match="preimage"):
+        build.apply_source_patch(package, provenance)
+
+
+@pytest.mark.parametrize("fault", [
+    "patch", "manifest", "missing", "preimage", "postimage", "unsafe", "symlink",
+])
+def test_source_patch_fails_closed(tmp_path, monkeypatch, fault):
+    package, manifest, patch, recipe, provenance = _patch_recipe(tmp_path, monkeypatch)
+    target = package / recipe["targets"][0]["path"]
+    if fault == "patch":
+        patch.write_text(patch.read_text() + "tamper\n")
+    elif fault == "manifest":
+        manifest.write_text(manifest.read_text() + " ")
+    elif fault == "missing":
+        target.unlink()
+    elif fault == "preimage":
+        target.write_text("wrong\n")
+    elif fault == "symlink":
+        outside = tmp_path / "outside"
+        outside.write_text(target.read_text())
+        target.unlink()
+        target.symlink_to(outside)
+    else:
+        if fault == "unsafe":
+            recipe["targets"][0]["path"] = "../escape"
+        else:
+            recipe["targets"][0]["postimage_sha256"] = "0" * 64
+        manifest.write_text(json.dumps(recipe))
+        provenance["source_patch_recipe_sha256"] = build._sha256(manifest)
+    with pytest.raises(ValueError):
+        build.apply_source_patch(package, provenance)
+
+
+def test_offline_recipe_checks_patch_digest_without_source_or_npm(tmp_path, monkeypatch):
+    _, _, patch, _, provenance = _patch_recipe(tmp_path, monkeypatch)
+    build.verify_source_patch_recipe(provenance)
+    patch.write_text(patch.read_text() + "tamper\n")
+    with pytest.raises(ValueError, match="SHA-256"):
+        build.verify_source_patch_recipe(provenance)
+
+
+@pytest.mark.parametrize("label,bad", [
+    ("Build Node.js version", "v26.5.1"), ("Build npm version", "11.17.1"),
+])
+def test_contract_cannot_repin_build_toolchain(tmp_path, label, bad):
+    bundle = _bundle_content()
+    tarball, *_ = _make_tarball(bundle)
+    provenance = tmp_path / "provenance.txt"
+    _write_provenance(provenance, tarball, bundle, "scatter,scattergl,heatmap,table")
+    text = provenance.read_text()
+    text = text.replace(f"{label}: " + ("v26.5.0" if "Node" in label else "11.17.0"), f"{label}: {bad}")
+    provenance.write_text(text)
+    with pytest.raises(ValueError, match="toolchain"):
+        build.bundle_contract(provenance)
+
+
+def test_patched_metadata_cannot_masquerade_as_original(tmp_path):
+    bundle = _bundle_content()
+    tarball, *_ = _make_tarball(bundle)
+    provenance = tmp_path / "provenance.txt"
+    _write_provenance(provenance, tarball, bundle, "scatter,scattergl,heatmap,table")
+    provenance.write_text(provenance.read_text() + "Source patch recipe: any.json\n")
+    with pytest.raises(ValueError, match="patched Build kind"):
+        build.bundle_contract(provenance)

@@ -8,14 +8,18 @@ same failure boundary.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 import json
 import math
-from typing import TYPE_CHECKING, Any, Mapping
+from collections.abc import Mapping
+from dataclasses import dataclass
+from typing import TYPE_CHECKING, Any
 from urllib.parse import urljoin, urlparse
 
 if TYPE_CHECKING:  # pragma: no cover - imports would otherwise form a cycle
-    from starplot.interactive.scene_manifest import LayerManifestModel, SceneManifestModel
+    from starplot.interactive.scene_manifest import (
+        LayerManifestModel,
+        SceneManifestModel,
+    )
 
 
 @dataclass(frozen=True)
@@ -38,7 +42,7 @@ DEFAULT_LOADER_LIMITS = LoaderLimits()
 
 def validate_manifest_bytes(
     payload: bytes, limits: LoaderLimits = DEFAULT_LOADER_LIMITS
-) -> "SceneManifestModel":
+) -> SceneManifestModel:
     """Decode a manifest only after its byte, JSON, and nested-value limits pass."""
     if not isinstance(payload, bytes):
         raise TypeError("manifest payload must be bytes")
@@ -56,7 +60,7 @@ def validate_manifest_bytes(
 
 
 def validate_layer_declaration(
-    layer: "LayerManifestModel", limits: LoaderLimits = DEFAULT_LOADER_LIMITS
+    layer: LayerManifestModel, limits: LoaderLimits = DEFAULT_LOADER_LIMITS
 ) -> None:
     """Reject oversized declarations before fetching or opening Arrow bytes."""
     if layer.byte_length > limits.max_layer_bytes:
@@ -67,7 +71,7 @@ def validate_layer_declaration(
 
 def validate_layer_bytes(
     data: bytes,
-    layer: "LayerManifestModel",
+    layer: LayerManifestModel,
     limits: LoaderLimits = DEFAULT_LOADER_LIMITS,
 ) -> None:
     """Apply pre-allocation limits; canonical Arrow validation follows separately."""

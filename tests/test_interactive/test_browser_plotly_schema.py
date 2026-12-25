@@ -1,7 +1,7 @@
-import json
-from pathlib import Path
-import subprocess
 import base64
+import json
+import subprocess
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -121,6 +121,7 @@ console.log(JSON.stringify({
         cwd=ROOT / "web",
         capture_output=True,
         text=True,
+        check=False,
     )
     assert completed.returncode == 0, completed.stderr
     metrics = json.loads(completed.stdout)

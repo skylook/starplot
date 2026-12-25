@@ -2,17 +2,20 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
 import math
 import re
-from typing import Any, Mapping
+import warnings
+from collections.abc import Mapping
+from dataclasses import dataclass, replace
+from typing import Any
 
-from matplotlib.colors import to_hex, to_rgba
 import numpy as np
 import shapely
+from pydantic_extra_types.color import Color
 from shapely.geometry import LineString, Polygon, box
 
 from starplot.interactive.commands import CommandType, CoordinateSpace, DrawingCommand
+from starplot.interactive.native_html import NATIVE_MAX_IDENTITY_ROWS
 from starplot.interactive.scene import (
     ClipGeometry,
     ColumnarData,
@@ -29,7 +32,6 @@ from starplot.interactive.scene import (
 )
 from starplot.interactive.style_converter import calibrate_marker_sizes_array
 
-
 COMMAND_COMPILERS = {
     CommandType.SCATTER: "_compile_scatter",
     CommandType.LINE: "_compile_line",
@@ -38,9 +40,14 @@ COMMAND_COMPILERS = {
     CommandType.TEXT: "_compile_text",
     CommandType.GRADIENT: "_compile_gradient",
     CommandType.INFO_TABLE: "_compile_info_table",
+    CommandType.IMAGE: "_compile_image",
 }
 
-_METADATA_SUPPRESSION_THRESHOLD = 100_000
+# Identity metadata is emitted for every interactive layer up to the product
+# hard cap: the browser resolves identity through a per-row pick trace below
+# the hover cap and through a bounded spatial pick grid above it.  Only past
+# NATIVE_MAX_IDENTITY_ROWS is metadata suppressed outright.
+_METADATA_HARD_LIMIT_ROWS = NATIVE_MAX_IDENTITY_ROWS
 _GRADIENT_DIRECTIONS = frozenset({"linear", "radial", "mollweide"})
 _CSS_RGBA = re.compile(
     r"^rgba?\(\s*(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)\s*,\s*"
@@ -49,8 +56,22 @@ _CSS_RGBA = re.compile(
 )
 
 
+def to_rgba(value: str) -> tuple[float, float, float, float]:
+    """Normalize native CSS colors without a legacy rendering dependency."""
+    if str(value).lower() in {"none", "transparent"}:
+        return 0.0, 0.0, 0.0, 0.0
+    red, green, blue, alpha = Color(value).as_rgb_tuple(alpha=True)
+    return red / 255.0, green / 255.0, blue / 255.0, float(alpha)
+
+
+def to_hex(value, *, keep_alpha=False) -> str:
+    """Retain the original palette's byte rounding and six-digit RGB form."""
+    components = value if keep_alpha else value[:3]
+    return "#" + "".join(f"{round(component * 255):02x}" for component in components)
+
+
 def _rgba_color(value: str) -> tuple[float, float, float, float] | None:
-    """Parse recorder-emitted CSS rgb(a) colors into Matplotlib RGBA values."""
+    """Parse recorder-emitted CSS rgb(a) colors into normalized RGBA values."""
     match = _CSS_RGBA.fullmatch(value)
     if match is None:
         return None
@@ -335,6 +356,7 @@ class _CompileContext:
     clips: Mapping[str, ClipGeometry]
     ignored_clip_ids: frozenset[str] = frozenset()
     transparent: bool = False
+    native_display: bool = False
 
 
 @dataclass(frozen=True)
@@ -345,6 +367,7 @@ class _CompiledParts:
     interaction: InteractionPolicy = InteractionPolicy.NONE
     hover_fields: tuple[str, ...] = ()
     palette: tuple[str, ...] | None = None
+    metadata_schema: Any = None
 
 
 class SceneCompiler:
@@ -387,10 +410,13 @@ class SceneCompiler:
         width: int,
         height: int,
         transparent: bool,
+        *,
+        native_display=None,
     ) -> ScenePackage:
         context = _build_context(
             projection_info, style_info, width, height, transparent
         )
+        context = replace(context, native_display=native_display is not None)
         width_value = context.width
         height_value = context.height
         projection = context.projection_info
@@ -456,6 +482,7 @@ class SceneCompiler:
             viewport=viewport,
             clips=context.clips,
             palettes=palettes,
+            native_display=native_display,
         )
 
     def compile_command(self, command: DrawingCommand, index: int) -> SceneLayer:
@@ -516,6 +543,7 @@ class SceneCompiler:
             required=True,
             coordinate_encoding=parts.coordinate_encoding,
             palette=parts.palette,
+            metadata_schema=parts.metadata_schema,
         )
         assets = (
             {f"palette-{index:04d}": parts.palette} if parts.palette is not None else {}
@@ -547,7 +575,34 @@ class SceneCompiler:
             raise ValueError("scatter metadata must have the same row count as data")
 
         clip = _command_clip(command, context)
-        if clip is not None:
+        if (
+            command.clip_id in context.clips
+            and command.style.get("source_units") == "svg_pixels"
+            and not context.native_display
+        ):
+            raise NotImplementedError(
+                "SVG pixel scatter requires native marker-edge clipping in both "
+                "renderers; center-only filtering would discard visible glyphs"
+            )
+        if context.native_display:
+            # Native paints include local gradient references and fill-none.
+            # Do not parse them as solid colors or bake fill alpha into the
+            # separately inherited stroke/group opacity.
+            from starplot.interactive.native_display import validate_attrs
+
+            unique, inverse = np.unique(
+                colors if colors.dtype.kind == "U" else colors.astype(str),
+                return_inverse=True,
+            )
+            for color in unique:
+                validate_attrs({"fill": str(color)})
+            palette = PaletteEncoding(
+                tuple(str(color) for color in unique),
+                inverse.astype(np.uint8 if len(unique) <= 256 else np.uint16),
+                _validated_opacity_values(alphas, row_count, allow_scalar=False),
+            )
+            del unique, inverse
+        elif clip is not None:
             mask = scatter_clip_mask(x, y, clip)
             # Encode the high-cardinality string column before copying the
             # numeric columns.  Keeping every masked copy alive during
@@ -565,15 +620,29 @@ class SceneCompiler:
             if context.projection_info.get("axes_pixels")
             else context.style_info.get("resolution", 4096),
         )
-        sizes = calibrate_marker_sizes_array(
-            sizes,
-            dpi=context.style_info.get("dpi", 100),
-            target_width=context.target_axes_width,
-            source_axes_width=source_width,
-            min_size=0.0,
-            kaleido_scale=1.0,
-            symbol=command.style.get("symbol"),
-        )
+        source_units = command.style.get("source_units", "points_squared")
+        if source_units not in {"points_squared", "svg_pixels"}:
+            raise ValueError(f"unsupported marker source units: {source_units}")
+        if source_units == "svg_pixels":
+            if not np.all(np.isfinite(sizes)) or np.any(sizes < 0):
+                raise ValueError(
+                    "SVG pixel marker sizes must be finite and non-negative"
+                )
+            source_width = _positive_number(source_width, "source_axes_width")
+            sizes = readonly_array(
+                sizes * (context.target_axes_width / source_width),
+                dtype=np.float32,
+            )
+        else:
+            sizes = calibrate_marker_sizes_array(
+                sizes,
+                dpi=context.style_info.get("dpi", 100),
+                target_width=context.target_axes_width,
+                source_axes_width=source_width,
+                min_size=0.0,
+                kaleido_scale=1.0,
+                symbol=command.style.get("symbol"),
+            )
         columns = {
             "x": x,
             "y": y,
@@ -581,14 +650,22 @@ class SceneCompiler:
             "color_index": palette.color_index,
             "opacity": palette.opacity,
         }
+        del x, y, sizes, colors, alphas
+        if getattr(command, "_owned_by_walker", False):
+            command.data.clear()
+        coordinate_encoding = _encode_xy(columns, context)
         interaction, hover_fields, metadata_columns = _metadata_interaction(
             metadata,
             range(row_count),
-            suppress=row_count >= _METADATA_SUPPRESSION_THRESHOLD,
+            suppress=row_count >= _METADATA_HARD_LIMIT_ROWS,
+            metadata_schema=command.style.get("_business_metadata_schema"),
         )
+        del metadata
+        if getattr(command, "_owned_by_walker", False):
+            command.metadata = ()
         columns.update(metadata_columns)
-        coordinate_encoding = _encode_xy(columns, context)
         style = dict(command.style)
+        metadata_schema = style.pop("_business_metadata_schema", None)
         style["palette_id"] = f"palette-{index:04d}"
         return _CompiledParts(
             columns,
@@ -597,6 +674,7 @@ class SceneCompiler:
             interaction,
             hover_fields,
             palette.palette,
+            metadata_schema,
         )
 
     def _compile_line(
@@ -673,8 +751,46 @@ class SceneCompiler:
                 polygons, clip, repair_final_artist=bool(command.data.get("final_artist"))
             )
         columns = _polygon_columns(polygons)
+        metadata = tuple(command.metadata)
+        if metadata and len(metadata) != 1:
+            raise ValueError("polygon metadata must contain one object mapping")
+        vertex_count = len(columns["x"])
+        suppress_metadata = bool(
+            metadata and vertex_count >= _METADATA_HARD_LIMIT_ROWS
+        )
+        if suppress_metadata:
+            source_rows = range(vertex_count)
+        elif metadata and vertex_count:
+            source_rows = range(1)
+        else:
+            source_rows = range(0)
+        interaction, hover_fields, metadata_columns = _metadata_interaction(
+            metadata,
+            source_rows,
+            suppress=suppress_metadata,
+        )
+        if not suppress_metadata and vertex_count:
+            columns.update(
+                {
+                    name: np.repeat(values, vertex_count)
+                    for name, values in metadata_columns.items()
+                }
+            )
         coordinate_encoding = _encode_xy(columns, context)
-        return _CompiledParts(columns, command.style, coordinate_encoding)
+        return _CompiledParts(
+            columns,
+            command.style,
+            coordinate_encoding,
+            interaction,
+            hover_fields,
+        )
+
+    def _compile_image(self, command, context, index):
+        if context is None or not context.native_display or command.metadata:
+            raise ValueError("image overlays require noninteractive native display layers")
+        return _CompiledParts(
+            {"png": np.frombuffer(command.data["png"], dtype=np.uint8)}, command.style, {}
+        )
 
     def _compile_text(
         self, command: DrawingCommand, context: _CompileContext, index: int
@@ -727,7 +843,7 @@ class SceneCompiler:
                 raise ValueError("gradient color stop position must be finite")
             color = stop[1]
             if not isinstance(color, str):
-                raise ValueError("gradient color stop color must be a string")
+                raise ValueError("gradient color stop color must be a string")  # noqa: TRY004 - preserve validation contract
             stops.append((min(1.0, max(0.0, position)), color))
         stops.sort(key=lambda stop: stop[0])
         if stops and stops[0][0] > 0:
@@ -891,7 +1007,7 @@ def _compile_clips(recorded_clips) -> tuple[dict[str, ClipGeometry], frozenset[s
 def _command_clip(
     command: DrawingCommand, context: _CompileContext | None
 ) -> ClipGeometry | None:
-    if context is None or command.clip_id is None:
+    if context is None or context.native_display or command.clip_id is None:
         return None
     clip = context.clips.get(command.clip_id)
     if clip is None or command.space is CoordinateSpace.DATA:
@@ -985,8 +1101,27 @@ def _encode_xy(
     return encodings
 
 
-def _metadata_interaction(metadata, row_indices, *, suppress=False):
-    row_indices = tuple(row_indices)
+def _metadata_interaction(metadata, row_indices, *, suppress=False, metadata_schema=None):
+    if metadata_schema is not None:
+        if suppress:
+            raise ValueError("typed business metadata cannot be suppressed")
+        columns = metadata_schema.columns(metadata[index] for index in row_indices)
+        fields = tuple(field["name"] for field in metadata_schema.fields)
+        return (InteractionPolicy.HOVER_AND_DETAIL if "object_id" in fields else InteractionPolicy.HOVER), fields, columns
+    # Scatter supplies an immutable, sized range; boxing every row into a
+    # tuple only duplicates index storage. Snapshot other iterables as before
+    # so one-shot selections can be traversed for every metadata field.
+    if not isinstance(row_indices, range):
+        row_indices = tuple(row_indices)
+    if suppress and metadata:
+        # Dropping caller-supplied identity must not be silent: the layer
+        # still paints, but its hover/click surface disappears.
+        warnings.warn(
+            f"interactive metadata suppressed at {len(row_indices)} rows "
+            f"(>= {_METADATA_HARD_LIMIT_ROWS}); this layer will not "
+            "emit hover or click identity",
+            stacklevel=2,
+        )
     if suppress or not metadata or not row_indices:
         return InteractionPolicy.NONE, (), {}
     safe_names = (
@@ -1016,8 +1151,7 @@ def _metadata_interaction(metadata, row_indices, *, suppress=False):
                 np.nan if source_values[index] is None else source_values[index]
                 for index in row_indices
             ]
-            dtype = np.float32 if name == "magnitude" else np.float64
-            columns[name] = np.asarray(values, dtype=dtype)
+            columns[name] = np.asarray(values, dtype=np.float64)
         else:
             if not all(_safe_text_metadata(value) for value in source_values):
                 continue

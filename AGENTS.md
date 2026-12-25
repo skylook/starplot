@@ -1,42 +1,59 @@
-# Agent notes for Starplot
+## Project
+Starplot is a Python library for creating star charts and maps of the sky.
 
-## Data build after translation changes
+## Important Dependencies
+- Python
+- pyproj
+- skyfield
+- shapely
+- pydantic
+- astropy
+- ibis-framework
+- fonttools
+- cairosvg
 
-The translated name tables (`star_designations`, `constellation_names`, `dso_names`)
-are compiled into `data/build/` and copied to `src/starplot/data/library/` as
-`*.parquet` files. These files are ignored by git because of `*.parquet` in
-`.gitignore`.
+## Structure
+- `src/` — All source code for the distributed Starplot library
+- `tests/` — All unit tests
+- `hash_checks/` — Image hash tests that confirm plots are created correctly
+- `examples/` — Example code for various plots, used on the documentation website
+- `tutorial/` - Code for the tutorial, used on the documentation website
+- `docs/` — Documentation files (using Zensical for building)
+- `data/` - Raw data for star names and translations
+- `plots/` - Scratch code for local development
 
-If a new locale is added under `data/raw/translations/`, the parquet files in
-the working tree may become stale and tests will fail with errors like:
+## Commands
+- Test: `make test`
+- Format: `make format`
+- Lint: `make lint`
 
-```text
-ibis.common.exceptions.IbisTypeError: Column 'name_it' is not found in table.
-```
+## Verification
 
-Regenerate the data with:
+For interactive and visual tests, install both the interactive and visual-parity
+extras, Chromium for Playwright and the dependencies in web/package-lock.json.
+Run Python against the current checkout with PYTHONPATH=src. After changing
+translations, rebuild the ignored name tables with
+`PYTHONPATH=src python data/scripts/db.py`.
 
 ```bash
-conda activate skytools  # or the appropriate environment
-PYTHONPATH=src python data/scripts/db.py
-```
-
-This writes new `.parquet` files to `data/build/` and copies them to
-`src/starplot/data/library/`, at which point all translation-dependent tests
-should pass.
-
-## Key verification commands
-
-```bash
-# Python interactive / visual-parity tests
 PYTHONPATH=src python -m pytest tests/test_interactive/ tests/test_visual_parity/ -q
-
-# Full Python test suite
 PYTHONPATH=src python -m pytest tests/ -q
-
-# Browser runtime tests
-cd web && npm test
-
-# Lint changed Python files
-python -m ruff check <paths>
+node --test web/tests/*.mjs
+python -m ruff check src/ tests/ benchmarks/ tools/
 ```
+After every change, run in this order:
+1. [Test command] — fix failing tests if they're failing because of your change
+2. [Format command] - fix formatting
+3. [Lint command] — fix lint errors
+DO NOT run the hash checks unless specifically told to do so
+
+## Conventions
+- When creating plots for research or investigating an issue:
+    - Put the source code in the `claude/` directory 
+    - Put the output of the final plot in `claude/output/`
+    - Prefer SVG output, unless told otherwise
+- Avoid comments that only describe what the code does (unless it's a docstring for a function)
+- When it's not obvious why code does something a certain way, then a comment explaining _why_ should be added
+- When writing tests, avoid mocking things when possible. 
+- HTTP requests should always be mocked in tests, but their mocked response should mimic the data structure of the real response
+- When finishing a code task, include a bulleted list of files you modified and make them links to open in VSCode

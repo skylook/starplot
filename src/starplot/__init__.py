@@ -1,59 +1,41 @@
-# ruff: noqa: F401,F403
+# ruff: noqa: F401
 
 """Star charts and maps of the sky"""
 
-__version__ = "0.20.5"
-
-from .plots import (
-    MapPlot,
-    HorizonPlot,
-    OpticPlot,
-    ZenithPlot,
-    GalaxyPlot,
-)
-from .models import (
-    DSO,
-    DsoType,
-    Star,
-    Constellation,
-    ConstellationBorder,
-    Comet,
-    Planet,
-    Moon,
-    Sun,
-    ObjectList,
-    Scope,
-    Binoculars,
-    Reflector,
-    Refractor,
-    Camera,
-    Satellite,
-    Observer,
-    MilkyWay,
-)
-from .data import Catalog
-from .styles import *
-from .projections import *
-from .config import settings
-from .plotters.text import CollisionHandler
+__version__ = "0.23.1"
 
 from ibis import _
 
-
-import contextlib
-
-
-@contextlib.contextmanager
-def override_settings(**kwargs):
-    original = {}
-
-    for key, value in kwargs.items():
-        original[key] = getattr(settings, key, None)
-        setattr(settings, key, value)
-
-    try:
-        yield
-
-    finally:
-        for key, value in original.items():
-            setattr(settings, key, value)
+from .data import Catalog
+from .models import (
+    DSO,
+    Binoculars,
+    Camera,
+    Comet,
+    Constellation,
+    ConstellationBorder,
+    DsoType,
+    MilkyWay,
+    Moon,
+    NakedEye,
+    ObjectList,
+    Observer,
+    Planet,
+    Reflector,
+    Refractor,
+    Satellite,
+    Scope,
+    Star,
+    Sun,
+)
+from .plots import (
+    GalaxyPlot,
+    HorizonPlot,
+    MapPlot,
+    OpticPlot,
+    ZenithPlot,
+)
+from .plotters.text import CollisionHandler
+from .projections import *
+from .settings import Settings, settings
+from .styles import *

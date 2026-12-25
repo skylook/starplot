@@ -3,11 +3,15 @@
 from __future__ import annotations
 
 import base64
-from dataclasses import replace
 import hashlib
 import json
 import re
 import subprocess
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
+from pathlib import Path
+from threading import Event, current_thread
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -21,16 +25,16 @@ from starplot.interactive import (
     SceneLayer,
     ScenePackage,
     export_scene_html,
+    web_export,
 )
 from starplot.interactive.commands import CoordinateSpace
 from starplot.interactive.scene import CoordinateEncoding, CoordinateEncodingKind
-import starplot.interactive.web_export as web_export
-import tools.build_plotly_bundle as build_plotly_bundle
+from tools import build_plotly_bundle
 
 
 def _load_generated_inline_html_with_javascript(html: str, *, font_available=True) -> None:
     scripts = list(
-        re.finditer(r"<script\b(?P<attrs>[^>]*)>(?P<content>.*?)</script>", html, re.S | re.I)
+        re.finditer(r"<script\b(?P<attrs>[^>]*)>(?P<content>.*?)</script>", html, re.DOTALL | re.IGNORECASE)
     )
     elements = {}
     for match in scripts:
@@ -166,6 +170,300 @@ def test_external_default_writes_hashed_arrow_bundle(tmp_path):
     assert manifest["layers"][0]["data_source"]["uri"].endswith(".arrow")
     assert len(manifest["layers"][0]["data_source"]["uri"].split("-")[1].split(".")[0]) == 64
     assert (result.bundle_path / "palettes.json").is_file()
+
+
+def _bundle_files(bundle):
+    return {
+        path.relative_to(bundle): path.read_bytes()
+        for path in bundle.rglob("*")
+        if path.is_file()
+    }
+
+
+@pytest.mark.parametrize("library_mode", list(LibraryMode))
+def test_external_reexport_replaces_generated_bundle(tmp_path, library_mode):
+    old = export_scene_html(_scene(), "chart.html", library_mode=library_mode)
+    old_files = _bundle_files(old.bundle_path)
+    new = export_scene_html(_scene("updated-stars"), "chart.html")
+    assert new.bundle_path == old.bundle_path
+    assert new.scene_hash != old.scene_hash
+    assert old_files[Path("manifest.json")] != new.manifest_bytes
+    assert (new.bundle_path / "manifest.json").read_bytes() == new.manifest_bytes
+    assert json.loads(new.manifest_bytes)["layers"][0]["id"] == "updated-stars"
+    assert new.html_path == tmp_path / "chart.html"
+
+
+def test_external_reexport_preserves_unrelated_previous_directory(tmp_path):
+    export_scene_html(_scene(), "chart.html")
+    unrelated = tmp_path / ".chart.scene.previous"
+    unrelated.mkdir()
+    marker = unrelated / "personal-data.txt"
+    marker.write_bytes(b"not owned by starplot")
+    export_scene_html(_scene("updated-stars"), "chart.html")
+    assert marker.read_bytes() == b"not owned by starplot"
+
+
+@pytest.mark.parametrize("generated", [False, True])
+def test_external_export_rejects_bundle_with_unrelated_contents(tmp_path, generated):
+    bundle = tmp_path / "chart.scene"
+    if generated:
+        export_scene_html(_scene(), "chart.html")
+    else:
+        bundle.mkdir()
+    (bundle / "personal-data.txt").write_bytes(b"not owned by starplot")
+    before = _bundle_files(bundle)
+    page = tmp_path / "chart.html"
+    old_html = page.read_bytes() if page.exists() else None
+    with pytest.raises((ValueError, OSError)):
+        export_scene_html(_scene("updated-stars"), "chart.html")
+    assert _bundle_files(bundle) == before
+    assert (page.read_bytes() if page.exists() else None) == old_html
+
+
+def test_external_export_rejects_symlink_bundle(tmp_path):
+    original = export_scene_html(_scene(), "original.html")
+    before = _bundle_files(original.bundle_path)
+    link = tmp_path / "chart.scene"
+    link.symlink_to(original.bundle_path, target_is_directory=True)
+    with pytest.raises((ValueError, OSError)):
+        export_scene_html(_scene("updated-stars"), "chart.html")
+    assert link.is_symlink()
+    assert _bundle_files(original.bundle_path) == before
+
+
+@pytest.mark.parametrize("pack_small_layers", [False, True, None])
+def test_external_failed_html_publication_preserves_previous_export(
+    monkeypatch, pack_small_layers,
+):
+    old_scene = _scene()
+    if pack_small_layers is None:
+        monkeypatch.setattr(web_export, "_SMALL_PACK_AUTO_MIN_URIS", 32)
+    if pack_small_layers is not False:
+        old_scene = replace(old_scene, layers=tuple(
+            replace(old_scene.layers[0], id=f"stars-{i}") for i in range(32)
+        ))
+    old = export_scene_html(
+        old_scene, "chart.html", pack_small_layers=pack_small_layers,
+        library_mode="directory" if pack_small_layers is None else None,
+    )
+    if pack_small_layers is not False:
+        assert list(old.bundle_path.glob("layers-*.bin"))
+    old_html = old.html_path.read_bytes()
+    before = _bundle_files(old.bundle_path)
+    real_replace = web_export.os.replace
+
+    def fail_page_publication(source, destination):
+        if Path(destination) == old.html_path:
+            raise OSError("injected HTML publication failure")
+        return real_replace(source, destination)
+
+    monkeypatch.setattr(web_export.os, "replace", fail_page_publication)
+    with pytest.raises(OSError, match="injected HTML publication failure"):
+        export_scene_html(_scene("updated-stars"), "chart.html")
+    assert old.html_path.read_bytes() == old_html
+    assert _bundle_files(old.bundle_path) == before
+
+
+def test_external_failed_bundle_install_and_rollback_preserve_recoverable_old_bytes(
+    tmp_path, monkeypatch,
+):
+    old = export_scene_html(_scene(), "chart.html")
+    old_html = old.html_path.read_bytes()
+    before = _bundle_files(old.bundle_path)
+    real_replace = web_export.os.replace
+    failures = []
+
+    def fail_bundle_renames(source, destination):
+        if Path(destination) == old.bundle_path:
+            failures.append(Path(source))
+            raise OSError("injected bundle rename failure")
+        return real_replace(source, destination)
+
+    monkeypatch.setattr(web_export.os, "replace", fail_bundle_renames)
+    with pytest.raises(OSError):
+        export_scene_html(_scene("updated-stars"), "chart.html")
+    assert failures, "did not exercise a bundle publication failure"
+    assert old.html_path.read_bytes() == old_html
+    assert any(
+        _bundle_files(manifest.parent) == before
+        for manifest in tmp_path.rglob("manifest.json")
+    ), "old bundle bytes irrecoverable after failed publication/rollback"
+
+
+def test_external_concurrent_publish_keeps_page_and_bundle_consistent(tmp_path, monkeypatch):
+    base = _scene()
+    packed = replace(base, layers=tuple(
+        replace(base.layers[0], id=f"stars-{i}") for i in range(32)
+    ))
+    page = tmp_path / "chart.html"
+    bundle = page.with_suffix(".scene")
+    real_replace = web_export.os.replace
+    publishing_first = Event()
+    release_first = Event()
+
+    def delayed_page_publication(source, destination):
+        if (Path(destination) == page and current_thread().name.startswith("first-export")):
+            publishing_first.set()
+            if not release_first.wait(15):
+                raise RuntimeError("test did not release first publisher")
+        return real_replace(source, destination)
+
+    monkeypatch.setattr(web_export.os, "replace", delayed_page_publication)
+    with (
+        ThreadPoolExecutor(max_workers=1, thread_name_prefix="first-export") as first_pool,
+        ThreadPoolExecutor(max_workers=1, thread_name_prefix="second-export") as second_pool,
+    ):
+        first = first_pool.submit(export_scene_html, packed, page, pack_small_layers=True)
+        try:
+            assert publishing_first.wait(10)
+            second = second_pool.submit(export_scene_html, base, page)
+            # Let a conflicting writer complete if not guarded; a locking exporter
+            # may instead block or explicitly reject the simultaneous invocation.
+            try:
+                second.result(timeout=2)
+            except (TimeoutError, OSError):
+                pass
+        finally:
+            release_first.set()
+        first.result(timeout=10)
+        try:
+            second.result(timeout=10)
+        except OSError:
+            pass
+
+    html = page.read_text()
+    pack = re.search(r'smallLayerPackV1:"([^"\n]+)"', html)
+    if pack:
+        assert (bundle / pack.group(1)).is_file(), "published page references a missing pack"
+        assert len(json.loads((bundle / "manifest.json").read_bytes())["layers"]) == 32
+    else:
+        assert len(json.loads((bundle / "manifest.json").read_bytes())["layers"]) == 1
+
+
+def test_external_pack_keeps_scene_contract_and_only_writes_one_copy():
+    scene = _scene()
+    layer = scene.layers[0]
+    large = replace(
+        layer,
+        id="large",
+        data=ColumnarData.from_mapping({
+            name: np.repeat(layer.data[name], 1024) for name in layer.data.columns
+        }),
+    )
+    scene = replace(
+        scene,
+        layers=(*[replace(layer, id=f"stars-{i}") for i in range(32)], large),
+    )
+    ordinary = export_scene_html(scene, "ordinary.html")
+    packed = export_scene_html(scene, "packed.html", pack_small_layers=True)
+    assert packed.manifest_bytes == ordinary.manifest_bytes
+    assert packed.scene_hash == ordinary.scene_hash
+    manifest = json.loads(packed.manifest_bytes)
+    (pack,) = packed.bundle_path.glob("layers-*.bin")
+    assert pack.read_bytes() == b"".join(
+        packed.layer_bytes[x["id"]] for x in manifest["layers"] if x["id"] != "large"
+    )
+    (loose,) = packed.bundle_path.glob("*.arrow")
+    assert loose.read_bytes() == packed.layer_bytes["large"]
+    assert f'smallLayerPackV1:"{pack.name}"' in packed.html_path.read_text()
+
+
+def test_pack_is_external_only_and_small_scenes_keep_loose_files():
+    result = export_scene_html(_scene(), "few.html", pack_small_layers=True)
+    assert len(list(result.bundle_path.glob("*.arrow"))) == 1
+    assert not list(result.bundle_path.glob("layers-*.bin"))
+    with pytest.raises(ValueError, match="external"):
+        export_scene_html(
+            _scene(), "inline.html", data_mode="inline", pack_small_layers=True
+        )
+
+
+def test_auto_pack_counts_distinct_eligible_uris_and_preserves_caps():
+    def entries(count, *, duplicate=False, size=1):
+        layers = [
+            SimpleNamespace(
+                id=str(i), byte_length=size,
+                data_source=SimpleNamespace(uri="same" if duplicate else str(i)),
+            )
+            for i in range(count)
+        ]
+        payload = b"x" * size
+        return SimpleNamespace(layers=layers), {item.id: payload for item in layers}
+
+    choose = web_export._small_pack_entries
+    assert not choose(*entries(511), automatic=True)
+    assert len(choose(*entries(512), automatic=True)) == 512
+    assert not choose(*entries(600, duplicate=True), automatic=True)
+    assert not choose(*entries(512, size=4097), automatic=True)
+    assert len(choose(*entries(1024, size=4096), automatic=True)) == 1024
+    assert not choose(*entries(1025, size=4096), automatic=True)
+    assert not choose(*entries(31), automatic=False)
+    assert len(choose(*entries(32), automatic=False)) == 32
+
+
+def test_auto_directory_pack_matches_explicit_pack_and_loose_reexport(monkeypatch):
+    # Keep an actual manifest/Arrow/filesystem integration test inexpensive;
+    # the production 512-URI boundary is covered above.
+    monkeypatch.setattr(web_export, "_SMALL_PACK_AUTO_MIN_URIS", 32)
+    scene = _scene()
+    scene = replace(scene, layers=tuple(
+        replace(scene.layers[0], id=f"stars-{i}") for i in range(32)
+    ))
+    kwargs = {"data_mode": "external", "library_mode": "directory"}
+    automatic = export_scene_html(scene, "chart.html", **kwargs)
+    explicit = export_scene_html(scene, "explicit.html", **kwargs, pack_small_layers=True)
+    assert automatic.manifest_bytes == explicit.manifest_bytes
+    assert automatic.scene_hash == explicit.scene_hash
+    assert automatic.layer_bytes == explicit.layer_bytes
+    (pack,) = automatic.bundle_path.glob("layers-*.bin")
+    assert pack.read_bytes() == (explicit.bundle_path / pack.name).read_bytes()
+    assert pack.read_bytes() == b"".join(
+        automatic.layer_bytes[layer["id"]]
+        for layer in json.loads(automatic.manifest_bytes)["layers"]
+    )
+    assert f'smallLayerPackV1:"{pack.name}"' in automatic.html_path.read_text()
+    assert not list(automatic.bundle_path.glob("*.arrow"))
+
+    loose = export_scene_html(scene, "chart.html", **kwargs, pack_small_layers=False)
+    assert loose.manifest_bytes == automatic.manifest_bytes
+    assert loose.layer_bytes == automatic.layer_bytes
+    assert not list(loose.bundle_path.glob("layers-*.bin"))
+    assert "smallLayerPackV1:" not in loose.html_path.read_text()
+    for layer in json.loads(loose.manifest_bytes)["layers"]:
+        assert (
+            loose.bundle_path / layer["data_source"]["uri"]
+        ).read_bytes() == loose.layer_bytes[layer["id"]]
+
+    # Replacing a previously loose bundle must remove its stale loose files.
+    repacked = export_scene_html(scene, "chart.html", **kwargs)
+    assert repacked.scene_hash == loose.scene_hash
+    assert (repacked.bundle_path / pack.name).is_file()
+    assert not list(repacked.bundle_path.glob("*.arrow"))
+
+
+@pytest.mark.parametrize(
+    ("data_mode", "library_mode", "expected_loose"),
+    [("external", "cdn", True), ("external", "inline", True),
+     ("inline", "cdn", False), ("remote", "cdn", False)],
+)
+def test_auto_pack_leaves_other_modes_unchanged(
+    monkeypatch, data_mode, library_mode, expected_loose,
+):
+    monkeypatch.setattr(web_export, "_SMALL_PACK_AUTO_MIN_URIS", 32)
+    scene = _scene()
+    scene = replace(scene, layers=tuple(
+        replace(scene.layers[0], id=f"stars-{i}") for i in range(32)
+    ))
+    result = export_scene_html(
+        scene, "chart.html", data_mode=data_mode, library_mode=library_mode,
+        data_url="https://example.test/scenes/chart/manifest.json",
+    )
+    assert "smallLayerPackV1:" not in result.html_path.read_text()
+    if expected_loose:
+        assert len(list(result.bundle_path.glob("*.arrow"))) == 32
+        assert not list(result.bundle_path.glob("layers-*.bin"))
+    else:
+        assert result.bundle_path is None
 
 
 def test_inline_embeds_exact_arrow_payload(tmp_path):
@@ -334,10 +632,75 @@ def test_directory_libraries_are_written_inside_the_owned_bundle(tmp_path):
     )
     html = result.html_path.read_text(encoding="utf-8")
     assert (
-        'src="chart.scene/assets/plotly-starplot-3.3.1.min.js"' in html
+        'src="chart.scene/assets/plotly-starplot-3.3.1-starplot-color-v2.min.js"' in html
     )
     assert (result.bundle_path / "assets" / "starplot-scene-loader.js").is_file()
+    selection = result.bundle_path / "assets" / "starplot-selection.js"
+    assert selection.read_bytes() == (web_export._ASSETS / selection.name).read_bytes()
+    assert web_export._sri_hash(selection.read_bytes()) in html
+    assert html.index(selection.name) < html.index("plotly-scene-adapter.js")
     assert (result.bundle_path / "assets" / "apache-arrow-21.1.0.min.js").is_file()
+
+
+@pytest.mark.parametrize("failure", ["none", "manifest", "font", "selection-runtime"])
+def test_directory_startup_waits_for_ordered_deferred_scripts_and_overlaps_manifest_fonts(tmp_path, failure):
+    result = export_scene_html(_scene(), "chart.html", library_mode=LibraryMode.DIRECTORY)
+    html = result.html_path.read_text(encoding="utf-8")
+    scripts = list(re.finditer(r"<script\b(?P<attrs>[^>]*)>(?P<content>.*?)</script>", html, re.DOTALL))
+    external = [m["attrs"] for m in scripts if 'src="' in m["attrs"]]
+    assert len(external) == 5
+    assert all(re.search(r"\bdefer\b", attrs) and 'integrity="sha384-' in attrs for attrs in external)
+    bootstrap = next(m["content"] for m in scripts if "window.__starplotRenderPromise" in m["content"])
+    script = r"""
+const vm = require('node:vm');
+const fs = require('node:fs');
+const events = [];
+let start, doneManifest, failManifest, doneFont;
+const failure = process.argv[1];
+const document = {
+  body: {dataset:{}}, getElementById: () => ({}),
+  addEventListener(name, handler, options) {
+    if (name !== 'DOMContentLoaded' || !options.once) throw Error('invalid startup gate');
+    start = handler;
+  },
+  fonts: {load: () => {events.push('font'); return new Promise(r => {doneFont = r;});}},
+};
+const window = {};
+const context = vm.createContext({window, document, console});
+vm.runInContext(fs.readFileSync(0, 'utf8'), context);
+if (!window.__starplotRenderPromise || !start || events.length) throw Error('startup was not deferred');
+context.Plotly = {react() {}};
+context.Arrow = {tableFromIPC() {}};
+context.StarplotScene = {
+  StaticSceneSource: class {loadManifest() {events.push('manifest'); return new Promise((r,j) => {doneManifest=r; failManifest=j;});}},
+  installNativeSelection() {},
+  renderScene: async () => {events.push('render');},
+};
+(async () => {
+  if (failure === 'selection-runtime') delete context.StarplotScene.installNativeSelection;
+  start(); await Promise.resolve();
+  if (failure === 'selection-runtime') {
+    let failed = false;
+    try {await window.__starplotRenderPromise;} catch (_) {failed = true;}
+    if (!failed || events.length || !document.body.dataset.starplotError || document.body.dataset.starplotRendered) throw Error('missing runtime was not rejected');
+    return;
+  }
+  if (!events.includes('manifest') || !events.includes('font') || events.includes('render')) throw Error('manifest/font concurrency');
+  if (failure === 'manifest') failManifest(Error('manifest rejected')); else doneManifest({});
+  await Promise.resolve();
+  if (events.includes('render')) throw Error('render before font');
+  doneFont(failure === 'font' ? [] : [{}]);
+  if (failure !== 'none') {
+    let failed = false;
+    try {await window.__starplotRenderPromise;} catch (_) {failed = true;}
+    if (!failed || events.includes('render') || !document.body.dataset.starplotError || document.body.dataset.starplotRendered) throw Error('failed startup rendered or hid error');
+    return;
+  }
+  await window.__starplotRenderPromise;
+  if (events.at(-1)!=='render' || document.body.dataset.starplotRendered!=='true') throw Error('missing completion');
+})().catch(error => {console.error(error); process.exitCode=1;});
+"""
+    subprocess.run(["node", "-e", script, failure], input=bootstrap, text=True, check=True, capture_output=True)
 
 
 def test_offline_modes_use_the_reviewed_custom_plotly_bundle(monkeypatch, tmp_path):
@@ -354,7 +717,7 @@ def test_offline_modes_use_the_reviewed_custom_plotly_bundle(monkeypatch, tmp_pa
     custom = (
         external.bundle_path
         / "assets"
-        / "plotly-starplot-3.3.1.min.js"
+        / "plotly-starplot-3.3.1-starplot-color-v2.min.js"
     )
     payload = custom.read_bytes()
     html = external.html_path.read_text(encoding="utf-8")
@@ -401,6 +764,13 @@ def test_cdn_integrity_is_version_pinned_and_does_not_depend_on_downloaded_bytes
         'integrity="sha384-ZLJeD2tDjUehiBbpE2rlA9XezXOj3fe6wSDijZ2/fB3S+vLWujzDGYI4GfPY5Bqz"'
         in html
     )
+
+
+def test_cdn_unreviewed_runtime_fails_closed_with_actionable_message(monkeypatch):
+    monkeypatch.setattr("plotly.offline.get_plotlyjs_version", lambda: "4.1.1")
+    with pytest.raises(RuntimeError, match="CDN integrity is not pinned.*4.1.1") as error:
+        web_export._libraries(LibraryMode.CDN, None)
+    assert "library_mode='directory' or 'inline'" in str(error.value)
 
 
 def test_cdn_integrity_pins_plotly_3_3_1(monkeypatch):
@@ -514,9 +884,11 @@ def test_directory_script_src_is_html_escaped(tmp_path):
     assert "<script" in html
 
 
-def test_unsafe_filename_characters_are_rejected(tmp_path):
+@pytest.mark.parametrize("name", ["foo#bar.html", "sky:night.html"])
+def test_unsafe_filename_characters_are_rejected(tmp_path, name):
     with pytest.raises(ValueError, match="unsafe"):
-        export_scene_html(_scene(), "foo#bar.html")
+        export_scene_html(_scene(), tmp_path / name)
+    assert not (tmp_path / name).exists()
 
 
 def test_remote_csp_meta_attribute_is_well_formed(tmp_path):
@@ -583,6 +955,17 @@ def test_absolute_output_paths_are_accepted(tmp_path):
     result = export_scene_html(_scene(), abs_path)
     assert result.html_path == abs_path.resolve()
     assert abs_path.exists()
+
+
+@pytest.mark.parametrize("absolute", [False, True])
+def test_output_symlink_cannot_resolve_to_non_html_file(tmp_path, absolute):
+    target = tmp_path / "personal-data.txt"
+    target.write_bytes(b"not an HTML export")
+    alias = tmp_path / "chart.html"
+    alias.symlink_to(target)
+    with pytest.raises(ValueError, match="html"):
+        export_scene_html(_scene(), alias if absolute else alias.name)
+    assert target.read_bytes() == b"not an HTML export"
 
 
 def test_relative_path_traversal_is_rejected(tmp_path, monkeypatch):

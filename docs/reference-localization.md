@@ -1,3 +1,4 @@
+# Localization
 
 ## Language
 
@@ -5,11 +6,13 @@ Starplot's labels are available in the following languages:
 
 1. English (US) - default
 2. Chinese (Simplified and Traditional)
-3. French
-4. Italian
-5. Lithuanian
-6. Persian (Farsi)
-7. Spanish
+3. Dutch
+4. French
+5. German
+6. Italian
+7. Lithuanian
+8. Persian (Farsi)
+9. Spanish
 
 **Want to see another language available?** Please help us add it! [Details here](https://github.com/steveberardi/starplot/tree/main/data/raw/translations)
 

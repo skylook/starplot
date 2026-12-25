@@ -37,7 +37,12 @@ from starplot.interactive.style_converter import (
 # Expected errors when converting one Scene layer to a Plotly trace.  These are
 # narrower than ``Exception`` and still let real programming errors surface.
 _LAYER_RENDER_ERRORS = (
-    AttributeError, KeyError, LookupError, TypeError, ValueError, IndexError,
+    AttributeError,
+    KeyError,
+    LookupError,
+    TypeError,
+    ValueError,
+    IndexError,
     shapely.errors.ShapelyError,
 )
 
@@ -101,8 +106,16 @@ def _same_filled_area(left, right) -> bool:
 
 
 def _font_weight(value) -> int:
-    weights = {"normal": 400, "bold": 700, "light": 300, "medium": 500,
-               "semibold": 600, "heavy": 800, "extra bold": 800, "black": 900}
+    weights = {
+        "normal": 400,
+        "bold": 700,
+        "light": 300,
+        "medium": 500,
+        "semibold": 600,
+        "heavy": 800,
+        "extra bold": 800,
+        "black": 900,
+    }
     numeric = weights.get(str(value).lower())
     if numeric is None:
         try:
@@ -152,8 +165,23 @@ class PlotlySceneAdapter:
     """Render a complete :class:`ScenePackage` without DrawingCommand access."""
 
     def render(self, scene: ScenePackage) -> go.Figure:
+        """Render legacy Scenes or the restricted native fixed-viewport subset.
+
+        Native Figures disable zoom/pan. Changing their dimensions or axis
+        ranges invalidates native clipping/size equivalence; responsive resize
+        is not supported. This restriction does not define HTML capabilities.
+        """
         if not isinstance(scene, ScenePackage):
             raise TypeError("scene must be a ScenePackage")
+        if any(layer.metadata_schema is not None for layer in scene.layers):
+            raise NotImplementedError("typed business metadata requires native HTML; standard Figure rendering is not supported")
+        if scene.native_display is not None:
+            from starplot.interactive.native_plotly import render_native_figure
+
+            return render_native_figure(scene)
+        from starplot.interactive.native_display import require_legacy_scene
+
+        require_legacy_scene(scene)
         return _PlotlyRenderContext(scene).render()
 
 
@@ -174,8 +202,7 @@ class _PlotlyRenderContext:
         self._side_margin = 10.0
         self._mixed_svg_zorder_plane = self._needs_svg_zorder_plane(scene)
         self._force_svg_trace_plane = (
-            self._mixed_svg_zorder_plane
-            or self._requires_svg_trace_plane(scene)
+            self._mixed_svg_zorder_plane or self._requires_svg_trace_plane(scene)
         )
         self._svg_zorders = (
             {layer.id: index for index, layer in enumerate(scene.layers)}
@@ -237,8 +264,7 @@ class _PlotlyRenderContext:
             self._add_layer(layer)
         self._add_interactive_features()
         legend_labels = [
-            _html_escape(label)
-            for label in self.viewport.get("legend_labels", ())
+            _html_escape(label) for label in self.viewport.get("legend_labels", ())
         ]
         for trace in self.fig.data:
             if trace.name in legend_labels:
@@ -376,9 +402,13 @@ class _PlotlyRenderContext:
                 ),
             )
             if "legend_title_font_name" in self.style_info:
-                legend["title"]["font"]["family"] = _font_family(self.style_info["legend_title_font_name"])
+                legend["title"]["font"]["family"] = _font_family(
+                    self.style_info["legend_title_font_name"]
+                )
             if "legend_title_font_weight" in self.style_info:
-                legend["title"]["font"]["weight"] = _font_weight(self.style_info["legend_title_font_weight"])
+                legend["title"]["font"]["weight"] = _font_weight(
+                    self.style_info["legend_title_font_weight"]
+                )
         if self.viewport.get("magnitude_scale"):
             font_scale = self._font_pixel_scale()
             legend["tracegroupgap"] = round(66 * font_scale)
@@ -387,10 +417,29 @@ class _PlotlyRenderContext:
             legend["xanchor"] = "left"
         elif self.viewport.get("legend_position"):
             position = self.viewport["legend_position"]
-            legend.update({key: position[key] for key in (
-                "x", "y", "xanchor", "yanchor", "orientation"
-            ) if key in position})
+            legend.update(
+                {
+                    key: position[key]
+                    for key in ("x", "y", "xanchor", "yanchor", "orientation")
+                    if key in position
+                }
+            )
 
+        # Plotly rasterizes the graph box on integer device pixels even when
+        # the declared figure size is fractional, so a rounded-down/up figure
+        # height would shift the margin-anchored axes box by the rounding
+        # remainder.  Keep integer figure dimensions and fold the remainder
+        # into the bottom/right margins instead: the axes box then lands on
+        # the exact fractional figure-space margins of the native SVG.
+        _ref_width = float(self.viewport.get("reference_width", 1000))
+        _ref_height = float(self.viewport.get("reference_height", 1000))
+        _par_width = round(_ref_width)
+        _par_height = round(_ref_height)
+        _par_margins = dict(
+            self.viewport.get("margin", dict(l=10, r=10, t=30, b=10, autoexpand=False))
+        )
+        _par_margins["r"] = _par_margins.get("r", 0) + (_par_width - _ref_width)
+        _par_margins["b"] = _par_margins.get("b", 0) + (_par_height - _ref_height)
         self.fig.update_layout(
             plot_bgcolor=background,
             paper_bgcolor=paper_background,
@@ -400,23 +449,25 @@ class _PlotlyRenderContext:
             # domain [0, 1] maps matplotlib transAxes coordinates to the axes
             # area (after margins), not the full figure.
             xaxis3=dict(
-                range=[0, 1], overlaying="x", visible=False, fixedrange=True,
+                range=[0, 1],
+                overlaying="x",
+                visible=False,
+                fixedrange=True,
             ),
             yaxis3=dict(
-                range=[0, 1], overlaying="y", visible=False, fixedrange=True,
+                range=[0, 1],
+                overlaying="y",
+                visible=False,
+                fixedrange=True,
             ),
             hovermode="closest",
             dragmode="pan",
             showlegend=self.style_info.get("show_legend", False),
             legend=legend,
-            margin=dict(
-                self.viewport.get(
-                    "margin", dict(l=10, r=10, t=30, b=10, autoexpand=False)
-                )
-            ),
+            margin=dict(_par_margins),
             autosize=False,
-            width=int(round(self.viewport.get("reference_width", 1000))),
-            height=int(round(self.viewport.get("reference_height", 1000))),
+            width=_par_width,
+            height=_par_height,
         )
         self._add_clipped_plot_background(background)
 
@@ -556,9 +607,7 @@ class _PlotlyRenderContext:
 
     def _legend(self, layer: SceneLayer) -> tuple[str, bool]:
         label = layer.style.get("legend_label")
-        name = _html_escape(
-            label if label is not None else _group_name(layer.group_id)
-        )
+        name = _html_escape(label if label is not None else _group_name(layer.group_id))
         if not self.fig.layout.showlegend:
             return name, False
         explicit_labels = self.style_info.get("legend_labels")
@@ -635,9 +684,8 @@ class _PlotlyRenderContext:
         edge_width = 0.0
         if not use_webgl or layer.data.row_count >= _SCATTERGL_EDGE_MIN_ROWS:
             edge_width = (
-                (layer.style.get("edge_width", 0) or 0)
-                * self._stroke_pixel_scale()
-            )
+                layer.style.get("edge_width", 0) or 0
+            ) * self._stroke_pixel_scale()
         marker = dict(
             size=marker_size,
             color=color,
@@ -660,7 +708,15 @@ class _PlotlyRenderContext:
             marker=marker,
             text=hover_text,
             customdata=customdata,
-            hoverinfo="text" if hover_text is not None else "skip",
+            # Past the rich-label cap the formatted text is not materialized,
+            # but the pick itself must stay live so click events still carry
+            # the row's identity through customdata.  "none" picks the point
+            # without adding anything to the hover label.
+            hoverinfo=(
+                "text"
+                if hover_text is not None
+                else ("none" if customdata is not None else "skip")
+            ),
             name=name,
             legendgroup=layer.group_id,
             showlegend=showlegend,
@@ -710,7 +766,9 @@ class _PlotlyRenderContext:
                         f"DEC: {_html_escape(format(float(dec), '.4f'))}°"
                     )
             if "constellation" in columns and columns["constellation"][index]:
-                parts.append(f"Constellation: {_html_escape(columns['constellation'][index])}")
+                parts.append(
+                    f"Constellation: {_html_escape(columns['constellation'][index])}"
+                )
             result.append("<br>".join(parts))
         return result
 
@@ -809,7 +867,9 @@ class _PlotlyRenderContext:
             and "name" in layer.data.columns
         ):
             names = layer.data["name"]
-            hover = [None if row < 0 else _html_escape(names[row]) for row in source_rows]
+            hover = [
+                None if row < 0 else _html_escape(names[row]) for row in source_rows
+            ]
         trace_type = (
             go.Scattergl
             if not self._force_svg_trace_plane
@@ -888,7 +948,9 @@ class _PlotlyRenderContext:
                             "DATA polygon tessellation cells must be convex and hole-free"
                         )
                     triangles = triangulate(face, tolerance=0.0, edges=False)
-                    if not triangles or not _same_filled_area(face, unary_union(triangles)):
+                    if not triangles or not _same_filled_area(
+                        face, unary_union(triangles)
+                    ):
                         raise ValueError(
                             "DATA polygon tessellation cells must be fully triangulated"
                         )
@@ -1061,8 +1123,15 @@ class _PlotlyRenderContext:
         )
         if "weight" in go.layout.annotation.Font()._valid_props:
             font["weight"] = numeric_weight
-        if "font_style" in style and "style" in go.layout.annotation.Font()._valid_props:
-            font["style"] = "italic" if style.get("font_style") in {"italic", "oblique"} else "normal"
+        if (
+            "font_style" in style
+            and "style" in go.layout.annotation.Font()._valid_props
+        ):
+            font["style"] = (
+                "italic"
+                if style.get("font_style") in {"italic", "oblique"}
+                else "normal"
+            )
         self.fig.add_annotation(
             x=x,
             y=y,

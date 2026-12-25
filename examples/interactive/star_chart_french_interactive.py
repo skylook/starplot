@@ -1,9 +1,14 @@
-"""star_chart_french - interactive version"""
+"""Interactive version of examples/star_chart_french.py
+
+Identical draw/data/style calls; only the plot class import/constructor
+changed (Interactive*Plot) plus export_html() added.
+"""
+
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-from starplot.interactive import InteractiveZenithPlot
 from starplot import Observer, settings, _
+from starplot.interactive import InteractiveZenithPlot
 from starplot.styles import PlotStyle, extensions
 
 tz = ZoneInfo("Europe/Paris")
@@ -20,9 +25,8 @@ p = InteractiveZenithPlot(
     observer=observer,
     style=PlotStyle().extend(
         extensions.BLUE_MEDIUM,
+        extensions.FIGURE_TRANSPARENT,
     ),
-    resolution=3600,
-    autoscale=True,
 )
 p.horizon()
 p.constellations()
@@ -36,5 +40,6 @@ p.celestial_equator()
 p.milky_way()
 p.constellation_labels()
 
-p.export("star_chart_french.png", transparent=True, padding=0.1)
-p.export_html("star_chart_french.html", transparent=True)
+p.export("star_chart_french.png")
+
+p.export_html("star_chart_french.html", data_mode="inline", library_mode="inline")

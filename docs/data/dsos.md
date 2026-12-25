@@ -1,3 +1,5 @@
+# Deep Sky Objects
+
 Starplot has one officially supported catalog of deep sky objects (DSOs):
 
 ::: starplot.data.catalogs.OPEN_NGC
@@ -40,7 +42,7 @@ The table below shows all the deep sky objects (DSOs) available in OpenNGC's dat
             'Geometry',
         ],
         server: {
-            url: '/data/ongc.json',
+            url: '../../data/ongc.json',
             then: data => data.map(dso => [
                 dso.name,
                 dso.type,

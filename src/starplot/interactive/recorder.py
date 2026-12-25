@@ -2,21 +2,14 @@ import numpy as np
 
 from starplot.interactive.commands import CoordinateSpace, DrawingCommand
 from starplot.interactive.scene import _seal_owned_array, readonly_array
-from starplot.styles import ZOrderEnum
+from starplot.styles import ZOrder
 
 
 def _materialize_column(value, *, iterator_dtype, name):
     """Materialize an array-like or one-shot iterable exactly once."""
     if isinstance(value, np.ndarray):
         array = readonly_array(value)
-    elif isinstance(value, (list, tuple)):
-        array = np.array(
-            value,
-            copy=True,
-            order="C",
-            subok=False,
-        )
-    elif np.isscalar(value):
+    elif isinstance(value, (list, tuple)) or np.isscalar(value):
         array = np.array(
             value,
             copy=True,
@@ -248,7 +241,7 @@ class DrawingRecorder:
             kind="gradient",
             data={"direction": direction, "color_stops": list(color_stops)},
             gid=gid,
-            zorder=zorder if zorder is not None else ZOrderEnum.LAYER_1 - 1000,
+            zorder=zorder if zorder is not None else ZOrder.LAYER_1 - 1000,
             space=space,
             clip_id=clip_id,
         ))

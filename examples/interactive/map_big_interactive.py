@@ -1,6 +1,11 @@
-"""map_big - interactive version"""
-from starplot.interactive import InteractiveMapPlot
+"""Interactive version of examples/map_big.py
+
+Identical draw/data/style calls; only the plot class import/constructor
+changed (Interactive*Plot) plus export_html() added.
+"""
+
 from starplot import Miller, _
+from starplot.interactive import InteractiveMapPlot
 from starplot.styles import PlotStyle, extensions
 
 
@@ -54,5 +59,6 @@ p.milky_way()
 p.ecliptic()
 p.celestial_equator()
 
-p.export("map_big.png", padding=0.5)
-p.export_html("map_big.html")
+p.export("map_big.png")
+
+p.export_html("map_big.html", data_mode="inline", library_mode="inline")

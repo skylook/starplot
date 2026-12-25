@@ -2,14 +2,14 @@
 
 from __future__ import annotations
 
-from dataclasses import replace
 import hashlib
+from dataclasses import replace
 
 import numpy as np
 import pyarrow as pa
 import pytest
 
-import starplot.interactive.arrow_transport as arrow_transport
+from starplot.interactive import arrow_transport
 from starplot.interactive.arrow_transport import (
     decode_layer_stream,
     encode_layer_stream,
@@ -72,7 +72,7 @@ def _scene_layers() -> tuple[SceneLayer, ...]:
                     "symbol_index": np.array([0, 2], dtype=np.uint8),
                     "object_id": np.array(["star:1", None], dtype=object),
                     "name": np.array(["Sirius", "Sirius"], dtype="U6"),
-                    "magnitude": np.array([-1.46, np.nan], dtype=np.float32),
+                    "magnitude": np.array([-1.46, np.nan], dtype=np.float64),
                     "ra": np.array([101.2, 110.4], dtype=np.float64),
                     "dec": np.array([-16.7, -18.0], dtype=np.float64),
                 }
@@ -207,6 +207,197 @@ def _manifest_for(layer: SceneLayer, payload: bytes):
     return parsed.resolve_layer(layer.id)
 
 
+def _style_dictionary_layer(rows=2048, cardinality=4):
+    layer = _scene_layers()[0]
+    columns = {
+        name: np.resize(values, rows) for name, values in layer.data.columns.items()
+    }
+    columns["size"] = (np.arange(rows) % cardinality).astype(np.float32)
+    columns["opacity"] = np.resize(np.array([0.0, -0.0, 0.5, 1], np.float32), rows)
+    return replace(layer, data=ColumnarData.from_mapping(columns))
+
+
+def test_explicit_memory_pool_preserves_canonical_ipc_bytes():
+    pool = pa.system_memory_pool()
+    for layer in (*_scene_layers(), _style_dictionary_layer()):
+        assert encode_layer_stream(layer, memory_pool=pool) == encode_layer_stream(layer)
+
+
+@pytest.mark.parametrize("cardinality,index_type", [(4, pa.int8()), (129, pa.int16())])
+def test_style_dictionaries_are_lossless_adaptive_and_versioned(
+    cardinality, index_type
+):
+    layer = _style_dictionary_layer(4096, cardinality)
+    table = layer_to_table(layer)
+    assert table.schema.field("size").type == pa.dictionary(index_type, pa.float32())
+    payload = encode_table_stream(table, max_chunksize=333)
+    assert payload == encode_table_stream(table, max_chunksize=333)
+    resolved = _manifest_for(layer, payload)
+    assert resolved.minimum_loader_version == "1.2"
+    restored = decode_layer_stream(payload, resolved)
+    for name in ("size", "opacity"):
+        np.testing.assert_array_equal(
+            restored.data[name].view(np.uint32), layer.data[name].view(np.uint32)
+        )
+    plain = table
+    for name in ("size", "opacity"):
+        i = plain.schema.get_field_index(name)
+        field = plain.schema.field(i).with_type(pa.float32())
+        plain = plain.set_column(i, field, pa.array(layer.data[name]))
+    assert len(payload) < len(encode_table_stream(plain, max_chunksize=333))
+    assert (
+        _manifest_for(layer, encode_table_stream(plain)).minimum_loader_version == "1.0"
+    )
+    for version in ("1.0", "1.1"):
+        with pytest.raises(ValueError, match="minimum loader version 1.2"):
+            decode_layer_stream(
+                payload, replace(resolved, minimum_loader_version=version)
+            )
+
+
+def test_style_dictionary_fallback_preserves_plain_and_old_loader_support():
+    layer = _style_dictionary_layer(2048, 2048)
+    columns = dict(layer.data.columns)
+    columns["opacity"] = np.full(2048, np.nan, np.float32)
+    layer = replace(layer, data=ColumnarData.from_mapping(columns))
+    table = layer_to_table(layer)
+    assert table.schema.field("size").type == pa.float32()
+    assert table.schema.field("opacity").type == pa.float32()
+    payload = encode_table_stream(table)
+    resolved = _manifest_for(layer, payload)
+    assert resolved.minimum_loader_version == "1.0"
+    for version in ("1.0", "1.1"):
+        restored = decode_layer_stream(
+            payload, replace(resolved, minimum_loader_version=version)
+        )
+        np.testing.assert_array_equal(restored.data["size"], layer.data["size"])
+
+
+@pytest.mark.parametrize(
+    "failure",
+    [
+        "float64",
+        "int32",
+        "negative",
+        "overflow",
+        "null",
+        "dictionary-null",
+        "nonfinite",
+    ],
+)
+def test_numeric_style_dictionary_rejects_malformed_wire_values(failure):
+    layer = _scene_layers()[0]
+    table = layer_to_table(layer)
+    index_type = pa.int32() if failure == "int32" else pa.int8()
+    value_type = pa.float64() if failure == "float64" else pa.float32()
+    indices = (
+        [-1, 0]
+        if failure == "negative"
+        else [0, 2]
+        if failure == "overflow"
+        else [0, None]
+        if failure == "null"
+        else [0, 1]
+    )
+    values = (
+        [None, 8]
+        if failure == "dictionary-null"
+        else [np.inf, 8]
+        if failure == "nonfinite"
+        else [4, 8]
+    )
+    encoded = pa.DictionaryArray.from_arrays(
+        pa.array(indices, type=index_type),
+        pa.array(values, type=value_type),
+        safe=False,
+    )
+    i = table.schema.get_field_index("size")
+    table = table.set_column(i, table.schema.field(i).with_type(encoded.type), encoded)
+    payload = encode_table_stream(table)
+    resolved = replace(
+        _unchecked_manifest_for(layer, payload), minimum_loader_version="1.2"
+    )
+    with pytest.raises(ValueError, match="numeric dictionary|dictionary indices"):
+        decode_layer_stream(payload, resolved)
+
+
+def test_numeric_style_dictionary_small_columns_stay_plain():
+    for rows in (1, 127):
+        table = layer_to_table(_style_dictionary_layer(rows))
+        assert table.schema.field("size").type == pa.float32()
+        assert table.schema.field("opacity").type == pa.float32()
+
+
+def test_numeric_style_encoding_can_preserve_an_existing_plain_wire_capability():
+    layer = _style_dictionary_layer()
+    payload = encode_layer_stream(layer, enable_style_dictionaries=False)
+    table = pa.ipc.open_stream(payload).read_all()
+    assert table.schema.field("size").type == pa.float32()
+    assert table.schema.field("opacity").type == pa.float32()
+    assert _manifest_for(layer, payload).minimum_loader_version == "1.0"
+
+
+def test_magnitude_dictionary_is_lossless_adaptive_and_versioned():
+    rows = 4096
+    layer = _style_dictionary_layer(rows, 4)
+    columns = dict(layer.data.columns)
+    columns["magnitude"] = (
+        np.arange(rows) % 97 * 0.05 - 1.46
+    ).astype(np.float64)
+    layer = replace(layer, data=ColumnarData.from_mapping(columns))
+    table = layer_to_table(layer)
+    assert table.schema.field("magnitude").type == pa.dictionary(
+        pa.int8(), pa.float64()
+    )
+    payload = encode_table_stream(table, max_chunksize=333)
+    resolved = _manifest_for(layer, payload)
+    assert resolved.minimum_loader_version == "1.2"
+    restored = decode_layer_stream(payload, resolved)
+    np.testing.assert_array_equal(
+        restored.data["magnitude"].view(np.uint64),
+        layer.data["magnitude"].view(np.uint64),
+    )
+    plain_index = table.schema.get_field_index("magnitude")
+    plain = table.set_column(
+        plain_index,
+        table.schema.field(plain_index).with_type(pa.float64()),
+        pa.array(layer.data["magnitude"]),
+    )
+    assert len(payload) < len(encode_table_stream(plain, max_chunksize=333))
+    for version in ("1.0", "1.1"):
+        with pytest.raises(ValueError, match="minimum loader version 1.2"):
+            decode_layer_stream(
+                payload, replace(resolved, minimum_loader_version=version)
+            )
+
+
+def test_magnitude_dictionary_falls_back_for_high_cardinality_or_nan():
+    rows = 2048
+    layer = _style_dictionary_layer(rows, 2048)
+    columns = dict(layer.data.columns)
+    columns["magnitude"] = np.arange(rows, dtype=np.float64) * 1.01
+    unique = replace(layer, data=ColumnarData.from_mapping(columns))
+    assert layer_to_table(unique).schema.field("magnitude").type == pa.float64()
+    columns["magnitude"] = np.full(rows, np.nan, np.float64)
+    nonfinite = replace(layer, data=ColumnarData.from_mapping(columns))
+    table = layer_to_table(nonfinite)
+    assert table.schema.field("magnitude").type == pa.float64()
+    small = _style_dictionary_layer(64, 4)
+    assert layer_to_table(small).schema.field("magnitude").type == pa.float64()
+
+
+def test_numeric_style_dictionaries_do_not_enter_string_materialization(monkeypatch):
+    table = layer_to_table(_style_dictionary_layer()).select(["size", "opacity"])
+
+    def forbidden_decode(_array):
+        raise AssertionError("numeric dictionary entered string decoding")
+
+    monkeypatch.setattr(arrow_transport.pc, "dictionary_decode", forbidden_decode)
+    arrow_transport._validate_string_columns(
+        table, arrow_transport.DEFAULT_LOADER_LIMITS
+    )
+
+
 def _unchecked_manifest_for(layer: SceneLayer, payload: bytes):
     """Construct test-only resolver context for intentionally malformed IPC."""
     style_id = f"style-{layer.id}" if layer.style else None
@@ -297,6 +488,77 @@ def test_round_trip_preserves_exact_interaction_policy_after_wire_parse():
         restored = decode_layer_stream(payload, _manifest_for(layer, payload))
 
         assert restored.interaction is layer.interaction
+
+
+@pytest.mark.parametrize("cardinality,index_type", [(2, pa.int8()), (130, pa.int16())])
+def test_repeated_hover_strings_use_lossless_compact_dictionary(
+    cardinality, index_type
+):
+    base = _scene_layers()[0]
+    count = 4096
+    columns = {
+        name: np.tile(values, count // 2) for name, values in base.data.columns.items()
+    }
+    columns["object_id"] = np.array([f"source:{row}" for row in range(count)])
+    columns["type"] = np.array(
+        [
+            None if row % 17 == 0 else f"category:{row % cardinality}"
+            for row in range(count)
+        ],
+        dtype=object,
+    )
+    layer = replace(
+        base,
+        data=ColumnarData.from_mapping(columns),
+        hover_fields=(*base.hover_fields, "type"),
+    )
+    table = layer_to_table(layer)
+    field = table.schema.field("type")
+    assert pa.types.is_dictionary(field.type)
+    assert field.type.index_type == index_type
+    assert pa.types.is_string(table.schema.field("object_id").type)
+    payload = encode_layer_stream(layer)
+    plain_type = pa.array(columns["type"], type=pa.string())
+    plain_table = table.set_column(
+        table.schema.get_field_index("type"),
+        pa.field("type", pa.string(), nullable=True, metadata=field.metadata),
+        plain_type,
+    )
+    assert len(payload) < len(encode_table_stream(plain_table))
+    restored = decode_layer_stream(payload, _manifest_for(layer, payload))
+    _assert_layer_equal(restored, layer)
+    assert payload == encode_layer_stream(layer)
+    assert (
+        table.column("type").nbytes < pa.array(columns["type"], type=pa.string()).nbytes
+    )
+
+
+def test_unique_hover_strings_do_not_expand_into_dictionary():
+    values = np.array([f"unique:{row}" for row in range(1024)])
+    encoded = arrow_transport._column_to_arrow("catalog_label", values)
+    assert pa.types.is_string(encoded.type)
+    assert encoded.to_pylist() == values.tolist()
+
+
+@pytest.mark.parametrize("layer", _scene_layers(), ids=lambda layer: layer.id)
+@pytest.mark.parametrize("max_chunksize", [1, 2, 250_000])
+def test_ipc_bytes_sink_avoids_an_extra_full_arrow_buffer(
+    monkeypatch, layer, max_chunksize
+):
+    table = layer_to_table(layer)
+    baseline_sink = pa.BufferOutputStream()
+    with pa.ipc.new_stream(baseline_sink, table.schema) as writer:
+        writer.write_table(table, max_chunksize=max_chunksize)
+    baseline = baseline_sink.getvalue().to_pybytes()
+
+    def reject_duplicate_output_buffer(*args, **kwargs):
+        pytest.fail("IPC encoder retains a full Arrow buffer before copying to bytes")
+
+    monkeypatch.setattr(arrow_transport.pa, "BufferOutputStream", reject_duplicate_output_buffer)
+    payload = encode_table_stream(table, max_chunksize=max_chunksize)
+    assert type(payload) is bytes
+    assert payload == baseline
+    assert layer_content_hash(payload) == layer_content_hash(baseline)
 
 
 def test_arrow_stream_is_deterministic_and_not_ipc_file_format():

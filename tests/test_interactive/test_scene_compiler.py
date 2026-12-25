@@ -1,5 +1,7 @@
 """Vectorized compilation contracts for high-volume scatter layers."""
 
+import sys
+import warnings
 from dataclasses import FrozenInstanceError
 
 import numpy as np
@@ -10,6 +12,8 @@ import starplot.interactive.scene as scene_module
 import starplot.interactive.scene_compiler as compiler_module
 from starplot.interactive.commands import (
     ClipGeometry as RecordedClipGeometry,
+)
+from starplot.interactive.commands import (
     CoordinateSpace,
     DrawingCommand,
 )
@@ -30,7 +34,6 @@ from starplot.interactive.scene_compiler import (
     scatter_clip_mask,
 )
 from starplot.interactive.style_converter import calibrate_marker_size
-
 
 PROJECTION = {
     "x_min": 0.0,
@@ -578,6 +581,130 @@ def test_independent_recorder_rings_remain_independent_after_clip():
     assert set(layer.data["ring_id"].tolist()) == {0}
 
 
+def test_polygon_metadata_repeats_across_clipped_split_parts_and_vertices():
+    concave = RecordedClipGeometry(
+        "polygon",
+        ((0, 0), (4, 0), (4, 4), (3, 4), (3, 1), (1, 1), (1, 4), (0, 4)),
+    )
+    projection = {**PROJECTION, "clip_geometries": {"plot": concave}}
+    command = DrawingCommand(
+        kind="polygon",
+        data={"points": [(-1, 2), (5, 2), (5, 3), (-1, 3)]},
+        metadata=[{"object_id": "dso:split", "name": "Split DSO", "type": "dso"}],
+    )
+
+    layer = SceneCompiler().compile(
+        [command], projection, STYLE, 400, 400, False
+    ).layers[0]
+
+    assert set(layer.data["polygon_id"].tolist()) == {0, 1}
+    assert set(layer.data["object_id"].tolist()) == {"dso:split"}
+    assert set(layer.data["name"].tolist()) == {"Split DSO"}
+    assert len(layer.data["object_id"]) == layer.data.row_count
+    assert layer.interaction is InteractionPolicy.HOVER_AND_DETAIL
+
+
+def test_fully_clipped_polygon_emits_no_identity_rows():
+    command = DrawingCommand(
+        kind="polygon",
+        data={"points": [(20, 20), (22, 20), (21, 22)]},
+        metadata=[{"object_id": "dso:outside", "name": "Outside DSO", "type": "dso"}],
+    )
+
+    layer = SceneCompiler().compile([command], PROJECTION, STYLE, 400, 400, False).layers[0]
+
+    assert layer.data.row_count == 0
+    assert layer.interaction is InteractionPolicy.NONE
+    assert not layer.hover_fields
+    assert "object_id" not in layer.data.columns
+
+
+def test_polygon_identity_sanitizes_one_row_then_broadcasts_vertex_columns(monkeypatch):
+    monkeypatch.setattr(compiler_module, "_METADATA_HARD_LIMIT_ROWS", 8)
+    selection_calls = []
+    repeat_calls = []
+    original_metadata_interaction = compiler_module._metadata_interaction
+    original_repeat = np.repeat
+
+    def track_metadata_interaction(metadata, row_indices, *, suppress=False):
+        selection_calls.append((row_indices, suppress))
+        return original_metadata_interaction(metadata, row_indices, suppress=suppress)
+
+    def track_repeat(values, repeats, *args, **kwargs):
+        repeat_calls.append((len(values), repeats))
+        return original_repeat(values, repeats, *args, **kwargs)
+
+    monkeypatch.setattr(compiler_module, "_metadata_interaction", track_metadata_interaction)
+    monkeypatch.setattr(compiler_module.np, "repeat", track_repeat)
+    command = DrawingCommand(
+        kind="polygon",
+        data={"points": [(1, 1), (4, 1), (4, 4), (1, 4)]},
+        metadata=[{"object_id": "dso:bounded", "name": "Bounded DSO"}],
+        clip_id=None,
+    )
+
+    layer = SceneCompiler().compile([command], PROJECTION, STYLE, 400, 400, False).layers[0]
+
+    assert selection_calls == [(range(1), False)]
+    assert repeat_calls == [(1, 4), (1, 4)]
+    assert set(layer.data["object_id"].tolist()) == {"dso:bounded"}
+    assert len(layer.data["object_id"]) == layer.data.row_count == 4
+
+
+def test_polygon_identity_at_hard_cap_suppresses_with_lazy_rows_before_broadcast(
+    monkeypatch,
+):
+    monkeypatch.setattr(compiler_module, "_METADATA_HARD_LIMIT_ROWS", 4)
+    selection_calls = []
+    repeat_calls = []
+    original_metadata_interaction = compiler_module._metadata_interaction
+    original_repeat = np.repeat
+
+    def track_metadata_interaction(metadata, row_indices, *, suppress=False):
+        selection_calls.append((row_indices, suppress))
+        return original_metadata_interaction(metadata, row_indices, suppress=suppress)
+
+    def track_repeat(*args, **kwargs):
+        repeat_calls.append(True)
+        return original_repeat(*args, **kwargs)
+
+    monkeypatch.setattr(compiler_module, "_metadata_interaction", track_metadata_interaction)
+    monkeypatch.setattr(compiler_module.np, "repeat", track_repeat)
+    command = DrawingCommand(
+        kind="polygon",
+        data={"points": [(1, 1), (4, 1), (4, 4), (1, 4)]},
+        metadata=[{"object_id": "dso:at-cap", "name": "At Cap DSO"}],
+        clip_id=None,
+    )
+
+    with pytest.warns(UserWarning, match="suppressed at 4 rows"):
+        layer = SceneCompiler().compile(
+            [command], PROJECTION, STYLE, 400, 400, False
+        ).layers[0]
+
+    assert selection_calls == [(range(4), True)]
+    assert not repeat_calls
+    assert layer.data.row_count == 4
+    assert layer.interaction is InteractionPolicy.NONE
+    assert "object_id" not in layer.data.columns
+
+
+def test_polygon_identity_keeps_safe_columns_when_optional_field_is_invalid():
+    command = DrawingCommand(
+        kind="polygon",
+        data={"points": [(1, 1), (4, 1), (4, 4), (1, 4)]},
+        metadata=[{"object_id": ["unsafe"], "name": "Safe Name", "type": "dso"}],
+        clip_id=None,
+    )
+
+    layer = SceneCompiler().compile([command], PROJECTION, STYLE, 400, 400, False).layers[0]
+
+    assert layer.interaction is InteractionPolicy.HOVER
+    assert layer.hover_fields == ("name", "type")
+    assert "object_id" not in layer.data.columns
+    assert set(layer.data["name"].tolist()) == {"Safe Name"}
+
+
 def test_polygon_clipping_rejects_invalid_input_instead_of_retaining_it():
     command = DrawingCommand(
         kind="polygon",
@@ -771,7 +898,57 @@ def test_scatter_interaction_columnizes_only_safe_declared_metadata():
     assert "unsafe" not in layer.data.columns
 
 
-def test_high_volume_scatter_omits_metadata_and_loads_last():
+@pytest.mark.parametrize("indices", [range(8), range(7, -1, -2), range(1, 8, 3)])
+def test_metadata_compilation_reuses_immutable_row_range(monkeypatch, indices):
+    original_asarray = np.asarray
+    observed = []
+
+    def inspect_metadata_array(*args, **kwargs):
+        frame = sys._getframe(1)
+        if frame.f_code is compiler_module._metadata_interaction.__code__:
+            observed.append(frame.f_locals["row_indices"])
+        return original_asarray(*args, **kwargs)
+
+    monkeypatch.setattr(compiler_module.np, "asarray", inspect_metadata_array)
+    metadata = [{"object_id": f"star-{i}", "magnitude": float(i)} for i in range(8)]
+    interaction, fields, columns = compiler_module._metadata_interaction(metadata, indices)
+
+    assert observed and all(item is indices for item in observed), (
+        "immutable row range was unnecessarily expanded into boxed row indices"
+    )
+    assert interaction is InteractionPolicy.HOVER_AND_DETAIL
+    assert fields == ("magnitude", "object_id")
+    assert columns["object_id"].tolist() == [f"star-{i}" for i in indices]
+    assert columns["magnitude"].dtype == np.float64
+    assert columns["magnitude"].tolist() == [float(i) for i in indices]
+
+
+@pytest.mark.parametrize("indices", [range(0), [], (), iter(())])
+def test_empty_metadata_selection_stays_noninteractive(indices):
+    assert compiler_module._metadata_interaction([{"object_id": "unused"}], indices) == (
+        InteractionPolicy.NONE, (), {},
+    )
+
+
+def test_metadata_one_shot_row_selection_is_snapshotted_for_all_fields():
+    visits = []
+
+    def selected_rows():
+        for index in [2, 0, 2]:
+            visits.append(index)
+            yield index
+
+    _, fields, columns = compiler_module._metadata_interaction(
+        [{"object_id": f"star-{i}", "magnitude": float(i)} for i in range(3)],
+        selected_rows(),
+    )
+    assert visits == [2, 0, 2]
+    assert fields == ("magnitude", "object_id")
+    assert columns["object_id"].tolist() == ["star-2", "star-0", "star-2"]
+    assert columns["magnitude"].tolist() == [2.0, 0.0, 2.0]
+
+
+def test_high_volume_scatter_retains_identity_metadata_and_loads_last():
     rows = 100_000
     command = DrawingCommand(
         kind="scatter",
@@ -786,12 +963,69 @@ def test_high_volume_scatter_omits_metadata_and_loads_last():
         clip_id=None,
     )
 
-    layer = _configured_compiler().compile_command(command, 0)
+    # 100k rows exceed the per-row hover-label budget but stay far below the
+    # identity hard cap, so compilation must be warning-free and keep metadata.
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        layer = _configured_compiler().compile_command(command, 0)
 
     assert layer.load_priority == 100
+    assert layer.interaction is not InteractionPolicy.NONE
+    assert "name" in layer.hover_fields
+    assert "object_id" in layer.hover_fields
+
+
+def test_scatter_metadata_suppressed_only_at_hard_limit(monkeypatch):
+    # The real cap is 4M rows; shrink it so the closed-suppression contract is
+    # cheap to exercise and the warning stays pinned to the true limit.
+    monkeypatch.setattr(compiler_module, "_METADATA_HARD_LIMIT_ROWS", 8)
+    rows = 16
+    command = DrawingCommand(
+        kind="scatter",
+        data={
+            "x": np.arange(rows, dtype=np.float64),
+            "y": np.arange(rows, dtype=np.float64),
+            "sizes": np.ones(rows),
+            "colors": np.full(rows, "white"),
+            "alphas": np.ones(rows),
+        },
+        metadata=[{"name": "faint", "object_id": "x"}] * rows,
+        clip_id=None,
+    )
+
+    with pytest.warns(UserWarning, match="metadata suppressed"):
+        layer = _configured_compiler().compile_command(command, 0)
+
     assert layer.interaction is InteractionPolicy.NONE
     assert layer.hover_fields == ()
     assert set(layer.data.columns) == {"x", "y", "size", "color_index", "opacity"}
+
+
+def test_scatter_metadata_suppressed_at_real_identity_limit():
+    """The unpatched 4M-row identity cap fires for real: the compiler emits
+    the UserWarning, drops interaction, and clears hover fields.  Rows are
+    not shrunk, so the true ceiling is the thing under test."""
+    rows = compiler_module._METADATA_HARD_LIMIT_ROWS
+    one = {"name": "faint", "object_id": "x"}
+    command = DrawingCommand(
+        kind="scatter",
+        data={
+            "x": np.arange(rows, dtype=np.float64),
+            "y": np.arange(rows, dtype=np.float64),
+            "sizes": np.ones(rows),
+            "colors": np.full(rows, "white"),
+            "alphas": np.ones(rows),
+        },
+        metadata=[one] * rows,
+        clip_id=None,
+    )
+
+    with pytest.warns(UserWarning, match="metadata suppressed"):
+        layer = _configured_compiler().compile_command(command, 0)
+
+    assert layer.interaction is InteractionPolicy.NONE
+    assert layer.hover_fields == ()
+    assert "object_id" not in layer.data.columns
 
 
 def test_metadata_columns_use_stable_protocol_dtypes_and_missing_sentinels():
@@ -808,7 +1042,7 @@ def test_metadata_columns_use_stable_protocol_dtypes_and_missing_sentinels():
     assert layer.data["type"].dtype.kind == "U"
     assert layer.data["object_id"].dtype.kind == "U"
     assert layer.data["object_id"].tolist() == ["", "star-b"]
-    assert layer.data["magnitude"].dtype == np.float32
+    assert layer.data["magnitude"].dtype == np.float64
     assert layer.data["magnitude"][0] == pytest.approx(1.25)
     assert np.isnan(layer.data["magnitude"][1])
     assert all(not layer.data[name].flags.writeable for name in layer.hover_fields)
@@ -854,7 +1088,7 @@ def test_line_collection_clip_repeats_source_metadata_for_every_piece_vertex():
     assert layer.data["path_id"].tolist() == [0, 0, 1, 1, 2, 2]
     assert layer.data["name"].tolist() == ["split"] * 4 + ["base"] * 2
     assert layer.data["object_id"].tolist() == ["source-0"] * 4 + ["source-1"] * 2
-    assert layer.data["magnitude"].dtype == np.float32
+    assert layer.data["magnitude"].dtype == np.float64
     assert layer.data["magnitude"][:4].tolist() == pytest.approx([1.5] * 4)
     assert np.isnan(layer.data["magnitude"][-2:]).all()
     assert layer.interaction is InteractionPolicy.HOVER_AND_DETAIL

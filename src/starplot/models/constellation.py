@@ -1,12 +1,13 @@
-from typing import Iterator
+from collections.abc import Iterator
 from dataclasses import dataclass
 
 from ibis import _
-from shapely import Polygon, MultiPolygon, LineString
+from shapely import LineString, MultiPolygon, Polygon
 
-from starplot.models.base import SkyObject, CatalogObject
-from starplot.data.catalogs import Catalog, CONSTELLATIONS_IAU
+from starplot.constants import NEW_LINE_CHARACTER
+from starplot.data.catalogs import CONSTELLATIONS_IAU, Catalog
 from starplot.data.constellations import load
+from starplot.models.base import CatalogObject, SkyObject
 
 
 @dataclass(slots=True, kw_only=True)
@@ -67,7 +68,7 @@ class Constellation(CatalogObject, SkyObject):
 
     @classmethod
     def get(
-        cls, catalog: Catalog = CONSTELLATIONS_IAU, sql: str = None, **kwargs
+        cls, catalog: Catalog = CONSTELLATIONS_IAU, sql: str | None = None, **kwargs
     ) -> "Constellation":
         """
         Get a Constellation, by matching its attributes.
@@ -105,15 +106,15 @@ class Constellation(CatalogObject, SkyObject):
     def find(
         cls,
         catalog: Catalog = CONSTELLATIONS_IAU,
-        where: list = None,
-        sql: str = None,
+        where: list | str | None = None,
+        sql: str | None = None,
     ) -> list["Constellation"]:
         """
         Find Constellations
 
         Args:
             catalog: The catalog of constellations to use
-            where: A list of expressions that determine which constellations to find. See [Selecting Objects](/reference-selecting-objects/) for details.
+            where: A list of expressions (or a SQL WHERE clause string, e.g. `"magnitude < 8"`) that determine which constellations to find. See [Selecting Objects](reference-selecting-objects.md) for details.
             sql: SQL query for selecting constellations (table name is "_")
 
         Returns:
@@ -133,10 +134,10 @@ class Constellation(CatalogObject, SkyObject):
         """
         Default function for determining the plotted label for a constellation
 
-        Returns the uppercase name of the constellation.
+        Returns the uppercase name of the constellation, and replaces spaces with new lines.
 
         """
-        return constellation.name.upper().replace(" ", "\n")
+        return constellation.name.upper().replace(" ", NEW_LINE_CHARACTER)
 
 
 def from_tuple(c: tuple) -> Constellation:

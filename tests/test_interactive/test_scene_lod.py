@@ -55,7 +55,7 @@ def provider(tmp_path):
             "size": np.ones(5, dtype=np.float32),
             "color_index": np.zeros(5, dtype=np.uint8),
             "opacity": np.ones(5, dtype=np.float32),
-            "magnitude": np.array([5.0, 3.0, 1.0, 2.0, 0.0], dtype=np.float32),
+            "magnitude": np.array([5.0, 3.0, 1.0, 2.0, 0.0], dtype=np.float64),
         },
     )
     guides = _layer(

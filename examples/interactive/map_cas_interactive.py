@@ -1,11 +1,16 @@
-"""map_cas - interactive version"""
-from starplot.interactive import InteractiveMapPlot
+"""Interactive version of examples/map_cas.py
+
+Identical draw/data/style calls; only the plot class import/constructor
+changed (Interactive*Plot) plus export_html() added.
+"""
+
 from starplot import LambertAzEqArea, DsoType, _
+from starplot.interactive import InteractiveMapPlot
 from starplot.styles import PlotStyle, extensions
 
 
 style = PlotStyle().extend(
-    extensions.BLUE_MEDIUM,
+    extensions.STARPLOT,
     extensions.MAP,
 )
 p = InteractiveMapPlot(
@@ -16,7 +21,6 @@ p = InteractiveMapPlot(
     dec_max=68,
     style=style,
     resolution=3600,
-    scale=1.2,
 )
 p.constellations(where=[_.iau_id == "cas"])  # only plot the lines of Cassiopeia
 
@@ -51,5 +55,6 @@ p.gridlines(
     dec_locations=[d for d in range(0, 90, 5)],
 )
 
-p.export("map_cas.png", padding=0.5)
-p.export_html("map_cas.html")
+p.export("map_cas.png")
+
+p.export_html("map_cas.html", data_mode="inline", library_mode="inline")

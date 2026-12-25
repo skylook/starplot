@@ -1,0 +1,386 @@
+{
+  "layers": {
+    "layer-0000-scatter": "/////7AJAAAQAAAAAAAKAA4ABgAFAAgACgAAAAABBAAQAAAAAAAKAAwAAAAEAAgACgAAABQCAAAEAAAACAAAANgBAACgAQAAeAEAAKwAAACAAAAAWAAAACwAAAAEAAAA5Pb//xQAAAAEAAAABAAAADgwLjAAAAAABwAAAHNjYWxlX3kACPf//xQAAAAEAAAABAAAADcwLjAAAAAACAAAAG9yaWdpbl95AAAAADD3//8UAAAABAAAAAUAAAAxNDAuMAAAAAcAAABzY2FsZV94AFT3//8UAAAABAAAAAQAAAA4MC4wAAAAAAgAAABvcmlnaW5feAAAAAB89///rAAAAAQAAACeAAAAeyJ4Ijp7ImtpbmQiOiJyZWxhdGl2ZS1mMzIiLCJtYXhfZXJyb3JfcGl4ZWxzIjowLjAsIm9yaWdpbiI6ODAuMCwic2NhbGUiOjE0MC4wfSwieSI6eyJraW5kIjoicmVsYXRpdmUtZjMyIiwibWF4X2Vycm9yX3BpeGVscyI6MC4wLCJvcmlnaW4iOjcwLjAsInNjYWxlIjo4MC4wfX0AABMAAABjb29yZGluYXRlX2VuY29kaW5nAET4//8UAAAABAAAAAcAAABzY2F0dGVyAAQAAABraW5kAAAAAGj4//8gAAAABAAAABIAAABsYXllci0wMDAwLXNjYXR0ZXIAAAgAAABsYXllcl9pZAAAAACc+P//EAAAAAQAAAADAAAAMS4wABcAAABzdGFycGxvdF9zY2hlbWFfdmVyc2lvbgAQAAAABAcAAJAGAAAwBgAAxAUAAGQFAAD8BAAAoAQAADQEAADMAwAAbAMAAAwDAACwAgAAKAEAAMgAAABsAAAABAAAAE75//8AAAACFAAAAEwAAAAIAAAAGAAAAAAAAAAKAAAAc291cmNlX3JvdwAAAQAAAAQAAABE+f//EAAAAAQAAAADAAAAPGk4AAsAAABudW1weV9kdHlwZQBc/P//AAAAAUAAAAD++///AAABBRQAAABIAAAACAAAABQAAAAAAAAABgAAAHByb3BlcgAAAQAAAAQAAACk+f//EAAAAAQAAAACAAAAfE8AAAsAAABudW1weV9kdHlwZQCM+///Cvr//wAAAAUUAAAATAAAAAgAAAAUAAAAAAAAAAQAAABub3RlAAAAAAEAAAAEAAAA/Pn//xQAAAAEAAAABAAAADxVNTEAAAAACwAAAG51bXB5X2R0eXBlAOj7//9m+v//AAAADTAAAABkAAAACAAAADAAAAAHAAAARAEAAAwBAADkAAAAuAAAAJAAAABoAAAAQAAAAAcAAABtaXNzaW5nAAEAAAAEAAAAdPr//xAAAAAEAAAAAgAAAHxPAAALAAAAbnVtcHlfZHR5cGUAXPz//yT///8AAAAGEAAAABQAAAAEAAAAAAAAAAMAAABtYWcAgPz//0j///8AAAAGEAAAABQAAAAEAAAAAAAAAAMAAABkZWMApPz//2z///8AAAAGEAAAABQAAAAEAAAAAAAAAAIAAAByYQAAyPz//5D///8AAAAGEAAAABgAAAAEAAAAAAAAAAYAAABwcm9wZXIAAPD8//+4////AAAABhAAAAAUAAAABAAAAAAAAAACAAAAaGQAABT9///c////AAAABhAAAAAUAAAABAAAAAAAAAADAAAAaGlwADj9//8QABQACAAAAAcADAAAABAAEAAAAAAAAAYQAAAAFAAAAAQAAAAAAAAAAgAAAGlkAABs/f//Nv7//wAAAQMUAAAARAAAAAgAAAAQAAAAAAAAAAMAAABtYWcAAQAAAAQAAADY+///EAAAAAQAAAACAAAAfE8AAAsAAABudW1weV9kdHlwZQDO+///AAACAEL8//8AAAACFAAAAEQAAAAIAAAAEAAAAAAAAAACAAAAaWQAAAEAAAAEAAAAMPz//xAAAAAEAAAAAwAAADxpOAALAAAAbnVtcHlfZHR5cGUASP///wAAAAFAAAAA6v7//wAAAQIUAAAARAAAAAgAAAAQAAAAAAAAAAMAAABoaXAAAQAAAAQAAACM/P//EAAAAAQAAAACAAAAfE8AAAsAAABudW1weV9kdHlwZQCk////AAAAAUAAAABG////AAABAhQAAABMAAAACAAAABAAAAAAAAAAAgAAAGhkAAABAAAABAAAAOj8//8QAAAABAAAAAIAAAB8TwAACwAAAG51bXB5X2R0eXBlAAgADAAIAAcACAAAAAAAAAFAAAAAqv///wAAAQMUAAAARAAAAAgAAAAQAAAAAAAAAAMAAABkZWMAAQAAAAQAAABM/f//EAAAAAQAAAACAAAAfE8AAAsAAABudW1weV9kdHlwZQC6/f//AgASABgACAAGAAcADAAAABAAFAASAAAAAAABAxQAAABEAAAACAAAABAAAAAAAAAAAgAAAHJhAAABAAAABAAAALT9//8QAAAABAAAAAIAAAB8TwAACwAAAG51bXB5X2R0eXBlAKr9//8AAAIAHv7//wAAAAUUAAAAVAAAAAgAAAAYAAAAAAAAAAkAAABvYmplY3RfaWQAAAABAAAABAAAABT+//8UAAAABAAAAAQAAAA8VTEwAAAAAAsAAABudW1weV9kdHlwZQAEAAQABAAAAIL+//8AAAADFAAAAEgAAAAIAAAAFAAAAAAAAAAHAAAAb3BhY2l0eQABAAAABAAAAHT+//8QAAAABAAAAAMAAAA8ZjQACwAAAG51bXB5X2R0eXBlAGr+//8AAAEA3v7//wAAAAIUAAAAVAAAAAgAAAAYAAAAAAAAAAsAAABjb2xvcl9pbmRleAABAAAABAAAANT+//8QAAAABAAAAAMAAAB8dTEACwAAAG51bXB5X2R0eXBlAAAABgAIAAQABgAAAAgAAABG////AAAAAxQAAABIAAAACAAAABQAAAAAAAAABAAAAHNpemUAAAAAAQAAAAQAAAA4////EAAAAAQAAAADAAAAPGY0AAsAAABudW1weV9kdHlwZQAu////AAABAKL///8AAAADFAAAAEwAAAAIAAAAEAAAAAAAAAABAAAAeQAAAAEAAAAEAAAAkP///xAAAAAEAAAAAwAAADxmNAALAAAAbnVtcHlfZHR5cGUAAAAGAAYABAAGAAAAAQASABgACAAAAAcADAAAABAAFAASAAAAAAAAAxQAAABUAAAACAAAABAAAAAAAAAAAQAAAHgAAAABAAAADAAAAAgADAAEAAgACAAAABAAAAAEAAAAAwAAADxmNAALAAAAbnVtcHlfZHR5cGUAAAAGAAgABgAGAAAAAAABAP/////IBAAAFAAAAAAAAAAMABYABgAFAAgADAAMAAAAAAMEABgAAAB4AQAAAAAAAAAACgAYAAwABAAIAAoAAAAcAwAAEAAAAAIAAAAAAAAAAAAAADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIAAAAAAAAAAgAAAAAAAAAAAAAAAAAAAAIAAAAAAAAAAgAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAACAAAAAAAAAAYAAAAAAAAAAAAAAAAAAAAGAAAAAAAAAACAAAAAAAAACAAAAAAAAAAAAAAAAAAAAAgAAAAAAAAAAgAAAAAAAAAKAAAAAAAAAAAAAAAAAAAACgAAAAAAAAADAAAAAAAAAA4AAAAAAAAABQAAAAAAAAAUAAAAAAAAAABAAAAAAAAAFgAAAAAAAAAEAAAAAAAAABoAAAAAAAAAAAAAAAAAAAAaAAAAAAAAAAQAAAAAAAAAHgAAAAAAAAAAQAAAAAAAACAAAAAAAAAABAAAAAAAAAAkAAAAAAAAAABAAAAAAAAAJgAAAAAAAAAEAAAAAAAAACoAAAAAAAAAAAAAAAAAAAAqAAAAAAAAAAQAAAAAAAAALgAAAAAAAAAAQAAAAAAAADAAAAAAAAAABAAAAAAAAAA0AAAAAAAAAAAAAAAAAAAANAAAAAAAAAAAAAAAAAAAADQAAAAAAAAAAEAAAAAAAAA2AAAAAAAAAAAAAAAAAAAANgAAAAAAAAAAQAAAAAAAADgAAAAAAAAAAAAAAAAAAAA4AAAAAAAAAABAAAAAAAAAOgAAAAAAAAAAAAAAAAAAADoAAAAAAAAAAEAAAAAAAAA8AAAAAAAAAAAAAAAAAAAAPAAAAAAAAAAAQAAAAAAAAD4AAAAAAAAAAAAAAAAAAAA+AAAAAAAAAABAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAEAAAAAAAAACAEAAAAAAAAAAAAAAAAAAAgBAAAAAAAADAAAAAAAAAAYAQAAAAAAADMAAAAAAAAAUAEAAAAAAAABAAAAAAAAAFgBAAAAAAAADAAAAAAAAABoAQAAAAAAAAAAAAAAAAAAaAEAAAAAAAAAAAAAAAAAAGgBAAAAAAAAEAAAAAAAAAAAAAAAFwAAAAIAAAAAAAAAAAAAAAAAAAACAAAAAAAAAAAAAAAAAAAAAgAAAAAAAAAAAAAAAAAAAAIAAAAAAAAAAAAAAAAAAAACAAAAAAAAAAAAAAAAAAAAAgAAAAAAAAAAAAAAAAAAAAIAAAAAAAAAAQAAAAAAAAACAAAAAAAAAAAAAAAAAAAAAgAAAAAAAAACAAAAAAAAAAIAAAAAAAAAAQAAAAAAAAACAAAAAAAAAAAAAAAAAAAAAgAAAAAAAAABAAAAAAAAAAIAAAAAAAAAAAAAAAAAAAACAAAAAAAAAAAAAAAAAAAAAgAAAAAAAAAAAAAAAAAAAAIAAAAAAAAAAAAAAAAAAAACAAAAAAAAAAAAAAAAAAAAAgAAAAAAAAAAAAAAAAAAAAIAAAAAAAAAAAAAAAAAAAACAAAAAAAAAAAAAAAAAAAAAgAAAAAAAAAAAAAAAAAAAAIAAAAAAAAAAQAAAAAAAAACAAAAAAAAAAAAAAAAAAAAAAAAAAAAgD8AAIA/AAAAAAAAgEEAAKBBAQAAAAAAAAAAAIA/AACAPwAAAAAKAAAAFAAAAAAAAABvcmlnaW5hbDowb3JpZ2luYWw6NwAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAApwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHAAAAAAAAAAEAAAAAAAAAMzMzMzOzOsAAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAADAAAAAAAAAAEAAAAAAAAAAgAAAAAAAAAAAAAAAAAAAAIAAAAAAAAAAAAAADMAAAAzAAAAAAAAADxpbWcgc3JjPXggb25lcnJvcj0id2luZG93Lm1ldGFkYXRhRXhlY3V0ZWQ9dHJ1ZSI+JgAAAAAAAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAAAAAAAAP////8AAAAA",
+    "layer-0001-line": "//////gDAAAQAAAAAAAKAA4ABgAFAAgACgAAAAABBAAQAAAAAAAKAAwAAAAEAAgACgAAABACAAAEAAAACAAAANQBAACgAQAAeAEAAKwAAACAAAAAWAAAACwAAAAEAAAAoPz//xQAAAAEAAAABAAAADIwLjAAAAAABwAAAHNjYWxlX3kAxPz//xQAAAAEAAAABQAAADE5MC4wAAAACAAAAG9yaWdpbl95AAAAAOz8//8UAAAABAAAAAQAAAAzMC4wAAAAAAcAAABzY2FsZV94ABD9//8UAAAABAAAAAQAAAA0MC4wAAAAAAgAAABvcmlnaW5feAAAAAA4/f//rAAAAAQAAACeAAAAeyJ4Ijp7ImtpbmQiOiJyZWxhdGl2ZS1mMzIiLCJtYXhfZXJyb3JfcGl4ZWxzIjowLjAsIm9yaWdpbiI6NDAuMCwic2NhbGUiOjMwLjB9LCJ5Ijp7ImtpbmQiOiJyZWxhdGl2ZS1mMzIiLCJtYXhfZXJyb3JfcGl4ZWxzIjowLjAsIm9yaWdpbiI6MTkwLjAsInNjYWxlIjoyMC4wfX0AABMAAABjb29yZGluYXRlX2VuY29kaW5nAAD+//8UAAAABAAAAAQAAABsaW5lAAAAAAQAAABraW5kAAAAACT+//8cAAAABAAAAA8AAABsYXllci0wMDAxLWxpbmUACAAAAGxheWVyX2lkAAAAAFT+//8QAAAABAAAAAMAAAAxLjAAFwAAAHN0YXJwbG90X3NjaGVtYV92ZXJzaW9uAAQAAABIAQAAxAAAAGAAAAAEAAAA2v7//wAAAAMUAAAARAAAAAgAAAAQAAAAAAAAAAEAAAB5AAAAAQAAAAQAAADE/v//EAAAAAQAAAADAAAAPGY0AAsAAABudW1weV9kdHlwZQCm////AAABADL///8AAAADFAAAAEwAAAAIAAAAEAAAAAAAAAABAAAAeAAAAAEAAAAEAAAAHP///xAAAAAEAAAAAwAAADxmNAALAAAAbnVtcHlfZHR5cGUAAAAGAAgABgAGAAAAAAABAJL///8AAAACFAAAAFgAAAAIAAAAHAAAAAAAAAAMAAAAdmVydGV4X2luZGV4AAAAAAEAAAAEAAAAiP///xAAAAAEAAAAAwAAADx1NAALAAAAbnVtcHlfZHR5cGUAAAAGAAoABAAGAAAAIAAAAAAAEgAYAAgAAAAHAAwAAAAQABQAEgAAAAAAAAIUAAAAWAAAAAgAAAAUAAAAAAAAAAcAAABwYXRoX2lkAAEAAAAMAAAACAAMAAQACAAIAAAAEAAAAAQAAAADAAAAPHU0AAsAAABudW1weV9kdHlwZQAAAAYACAAEAAYAAAAgAAAAAAAAAP////8YAQAAFAAAAAAAAAAMABYABgAFAAgADAAMAAAAAAMEABgAAAAgAAAAAAAAAAAACgAYAAwABAAIAAoAAACcAAAAEAAAAAIAAAAAAAAAAAAAAAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIAAAAAAAAAAgAAAAAAAAAAAAAAAAAAAAIAAAAAAAAAAgAAAAAAAAAEAAAAAAAAAAAAAAAAAAAABAAAAAAAAAACAAAAAAAAAAYAAAAAAAAAAAAAAAAAAAAGAAAAAAAAAAIAAAAAAAAAAAAAAAEAAAAAgAAAAAAAAAAAAAAAAAAAAIAAAAAAAAAAAAAAAAAAAACAAAAAAAAAAAAAAAAAAAAAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAACAPwAAgD8AAAAA/////wAAAAA="
+  },
+  "manifest": {
+    "capabilities": {
+      "catalog_detail": false,
+      "lod": false,
+      "magnitude_filter": false,
+      "max_batch_rows": 250000,
+      "viewport_query": false
+    },
+    "clips": [
+      {
+        "id": "axes-clip",
+        "kind": "polygon",
+        "points": [
+          [
+            0.0,
+            240.0
+          ],
+          [
+            320.0,
+            240.0
+          ],
+          [
+            320.0,
+            0.0
+          ],
+          [
+            0.0,
+            0.0
+          ],
+          [
+            0.0,
+            240.0
+          ]
+        ]
+      }
+    ],
+    "content_hash": "sha256:47c3c6fe90bdf523fdf2ed91205889a0e30db649ee5265134eb3988e20c1cf5f",
+    "coordinate_spaces": {
+      "data": {
+        "authority": "projected-x-y"
+      }
+    },
+    "extensions": {
+      "business_metadata": {
+        "layers": {
+          "layer-0000-scatter": {
+            "fields": [
+              {
+                "kind": "safe-integer",
+                "name": "id",
+                "nullable": false
+              },
+              {
+                "kind": "safe-integer",
+                "name": "hip",
+                "nullable": true
+              },
+              {
+                "kind": "safe-integer",
+                "name": "hd",
+                "nullable": true
+              },
+              {
+                "kind": "string",
+                "name": "proper",
+                "nullable": true
+              },
+              {
+                "kind": "number",
+                "name": "ra",
+                "nullable": true
+              },
+              {
+                "kind": "number",
+                "name": "dec",
+                "nullable": true
+              },
+              {
+                "kind": "number",
+                "name": "mag",
+                "nullable": true
+              },
+              {
+                "kind": "string",
+                "name": "object_id",
+                "nullable": false
+              },
+              {
+                "kind": "safe-integer",
+                "name": "source_row",
+                "nullable": false
+              },
+              {
+                "kind": "string",
+                "name": "note",
+                "nullable": false
+              },
+              {
+                "keys": [
+                  "id",
+                  "hip",
+                  "hd",
+                  "proper",
+                  "ra",
+                  "dec",
+                  "mag"
+                ],
+                "kind": "boolean-map",
+                "name": "missing"
+              }
+            ]
+          }
+        },
+        "version": 1
+      },
+      "native_display": {
+        "definitions": {
+          "axes-clip": {
+            "geometry": {
+              "points": [
+                [
+                  0,
+                  0
+                ],
+                [
+                  320,
+                  0
+                ],
+                [
+                  320,
+                  240
+                ],
+                [
+                  0,
+                  240
+                ],
+                [
+                  0,
+                  0
+                ]
+              ]
+            },
+            "kind": "clip"
+          }
+        },
+        "nodes": [
+          {
+            "attrs": {},
+            "geometry": {
+              "height": 240,
+              "width": 320
+            },
+            "id": "node-0",
+            "kind": "svg",
+            "layer": null,
+            "matrix": [
+              1.0,
+              0.0,
+              0.0,
+              -1.0,
+              0.0,
+              240.0
+            ],
+            "parent": null,
+            "source_id": null
+          },
+          {
+            "attrs": {
+              "clip-path": "url(#axes-clip)"
+            },
+            "geometry": {},
+            "id": "node-1",
+            "kind": "group",
+            "layer": null,
+            "matrix": [
+              1.0,
+              0.0,
+              0.0,
+              -1.0,
+              0.0,
+              240.0
+            ],
+            "parent": "node-0",
+            "source_id": null
+          },
+          {
+            "attrs": {
+              "stroke": "none"
+            },
+            "geometry": {
+              "dense": true,
+              "precision": 4,
+              "symbol": "circle"
+            },
+            "id": "node-2",
+            "kind": "markers",
+            "layer": "layer-0000-scatter",
+            "matrix": [
+              1.0,
+              0.0,
+              0.0,
+              -1.0,
+              0.0,
+              240.0
+            ],
+            "parent": "node-1",
+            "source_id": "typed-stars"
+          },
+          {
+            "attrs": {
+              "stroke": "black"
+            },
+            "geometry": {
+              "x1": 40,
+              "x2": 70,
+              "y1": 30,
+              "y2": 50
+            },
+            "id": "node-3",
+            "kind": "line",
+            "layer": "layer-0001-line",
+            "matrix": [
+              1.0,
+              0.0,
+              0.0,
+              -1.0,
+              0.0,
+              240.0
+            ],
+            "parent": "node-1",
+            "source_id": "ordinary-line"
+          }
+        ],
+        "version": 1
+      }
+    },
+    "layers": [
+      {
+        "byte_length": 4104,
+        "clip_id": "axes-clip",
+        "content_hash": "sha256:b3c02db3e66a93a4d5e0b73d312a0ab1964f264c248b09052424f14dc9e33970",
+        "coordinate_encoding": {
+          "x": {
+            "kind": "relative-f32",
+            "max_error_pixels": 0.0,
+            "origin": 80.0,
+            "scale": 140.0
+          },
+          "y": {
+            "kind": "relative-f32",
+            "max_error_pixels": 0.0,
+            "origin": 70.0,
+            "scale": 80.0
+          }
+        },
+        "coordinate_space": "data",
+        "data_source": {
+          "format": "arrow-ipc-stream",
+          "uri": "layer-b3c02db3e66a93a4d5e0b73d312a0ab1964f264c248b09052424f14dc9e33970.arrow"
+        },
+        "group_id": "typed-stars",
+        "hover_fields": [
+          "id",
+          "hip",
+          "hd",
+          "proper",
+          "ra",
+          "dec",
+          "mag",
+          "object_id",
+          "source_row",
+          "note",
+          "missing"
+        ],
+        "id": "layer-0000-scatter",
+        "interaction": "hover-and-detail",
+        "interactive": true,
+        "kind": "scatter",
+        "load_priority": 20,
+        "required": true,
+        "row_count": 2,
+        "style_id": "style-layer-0000-scatter",
+        "zorder": 0.0
+      },
+      {
+        "byte_length": 1352,
+        "clip_id": "axes-clip",
+        "content_hash": "sha256:7fad18a909403c952ff2cbe6cbe2f4fac47f04a6fc81bd77d73b62bc7fab274b",
+        "coordinate_encoding": {
+          "x": {
+            "kind": "relative-f32",
+            "max_error_pixels": 0.0,
+            "origin": 40.0,
+            "scale": 30.0
+          },
+          "y": {
+            "kind": "relative-f32",
+            "max_error_pixels": 0.0,
+            "origin": 190.0,
+            "scale": 20.0
+          }
+        },
+        "coordinate_space": "data",
+        "data_source": {
+          "format": "arrow-ipc-stream",
+          "uri": "layer-7fad18a909403c952ff2cbe6cbe2f4fac47f04a6fc81bd77d73b62bc7fab274b.arrow"
+        },
+        "group_id": "ordinary-line",
+        "hover_fields": [],
+        "id": "layer-0001-line",
+        "interaction": "none",
+        "interactive": false,
+        "kind": "line",
+        "load_priority": 30,
+        "required": true,
+        "row_count": 2,
+        "style_id": "style-layer-0001-line",
+        "zorder": 1.0
+      }
+    ],
+    "minimum_loader_version": "1.5",
+    "palettes": [
+      {
+        "colors": [
+          "blue",
+          "red"
+        ],
+        "id": "palette-0000"
+      }
+    ],
+    "scene_id": "scene-a0e59258990a50ca",
+    "schema_version": "1.0",
+    "styles": [
+      {
+        "id": "style-layer-0000-scatter",
+        "value": {
+          "native_attrs": {
+            "stroke": "none"
+          },
+          "palette_id": "palette-0000",
+          "source_units": "svg_pixels"
+        }
+      },
+      {
+        "id": "style-layer-0001-line",
+        "value": {
+          "native_attrs": {
+            "stroke": "black"
+          },
+          "source_units": "svg_pixels"
+        }
+      }
+    ],
+    "viewport": {
+      "axes_background": "#ffffff",
+      "data_bounds": {
+        "x_max": 320,
+        "x_min": 0,
+        "y_max": 240,
+        "y_min": 0
+      },
+      "dpi": 100.0,
+      "legend_labels": [],
+      "margin": {
+        "autoexpand": false,
+        "b": 0.0,
+        "l": 0.0,
+        "r": 0.0,
+        "t": 0.0
+      },
+      "paper_background": "#ffffff",
+      "reference_height": 240,
+      "reference_width": 320,
+      "show_legend": false,
+      "source_axes_width": 320,
+      "target_axes_width": 320.0,
+      "transparent": false
+    }
+  },
+  "manifestJson": "{\"capabilities\":{\"catalog_detail\":false,\"lod\":false,\"magnitude_filter\":false,\"max_batch_rows\":250000,\"viewport_query\":false},\"clips\":[{\"id\":\"axes-clip\",\"kind\":\"polygon\",\"points\":[[0.0,240.0],[320.0,240.0],[320.0,0.0],[0.0,0.0],[0.0,240.0]]}],\"content_hash\":\"sha256:47c3c6fe90bdf523fdf2ed91205889a0e30db649ee5265134eb3988e20c1cf5f\",\"coordinate_spaces\":{\"data\":{\"authority\":\"projected-x-y\"}},\"extensions\":{\"business_metadata\":{\"layers\":{\"layer-0000-scatter\":{\"fields\":[{\"kind\":\"safe-integer\",\"name\":\"id\",\"nullable\":false},{\"kind\":\"safe-integer\",\"name\":\"hip\",\"nullable\":true},{\"kind\":\"safe-integer\",\"name\":\"hd\",\"nullable\":true},{\"kind\":\"string\",\"name\":\"proper\",\"nullable\":true},{\"kind\":\"number\",\"name\":\"ra\",\"nullable\":true},{\"kind\":\"number\",\"name\":\"dec\",\"nullable\":true},{\"kind\":\"number\",\"name\":\"mag\",\"nullable\":true},{\"kind\":\"string\",\"name\":\"object_id\",\"nullable\":false},{\"kind\":\"safe-integer\",\"name\":\"source_row\",\"nullable\":false},{\"kind\":\"string\",\"name\":\"note\",\"nullable\":false},{\"keys\":[\"id\",\"hip\",\"hd\",\"proper\",\"ra\",\"dec\",\"mag\"],\"kind\":\"boolean-map\",\"name\":\"missing\"}]}},\"version\":1},\"native_display\":{\"definitions\":{\"axes-clip\":{\"geometry\":{\"points\":[[0,0],[320,0],[320,240],[0,240],[0,0]]},\"kind\":\"clip\"}},\"nodes\":[{\"attrs\":{},\"geometry\":{\"height\":240,\"width\":320},\"id\":\"node-0\",\"kind\":\"svg\",\"layer\":null,\"matrix\":[1.0,0.0,0.0,-1.0,0.0,240.0],\"parent\":null,\"source_id\":null},{\"attrs\":{\"clip-path\":\"url(#axes-clip)\"},\"geometry\":{},\"id\":\"node-1\",\"kind\":\"group\",\"layer\":null,\"matrix\":[1.0,0.0,0.0,-1.0,0.0,240.0],\"parent\":\"node-0\",\"source_id\":null},{\"attrs\":{\"stroke\":\"none\"},\"geometry\":{\"dense\":true,\"precision\":4,\"symbol\":\"circle\"},\"id\":\"node-2\",\"kind\":\"markers\",\"layer\":\"layer-0000-scatter\",\"matrix\":[1.0,0.0,0.0,-1.0,0.0,240.0],\"parent\":\"node-1\",\"source_id\":\"typed-stars\"},{\"attrs\":{\"stroke\":\"black\"},\"geometry\":{\"x1\":40,\"x2\":70,\"y1\":30,\"y2\":50},\"id\":\"node-3\",\"kind\":\"line\",\"layer\":\"layer-0001-line\",\"matrix\":[1.0,0.0,0.0,-1.0,0.0,240.0],\"parent\":\"node-1\",\"source_id\":\"ordinary-line\"}],\"version\":1}},\"layers\":[{\"byte_length\":4104,\"clip_id\":\"axes-clip\",\"content_hash\":\"sha256:b3c02db3e66a93a4d5e0b73d312a0ab1964f264c248b09052424f14dc9e33970\",\"coordinate_encoding\":{\"x\":{\"kind\":\"relative-f32\",\"max_error_pixels\":0.0,\"origin\":80.0,\"scale\":140.0},\"y\":{\"kind\":\"relative-f32\",\"max_error_pixels\":0.0,\"origin\":70.0,\"scale\":80.0}},\"coordinate_space\":\"data\",\"data_source\":{\"format\":\"arrow-ipc-stream\",\"uri\":\"layer-b3c02db3e66a93a4d5e0b73d312a0ab1964f264c248b09052424f14dc9e33970.arrow\"},\"group_id\":\"typed-stars\",\"hover_fields\":[\"id\",\"hip\",\"hd\",\"proper\",\"ra\",\"dec\",\"mag\",\"object_id\",\"source_row\",\"note\",\"missing\"],\"id\":\"layer-0000-scatter\",\"interaction\":\"hover-and-detail\",\"interactive\":true,\"kind\":\"scatter\",\"load_priority\":20,\"required\":true,\"row_count\":2,\"style_id\":\"style-layer-0000-scatter\",\"zorder\":0.0},{\"byte_length\":1352,\"clip_id\":\"axes-clip\",\"content_hash\":\"sha256:7fad18a909403c952ff2cbe6cbe2f4fac47f04a6fc81bd77d73b62bc7fab274b\",\"coordinate_encoding\":{\"x\":{\"kind\":\"relative-f32\",\"max_error_pixels\":0.0,\"origin\":40.0,\"scale\":30.0},\"y\":{\"kind\":\"relative-f32\",\"max_error_pixels\":0.0,\"origin\":190.0,\"scale\":20.0}},\"coordinate_space\":\"data\",\"data_source\":{\"format\":\"arrow-ipc-stream\",\"uri\":\"layer-7fad18a909403c952ff2cbe6cbe2f4fac47f04a6fc81bd77d73b62bc7fab274b.arrow\"},\"group_id\":\"ordinary-line\",\"hover_fields\":[],\"id\":\"layer-0001-line\",\"interaction\":\"none\",\"interactive\":false,\"kind\":\"line\",\"load_priority\":30,\"required\":true,\"row_count\":2,\"style_id\":\"style-layer-0001-line\",\"zorder\":1.0}],\"minimum_loader_version\":\"1.5\",\"palettes\":[{\"colors\":[\"blue\",\"red\"],\"id\":\"palette-0000\"}],\"scene_id\":\"scene-a0e59258990a50ca\",\"schema_version\":\"1.0\",\"styles\":[{\"id\":\"style-layer-0000-scatter\",\"value\":{\"native_attrs\":{\"stroke\":\"none\"},\"palette_id\":\"palette-0000\",\"source_units\":\"svg_pixels\"}},{\"id\":\"style-layer-0001-line\",\"value\":{\"native_attrs\":{\"stroke\":\"black\"},\"source_units\":\"svg_pixels\"}}],\"viewport\":{\"axes_background\":\"#ffffff\",\"data_bounds\":{\"x_max\":320,\"x_min\":0,\"y_max\":240,\"y_min\":0},\"dpi\":100.0,\"legend_labels\":[],\"margin\":{\"autoexpand\":false,\"b\":0.0,\"l\":0.0,\"r\":0.0,\"t\":0.0},\"paper_background\":\"#ffffff\",\"reference_height\":240,\"reference_width\":320,\"show_legend\":false,\"source_axes_width\":320,\"target_axes_width\":320.0,\"transparent\":false}}"
+}

@@ -62,8 +62,8 @@ class PlotlyRenderer:
         figure = PlotlySceneAdapter().render(scene)
         if self.width is not None and self.height is not None:
             figure.update_layout(
-                width=int(round(self.width)),
-                height=int(round(self.height)),
+                width=self.width,
+                height=self.height,
                 autosize=False,
             )
         else:

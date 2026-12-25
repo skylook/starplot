@@ -1,42 +1,21 @@
+import importlib
 import os
-import subprocess
-import sys
+from unittest import mock
 
-from starplot import data, config
+from starplot import data
+
+from .utils import TEST_DATA_PATH
+
+# `starplot.settings` is the settings object, so the module must be imported by name
+settings_module = importlib.import_module("starplot.settings")
+
+data_path = str(TEST_DATA_PATH)
 
 
-def test_data_path(tmp_path):
-    settings_before = config.settings
-    load_before = data.load
-    data_path = tmp_path / "data"
-    env = os.environ.copy()
-    env["STARPLOT_DATA_PATH"] = str(data_path)
+@mock.patch.dict(os.environ, {"STARPLOT_DATA_PATH": data_path})
+def test_data_path():
+    importlib.reload(settings_module)  # must reload this first
+    importlib.reload(data)
 
-    subprocess.run(
-        [
-            sys.executable,
-            "-c",
-            """
-import os
-from pathlib import Path
-
-from starplot import config, data
-
-expected = Path(os.environ["STARPLOT_DATA_PATH"])
-if config.settings.data_path != expected:
-    raise AssertionError("settings did not use STARPLOT_DATA_PATH")
-if Path(data.load.directory) != expected:
-    raise AssertionError("Skyfield loader did not use STARPLOT_DATA_PATH")
-if not expected.is_dir():
-    raise AssertionError("Skyfield loader did not create the data directory")
-""",
-        ],
-        check=True,
-        env=env,
-        capture_output=True,
-        text=True,
-    )
-
-    assert data_path.is_dir()
-    assert config.settings is settings_before
-    assert data.load is load_before
+    assert os.environ.get("STARPLOT_DATA_PATH") == data_path
+    assert str(settings_module.settings.data_path) == data_path

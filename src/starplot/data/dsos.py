@@ -2,14 +2,16 @@ from functools import cache
 from pathlib import Path
 
 from ibis import _
+from ibis.util import gen_name
 
-from starplot.config import settings
 from starplot.data import db
 from starplot.data.catalogs import Catalog, SpatialQueryMethod
 from starplot.data.translations import (
-    language_name_column,
     LANGUAGES,
+    language_name_column,
 )
+from starplot.settings import settings
+from starplot.utils import apply_where, normalize_where
 
 
 @cache
@@ -18,7 +20,8 @@ def table(
     catalog: Catalog | Path | str,
     language: str,
 ):
-    table_name = "deep_sky_objects"
+    # A catalog switch must not replace the view held by a cached expression.
+    table_name = gen_name("deep_sky_objects")
 
     if isinstance(catalog, Catalog):
         dsos = catalog._load(connection=con, table_name=table_name)
@@ -52,7 +55,7 @@ def load(
     filters=None,
     sql=None,
 ):
-    filters = filters or []
+    filters = normalize_where(filters)
     con = db.connect()
     dsos = table(con=con, catalog=catalog, language=settings.language)
 
@@ -75,11 +78,11 @@ def load(
     filters.extend([_.ra.notnull() & _.dec.notnull()])
 
     if filters:
-        dsos = dsos.filter(*filters)
+        dsos = apply_where(dsos, filters)
 
     if sql:
         result = dsos.alias("_").sql(sql).select("pk").execute()
         pks = result["pk"].to_list()
         dsos = dsos.filter(_.pk.isin(pks))
 
-    return dsos
+    return dsos.order_by("pk")

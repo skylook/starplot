@@ -1,9 +1,14 @@
-"""optic_iss_transit - interactive version"""
+"""Interactive version of examples/optic_iss_transit.py
+
+Identical draw/data/style calls; only the plot class import/constructor
+changed (Interactive*Plot) plus export_html() added.
+"""
+
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
-from starplot.interactive import InteractiveOpticPlot
 from starplot import Observer, Satellite, Moon, Binoculars
+from starplot.interactive import InteractiveOpticPlot
 from starplot.styles import PlotStyle, extensions
 
 tz = ZoneInfo("US/Pacific")
@@ -60,26 +65,27 @@ for sat in iss.trajectory(dt_start, dt_end, step=timedelta(seconds=1)):
         sat.dec,
         style={
             "marker": {
-                "size": 60,
-                "edge_width": 2,
+                "size": 80,
+                "stroke_width": 4,
                 "symbol": "plus",
-                "color": marker_color,
+                "fill": marker_color,
                 "zorder": 5_000,
             },
             "label": {
-                "font_color": label_color,
-                "anchor_point": "bottom center",
-                "border_color": "#000",
-                "border_width": 6,
-                "font_size": 38,
+                "fill": label_color,
+                "anchor_point": "bottom_center",
+                "stroke": "#000",
+                "stroke_width": 6,
+                "font_size": 48,
                 "font_weight": 800,
-                "offset_x": 0,
-                "offset_y": -40,
+                "offset_x": "auto",
+                "offset_y": "auto",
                 "zorder": 5_000,
             },
         },
         label=sat.observer.dt.strftime("%-H:%M:%S"),
     )
 
-p.export("optic_iss_transit.png", padding=0.1, transparent=True)
-p.export_html("optic_iss_transit.html", transparent=True)
+p.export("optic_iss_transit.png")
+
+p.export_html("optic_iss_transit.html", data_mode="inline", library_mode="inline")

@@ -2,6 +2,7 @@
 
 import numpy as np
 import pytest
+
 import starplot.interactive.recorder as recorder_module
 from starplot.interactive.recorder import DrawingRecorder
 

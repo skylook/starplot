@@ -24,6 +24,7 @@ class CommandType(_StringEnum):
     TEXT = "text"
     GRADIENT = "gradient"
     INFO_TABLE = "info_table"
+    IMAGE = "image"
 
 
 @dataclass(frozen=True)

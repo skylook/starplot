@@ -2,16 +2,19 @@
 
 from __future__ import annotations
 
+import math
+from collections.abc import Mapping
 from dataclasses import astuple, dataclass, field
 from enum import Enum
-import math
 from types import MappingProxyType
-from typing import Any, Mapping, Protocol
+from typing import Any, Protocol
 
 import numpy as np
 
 from starplot.interactive.commands import (
     ClipGeometry as RecordedClipGeometry,
+)
+from starplot.interactive.commands import (
     CoordinateSpace,
 )
 
@@ -30,6 +33,7 @@ class SceneKind(_StringEnum):
     TEXT = "text"
     GRADIENT = "gradient"
     INFO_TABLE = "info_table"
+    IMAGE = "image"
 
 
 class InteractionPolicy(_StringEnum):
@@ -142,7 +146,8 @@ class ClipGeometry:
 def readonly_array(value, dtype=None) -> np.ndarray:
     """Snapshot into storage ordinary NumPy operations cannot make writeable.
 
-    Non-object arrays are backed by an immutable ``bytes`` snapshot, so neither
+    Non-object arrays are backed by immutable ``bytes`` storage (reused when
+    already present, snapshotted otherwise), so neither
     ``np.ndarray.setflags(array, write=True)`` nor ordinary view/buffer escape
     routes can restore write access.  Object arrays cannot use byte-backed
     storage: NumPy deliberately rejects object arrays from raw buffers because
@@ -162,6 +167,12 @@ def readonly_array(value, dtype=None) -> np.ndarray:
 
 def _readonly_buffer_array(source: np.ndarray) -> np.ndarray:
     """Return an immutable, C-contiguous snapshot of a non-object array."""
+    owner = source
+    while isinstance(owner, np.ndarray):
+        # Read the actual NumPy owner, not a subclass's overridable property.
+        owner = np.ndarray.base.__get__(owner)
+    if isinstance(owner, bytes):
+        return source.view(_ImmutableArray)
     payload = source.tobytes(order="C")
     array = np.frombuffer(payload, dtype=source.dtype).reshape(source.shape)
     return array.view(_ImmutableArray)
@@ -290,7 +301,7 @@ class ColumnarData:
         object.__setattr__(self, "columns", _column_mapping(columns))
 
     @classmethod
-    def from_mapping(cls, values: Mapping[str, Any]) -> "ColumnarData":
+    def from_mapping(cls, values: Mapping[str, Any]) -> ColumnarData:
         columns = {name: readonly_array(value) for name, value in values.items()}
         for column in columns.values():
             if (
@@ -365,7 +376,7 @@ class ViewportRequest:
             raise ValueError("pixel dimensions must be greater than zero")
 
     @classmethod
-    def full(cls) -> "ViewportRequest":
+    def full(cls) -> ViewportRequest:
         return cls()
 
     @property
@@ -384,7 +395,7 @@ class ViewportRequest:
 class LodPolicy(Protocol):
     """Select rows from a final, compiled Scene layer for one request."""
 
-    def select(self, layer: "SceneLayer", request: ViewportRequest) -> np.ndarray: ...
+    def select(self, layer: SceneLayer, request: ViewportRequest) -> np.ndarray: ...
 
 
 def viewport_mask(x: np.ndarray, y: np.ndarray, request: ViewportRequest) -> np.ndarray:
@@ -401,7 +412,7 @@ def viewport_mask(x: np.ndarray, y: np.ndarray, request: ViewportRequest) -> np.
     return mask
 
 
-def final_scene_coordinates(layer: "SceneLayer") -> tuple[np.ndarray, np.ndarray]:
+def final_scene_coordinates(layer: SceneLayer) -> tuple[np.ndarray, np.ndarray]:
     """Decode transport columns into final projected Scene coordinates."""
     try:
         return (
@@ -415,7 +426,7 @@ def final_scene_coordinates(layer: "SceneLayer") -> tuple[np.ndarray, np.ndarray
 class FullResolutionPolicy:
     """Crop a final-coordinate layer but never apply data reduction."""
 
-    def select(self, layer: "SceneLayer", request: ViewportRequest) -> np.ndarray:
+    def select(self, layer: SceneLayer, request: ViewportRequest) -> np.ndarray:
         if (
             request.is_full
             or "x" not in layer.data.columns
@@ -429,7 +440,7 @@ class FullResolutionPolicy:
 class MagnitudeLodPolicy:
     """Crop then retain a stable bright-first subset of a scatter layer."""
 
-    def select(self, layer: "SceneLayer", request: ViewportRequest) -> np.ndarray:
+    def select(self, layer: SceneLayer, request: ViewportRequest) -> np.ndarray:
         if "x" not in layer.data.columns or "y" not in layer.data.columns:
             return np.ones(layer.data.row_count, dtype=np.bool_)
         if "magnitude" not in layer.data.columns:
@@ -469,17 +480,27 @@ class SceneLayer:
     required: bool = True
     coordinate_encoding: Mapping[str, CoordinateEncoding] = field(default_factory=dict)
     palette: tuple[str, ...] | None = None
+    metadata_schema: Any = None
 
     def __post_init__(self):
         if not self.id:
             raise ValueError("SceneLayer id must be non-empty")
         if not isinstance(self.group_id, str):
-            raise ValueError("SceneLayer group_id must be a string")
+            raise ValueError("SceneLayer group_id must be a string")  # noqa: TRY004 - preserve validation contract
 
         kind = SceneKind(self.kind)
         space = CoordinateSpace(self.space)
         interaction = InteractionPolicy(self.interaction)
         hover_fields = tuple(self.hover_fields)
+        if self.metadata_schema is not None:
+            from starplot.interactive.business_metadata import BusinessMetadataSchema
+
+            if not isinstance(self.metadata_schema, BusinessMetadataSchema):
+                raise TypeError("metadata_schema must be a BusinessMetadataSchema")
+            if kind is not SceneKind.SCATTER:
+                raise ValueError("business metadata supports only marker scatter layers")
+            if set(hover_fields) != {field["name"] for field in self.metadata_schema.fields}:
+                raise ValueError("metadata schema must exactly match hover_fields")
 
         if interaction is InteractionPolicy.NONE and hover_fields:
             raise ValueError("hover_fields must be empty when interaction is NONE")
@@ -523,10 +544,24 @@ class ScenePackage:
     clips: Mapping[str, Any]
     palettes: Mapping[str, tuple[str, ...]]
     capabilities: SceneCapabilities = SceneCapabilities()
+    native_display: Mapping[str, Any] | None = None
 
     def __post_init__(self):
         layers = tuple(self.layers)
         layer_ids = [layer.id for layer in layers]
+        if self.native_display is not None:
+            from starplot.interactive.native_display import (
+                validate_attrs,
+                validate_native_display,
+            )
+
+            validate_native_display(self.native_display, layer_ids)
+            definitions = self.native_display["definitions"]
+            for layer in layers:
+                validate_attrs(layer.style.get("native_attrs", {}), definitions)
+                for paint in layer.palette or ():
+                    validate_attrs({"fill": paint}, definitions)
+            object.__setattr__(self, "native_display", _freeze_value(self.native_display))
         if len(layer_ids) != len(set(layer_ids)):
             raise ValueError("ScenePackage contains a duplicate layer id")
         palettes = {

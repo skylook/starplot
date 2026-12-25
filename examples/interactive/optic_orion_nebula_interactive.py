@@ -1,9 +1,14 @@
-"""optic_orion_nebula - interactive version"""
+"""Interactive version of examples/optic_orion_nebula.py
+
+Identical draw/data/style calls; only the plot class import/constructor
+changed (Interactive*Plot) plus export_html() added.
+"""
+
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-from starplot.interactive import InteractiveOpticPlot
 from starplot import DSO, Observer, _
+from starplot.interactive import InteractiveOpticPlot
 from starplot.callables import color_by_bv
 from starplot.models import Refractor
 from starplot.styles import PlotStyle, extensions
@@ -34,11 +39,11 @@ p = InteractiveOpticPlot(
         eyepiece_fov=100,
     ),
     style=style,
-    resolution=2600,
-    autoscale=True,
 )
 p.stars(where=[_.magnitude < 14], color_fn=color_by_bv, bayer_labels=True)
 p.dsos(where=[_.magnitude < 4.1], where_labels=[False])
 p.info()
-p.export("optic_orion_nebula.png", padding=0.1, transparent=True)
-p.export_html("optic_orion_nebula.html", transparent=True)
+
+p.export("optic_orion_nebula.png")
+
+p.export_html("optic_orion_nebula.html", data_mode="inline", library_mode="inline")

@@ -1,7 +1,6 @@
-# scratchpad for local development
-scripts/scratchpad.py
-
 .claude/
+
+__marimo__/
 
 # astronomy data
 *.bsp
@@ -13,43 +12,52 @@ duckdb-extensions
 # Sky Object Database
 # ignore this because it's large and created on release
 sky.db
-*.parquet
 gaia*/
 
-# Catalogs
+# Data Catalogs
 *.parquet
+*.csv.gz
 
 # Data Folder
+data/fonts/*
 data/build/*
 !data/build/.keep
-data/fonts/*
 
-# Big Sky Catalog
-# we ignore this because of its size (50+ MB)
-bigsky.*.csv.gz
-bigsky*.parquet
-
+# Hash check results
 hash_checks/data/*.png
 hash_checks/results.html
 
+# E2E test results
+e2e/actual/
+
+# local development scripts etc
+/plots/
+/claude/
 .tmp/
-temp*
+scripts/temp*
 temp.py
 temp/
-# raw/
 scripts/temp/
-plots/
+scripts/scratchpad.py
 scripts/__marimo__/
 
-# Documentation Generated Files
+# Documentation - Generated Files
 examples/*.png
+examples/*.svg
 examples/*.jpg
 examples/*.svg
 docs/images/examples/*.png
+docs/images/examples/*.svg
 docs/images/examples/*.jpg
 docs/images/examples/*.svg
+docs/images/reference/*.png
+docs/images/reference/*.svg
+docs/images/reference/*.jpg
+docs/images/reference/*.html
 tutorial/*.png
+tutorial/*.svg
 docs/images/tutorial/*.png
+docs/images/tutorial/*.svg
 docs/data/*.json
 
 # Profiling files
@@ -103,11 +111,6 @@ MANIFEST
 pip-log.txt
 pip-delete-this-directory.txt
 
-# Debug and temporary files
-debug/
-comparison_side_by_side.png
-star_chart_basic_html_screenshot.png
-
 # Unit test / coverage reports
 htmlcov/
 .tox/
@@ -153,7 +156,7 @@ ipython_config.py
 __pypackages__/
 
 # Environments
-.env
+.env*
 .venv
 env/
 venv/
@@ -172,6 +175,24 @@ uv.lock
 
 # mkdocs documentation
 /site
+/.artifacts/
+
+# Fork-local worktrees, agent state and comparison outputs
+.worktrees/
+.omx/
+.omc/
+debug/
+comparison_outputs/
+comparison-exports.json
+comparison_side_by_side.png
+star_chart_basic_html_screenshot.png
+/*.html
+/*.png
+*.scene/
+star_chart_basic.html
+star_chart_basic.png
+star_chart_detail.html
+star_chart_detail.png
 
 # mypy
 .mypy_cache/
@@ -180,22 +201,3 @@ dmypy.json
 
 # Pyre type checker
 .pyre/
-.worktrees/
-
-# IDE / agent tooling
-.claude/
-.omc/
-
-# Temporary generated chart files
-/*.png
-/*.html
-*.scene/
-star_chart_basic.html
-star_chart_basic.png
-star_chart_detail.html
-star_chart_detail.png
-
-# Comparison outputs
-comparison_outputs/
-.omx/
-comparison-exports.json

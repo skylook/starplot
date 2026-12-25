@@ -1,22 +1,29 @@
 import pytest
-
 from pydantic import ValidationError
-from pydantic.color import Color
+from pydantic_extra_types.color import Color
 
 from starplot import MapPlot, Miller
-from starplot.styles import PlotStyle, FontWeightEnum, LineStyle, LineStyleEnum
+from starplot.styles import (
+    DashArray,
+    FontWeight,
+    LineStyle,
+    PlotStyle,
+    extensions,
+    use_style,
+)
 
 
 @pytest.mark.parametrize(
     "kwargs",
     [
+        dict(axes={"background": {"fill": "#fff"}}),
+        dict(axes={"background": {"fill": Color("#ff8e8e")}}),
+        dict(axes={"background": {"fill": "rgb(1,2,3)"}}),
+        dict(star={"label": {"font_weight": FontWeight.BOLD}}),
         dict(
-            background_color="#fff",
+            axes={"background": {"fill": "#fff"}},
+            constellation={"line": {"width": 2}},
         ),
-        dict(background_color=Color("#ff8e8e")),
-        dict(background_color="rgb(12,12,12)"),
-        dict(star={"label": {"font_weight": FontWeightEnum.BOLD}}),
-        dict(background_color="#fff", constellation_lines={"width": 2}),
     ],
 )
 def test_plot_style_valid(kwargs):
@@ -29,12 +36,11 @@ def test_plot_style_valid(kwargs):
 @pytest.mark.parametrize(
     "kwargs",
     [
-        dict(background_color=2),
-        dict(background_color=None),
-        dict(background_color="rgb(12,12,12,12,12)"),
-        dict(background_color="#fff", constellation="hello"),
+        dict(axes={"background": {"fill": 2}}),
+        dict(axes={"background": {"fill": "rgb(1,1,1,1,1,1,1,1,1)"}}),
+        dict(constellation="hello"),
         dict(star={"label": {"font_weight": "invalid"}}),
-        dict(background_color="#fff", extra_stuff="hello"),
+        dict(extra_stuff="hello"),
     ],
 )
 def test_plot_style_invalid(kwargs):
@@ -43,8 +49,8 @@ def test_plot_style_invalid(kwargs):
 
 
 def test_style_enums_use_strings():
-    line_style = LineStyle(style=LineStyleEnum.DASHED)
-    assert line_style.style == "dashed"
+    line_style = LineStyle(dash_array=DashArray.DASHED)
+    assert line_style.dash_array == "dashed"
 
 
 def test_style_context_manager():
@@ -62,3 +68,53 @@ def test_style_context_manager():
 
     # AND when I exit the context manager, it should revert to the original style
     assert p.style.dso_open_cluster.label.font_size == 128
+
+
+def test_extend_nested_star_and_constellation_styles():
+    style = PlotStyle().extend(
+        {
+            "star": {"bayer_label": {"font_size": 99}},
+            "constellation": {"line": {"width": 7}, "border": {"width": 3}},
+        }
+    )
+
+    assert style.star.bayer_label.font_size == 99
+    assert style.star.flamsteed_label.font_size == 26
+    assert style.star.marker.size == 20
+    assert style.constellation.line.width == 7
+    assert style.constellation.border.width == 3
+    assert style.constellation.label.font_size == 40
+
+
+@pytest.mark.parametrize(
+    "extension",
+    [
+        value
+        for name, value in vars(extensions).items()
+        if name.isupper() and isinstance(value, dict)
+    ],
+)
+def test_extensions_are_valid_for_plot_style(extension):
+    PlotStyle().extend(extension)
+
+
+def test_use_style_resolves_nested_style_attr():
+    class Plot:
+        style = PlotStyle().extend({"constellation": {"line": {"width": 7}}})
+
+        @use_style(LineStyle, "constellation.line")
+        def draw(self, style: LineStyle = None):
+            return style
+
+    plot = Plot()
+
+    # uses the plot's style by default
+    assert plot.draw().width == 7
+
+    # merges kwarg overrides into the plot's style
+    overridden = plot.draw(style__stroke="#f00")
+    assert overridden.width == 7
+    assert overridden.stroke.as_hex() == "#f00"
+
+    # merges dict overrides into the plot's style
+    assert plot.draw(style={"width": 2}).stroke.as_hex() == "#c8c8c8"

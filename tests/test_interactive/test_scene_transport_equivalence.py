@@ -8,8 +8,13 @@ import numpy as np
 import pytest
 
 from starplot.interactive import (
-    ColumnarData, InteractionPolicy, SceneKind, SceneLayer, ScenePackage,
-    SceneProvider, export_scene_html,
+    ColumnarData,
+    InteractionPolicy,
+    SceneKind,
+    SceneLayer,
+    ScenePackage,
+    SceneProvider,
+    export_scene_html,
 )
 from starplot.interactive.commands import CoordinateSpace
 from starplot.interactive.scene import CoordinateEncoding, CoordinateEncodingKind
