@@ -5,7 +5,6 @@ import logging
 import shutil
 import threading
 import time
-from pathlib import Path
 
 import numpy as np
 import pytest
@@ -40,7 +39,7 @@ def _launch(playwright):
     ],
 )
 def test_public_dashed_basic_product_browser_control(
-    name, symbol, stroke_width, dash, cap, position, gradient, curved_clip
+    tmp_path, name, symbol, stroke_width, dash, cap, position, gradient, curved_clip
 ):
     from playwright.sync_api import sync_playwright
 
@@ -73,7 +72,7 @@ def test_public_dashed_basic_product_browser_control(
     draw(captured, [{"name": "tagged-basic", "object_id": "basic-0"}])
     scene = captured.compile_scene()
     source = native.render()
-    root = Path("/tmp/starplot-dashed-direct-basic-product-20261011") / name
+    root = tmp_path / name
     root.mkdir(parents=True, exist_ok=True)
     (root / "control.svg").write_text(source)
     exported = export_scene_html(
@@ -81,7 +80,7 @@ def test_public_dashed_basic_product_browser_control(
         library_mode=LibraryMode.DIRECTORY,
     )
     assert exported.html_path.exists()
-    server = create_server(Path(root), host="127.0.0.1", port=0)
+    server = create_server(root, host="127.0.0.1", port=0)
     worker = threading.Thread(target=server.serve_forever, daemon=True)
     worker.start()
     try:
