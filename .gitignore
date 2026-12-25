@@ -177,6 +177,23 @@ uv.lock
 /site
 /.artifacts/
 
+# Fork-local worktrees, agent state and comparison outputs
+.worktrees/
+.omx/
+.omc/
+debug/
+comparison_outputs/
+comparison-exports.json
+comparison_side_by_side.png
+star_chart_basic_html_screenshot.png
+/*.html
+/*.png
+*.scene/
+star_chart_basic.html
+star_chart_basic.png
+star_chart_detail.html
+star_chart_detail.png
+
 # mypy
 .mypy_cache/
 .dmypy.json

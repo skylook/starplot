@@ -34,6 +34,7 @@ Starplot is a Python library for creating star charts and maps of the sky
     <li><strong>Comets and Satellites</strong> - easy trajectory plotting</li>
     <li><strong>Custom Styles</strong> - for all objects and with 8+ built-in themes</li>
     <li><strong>Export to SVG or PNG</strong> - with easy scaling for png exports</li>
+    <li><a href="interactive/"><strong>Interactive plots</strong></a> - Plotly HTML with pan, zoom, hover and selection in this fork</li>
     <li><strong>Image overlays</strong> - given a set of control points</li>
     <li><strong>Data Backend</strong> - powered by DuckDB + Ibis for fast object lookup</li>
     <li><strong>Custom Data Catalogs</strong> - with helpers for building and optimizing</li>

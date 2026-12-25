@@ -15,6 +15,7 @@
 - **Comets and Satellites** - easy trajectory plotting
 - **Custom Styles** - for all objects and with 8+ built-in themes
 - **Export to SVG or PNG** - with easy scaling for png exports
+- **Interactive web charts** - Plotly HTML with pan, zoom, hover and selection in this fork
 - **Image overlays** - given a set of control points
 - **Data Backend** - powered by DuckDB + Ibis for fast object lookup
 - **Custom Data Catalogs** - with helpers for building and optimizing
@@ -66,6 +67,22 @@ p.constellation_labels()
 p.horizon()
 p.export("starchart.svg")
 ```
+
+## Interactive web charts in this fork
+
+Install from this checkout with `python -m pip install ".[interactive]"`.
+In the example above, import `InteractiveZenithPlot` as `ZenithPlot`
+from `starplot.interactive` instead of importing `ZenithPlot` from `starplot`.
+Keep the drawing calls and add:
+
+```python
+p.export_html("starchart.html", data_mode="inline", library_mode="inline")
+```
+
+For larger charts, use `p.export_html("starchart.html", library_mode="directory")`
+and run `starplot serve starchart.scene`. See the [interactive guide](docs/interactive.md)
+for migration from the Matplotlib-based fork, remote delivery and the limits
+of standalone Plotly figures, or browse the [converted examples](examples/interactive/).
 
 ## Documentation
 

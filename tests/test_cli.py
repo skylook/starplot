@@ -225,12 +225,13 @@ class TestServe:
         with urllib.request.urlopen(f"{served_url}/manifest.json") as response:
             assert response.read() == content
 
+    @pytest.mark.parametrize("name", ["chart.html", "chart.HTML"])
     def test_serve_scene_bundle_serves_parent_and_finds_page(
-        self, monkeypatch, tmp_path
+        self, monkeypatch, tmp_path, name
     ):
         scene_dir = tmp_path / "chart.scene"
         scene_dir.mkdir()
-        page = tmp_path / "chart.html"
+        page = tmp_path / name
         page.write_text("<html></html>")
         captured = {}
 
@@ -257,7 +258,7 @@ class TestServe:
         assert captured["directory"] == tmp_path
         assert captured["allowed_page"] == page
         assert captured["allowed_bundle"] == scene_dir
-        assert opened == ["http://127.0.0.1:9999/chart.html"]
+        assert opened == [f"http://127.0.0.1:9999/{name}"]
 
     def test_scene_bundle_mode_exposes_only_matching_page_and_bundle(self, tmp_path):
         scene_dir = tmp_path / "chart.scene"

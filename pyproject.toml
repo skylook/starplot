@@ -46,6 +46,7 @@ requires-python = ">=3.11,<3.15"
 [project.optional-dependencies]
 # Keep Python's CDN runtime on the reviewed Plotly.js 3.3.1 integrity contract.
 interactive = ["plotly==6.5.2", "kaleido>=0.2"]
+visual-parity = ["playwright>=1.50", "scipy>=1.9.0"]
 
 [project.urls]
 Home = "https://starplot.dev"

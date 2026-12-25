@@ -203,10 +203,15 @@ def _bundle_page(bundle_root: Path) -> Path | None:
     ``export_html("chart.html")`` writes ``chart.html`` plus a ``chart.scene/``
     bundle, so the page name mirrors the bundle stem.
     """
-    direct = bundle_root.with_suffix(".html")
-    if direct.is_file() and not direct.is_symlink():
-        return direct
-    return None
+    # Use the actual directory entry even on case-insensitive filesystems:
+    # the HTTP allowlist compares path components case-sensitively.
+    matches = [
+        page for page in bundle_root.parent.iterdir()
+        if page.stem == bundle_root.stem and page.suffix.lower() == ".html"
+    ]
+    if len(matches) != 1 or matches[0].is_symlink() or not matches[0].is_file():
+        return None
+    return matches[0]
 
 
 def serve(

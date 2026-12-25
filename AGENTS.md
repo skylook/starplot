@@ -28,6 +28,19 @@ Starplot is a Python library for creating star charts and maps of the sky.
 - Lint: `make lint`
 
 ## Verification
+
+For interactive and visual tests, install both the interactive and visual-parity
+extras, Chromium for Playwright and the dependencies in web/package-lock.json.
+Run Python against the current checkout with PYTHONPATH=src. After changing
+translations, rebuild the ignored name tables with
+`PYTHONPATH=src python data/scripts/db.py`.
+
+```bash
+PYTHONPATH=src python -m pytest tests/test_interactive/ tests/test_visual_parity/ -q
+PYTHONPATH=src python -m pytest tests/ -q
+node --test web/tests/*.mjs
+python -m ruff check src/ tests/ benchmarks/ tools/
+```
 After every change, run in this order:
 1. [Test command] — fix failing tests if they're failing because of your change
 2. [Format command] - fix formatting

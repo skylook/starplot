@@ -44,6 +44,18 @@ Sharing the drawing API does not mean every scene is accepted by both exporters 
 
 For an object's `create_map()` factory, pass `plot_class=InteractiveMapPlot`. Both factories default to native rendering. For conversions of the official scripts, see `examples/interactive/`.
 
+## Migrating from the Matplotlib-based fork
+
+This version uses the 0.23.1 native SVG canvas, not the older Matplotlib
+recorder. Import the five interactive plot classes directly instead of
+subclassing `RecordingMixin`. Remove the old export-time `width`, `height`
+and `transparent` arguments. Set the plot resolution and background style
+before drawing. Use `export_html()` for full interactive output; `to_plotly()`
+supports only the fixed-viewport subset described below. For local viewing
+use `starplot serve chart.scene` rather than calling `cli.main(argv)`.
+Keep one matching HTML page per bundle, with the same stem. Avoid colons
+in filenames: browsers interpret them as URL scheme separators.
+
 ## What's interactive
 
 - **Zoom / pan / reset** — scroll to zoom, drag the plot area to pan, and double-click to reset. The default export hides Plotly's mode bar.

@@ -884,9 +884,11 @@ def test_directory_script_src_is_html_escaped(tmp_path):
     assert "<script" in html
 
 
-def test_unsafe_filename_characters_are_rejected(tmp_path):
+@pytest.mark.parametrize("name", ["foo#bar.html", "sky:night.html"])
+def test_unsafe_filename_characters_are_rejected(tmp_path, name):
     with pytest.raises(ValueError, match="unsafe"):
-        export_scene_html(_scene(), "foo#bar.html")
+        export_scene_html(_scene(), tmp_path / name)
+    assert not (tmp_path / name).exists()
 
 
 def test_remote_csp_meta_attribute_is_well_formed(tmp_path):

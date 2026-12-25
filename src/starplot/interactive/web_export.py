@@ -280,7 +280,7 @@ def _safe_output_path(filename: str | Path) -> Path:
     path = Path(filename)
     if path.name in {"", ".", ".."} or path.suffix.lower() != ".html":
         raise ValueError("filename must name an .html file")
-    if any(ord(ch) < 0x20 or ord(ch) == 0x7F or ch in '#?%\\<>"|' for ch in path.name):
+    if any(ord(ch) < 0x20 or ord(ch) == 0x7F or ch in ':#?%\\<>"|' for ch in path.name):
         raise ValueError("filename contains unsafe characters")
     resolved = path.resolve()
     # Absolute paths remain supported. Relative paths must stay inside cwd.
@@ -288,7 +288,7 @@ def _safe_output_path(filename: str | Path) -> Path:
         raise ValueError("filename must be inside the current working directory")
     if resolved.suffix.lower() != ".html":
         raise ValueError("resolved filename must name an .html file")
-    if any(ord(ch) < 0x20 or ord(ch) == 0x7F or ch in '#?%\\<>"|' for ch in resolved.name):
+    if any(ord(ch) < 0x20 or ord(ch) == 0x7F or ch in ':#?%\\<>"|' for ch in resolved.name):
         raise ValueError("resolved filename contains unsafe characters")
     return resolved
 
