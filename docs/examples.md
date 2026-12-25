@@ -1,3 +1,5 @@
+[Open the Plotly gallery · 25 live examples](gallery.md){ .md-button .md-button--primary }
+
 <style>
 .md-sidebar--secondary .md-sidebar__scrollwrap {
     border-left: none;

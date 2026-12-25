@@ -1,5 +1,7 @@
 # Installation
 
+For **Plotly support**, use the [Skylook fork installation instructions](interactive.md#installation). The upstream packages below do not include this fork's interactive backend.
+
 Starplot is available on [PyPI](https://pypi.org/project/starplot/) and [Conda](https://anaconda.org/channels/conda-forge/packages/starplot/overview), and its dependencies have binary wheels for most operating systems, so installation should be easy. See below for details.
 
 Supported Python versions: 3.11 / 3.12 / 3.13 / 3.14
@@ -57,7 +59,7 @@ Starplot will do this automatically when you first create a plot, but this `setu
 
     <h3>Other Issue?</h3>
 
-    Please [open an issue on our GitHub page](https://github.com/steveberardi/starplot/issues) and include the following information: 
+    For issues reproducible in upstream Starplot, [open an upstream issue](https://github.com/steveberardi/starplot/issues) and include the following information:
 
     - Starplot version
     - Python version
