@@ -112,7 +112,9 @@ make docs-pages CHARTS="$charts"
 
 Alternatively pass an existing directory of trusted, reviewed inline HTML
 exports to `make docs-pages CHARTS=/path/to/exports`. The Gemini example writes
-`gem.html`. The target rebuilds `site/` from scratch and splits large Arrow
+`gem.html`. Keep exports outside `site/`. Use regular HTML files, not symlinks,
+and do not symlink the output directory.
+The target rebuilds `site/` from scratch and splits large Arrow
 payloads into integrity-checked scripts without sampling. Verify the gallery
 with `python -m http.server --directory site` at <http://localhost:8000/gallery/>.
 Only publish a successful build's **contents**, including `.nojekyll`, to the

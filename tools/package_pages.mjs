@@ -1,11 +1,28 @@
 // Run from the repository root after a clean Zensical build (make docs-pages).
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdirSync, readFileSync, readdirSync, writeFileSync, existsSync } from 'node:fs';
-import { join } from 'node:path';
+import {
+  existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, statSync, writeFileSync,
+} from 'node:fs';
+import { join, resolve, sep } from 'node:path';
 
-const charts = process.argv[2];
-assert(charts, 'Pass the directory containing trusted inline example exports');
+const input = process.argv[2];
+assert(input && statSync(input, { throwIfNoEntry: false })?.isDirectory(),
+  'Set CHARTS to a directory of interactive HTML exports');
+// Check before Zensical cleans site/. A link inside site/ can also point out.
+assert(!lstatSync('site', { throwIfNoEntry: false })?.isSymbolicLink(),
+  'Refusing to clean a symlinked site directory');
+const charts = realpathSync.native(input);
+const site = existsSync('site') ? realpathSync.native('site') : resolve('site');
+for (const [path, root] of [[resolve(input), resolve('site')], [charts, site]]) {
+  assert(path !== root && !path.startsWith(root + sep), 'CHARTS must be outside site/');
+}
+for (const entry of readdirSync(charts, { withFileTypes: true })) {
+  if (entry.isSymbolicLink() && /\.html$/i.test(entry.name)) {
+    throw new Error(`Use a regular HTML export in CHARTS, not a symlink: ${entry.name}`);
+  }
+}
+if (process.argv[3] === '--check-paths') process.exit(0);
 const gallery = readFileSync('site/gallery/index.html', 'utf8');
 const stems = readdirSync('examples/interactive')
   .filter(name => name.endsWith('_interactive.py'))
